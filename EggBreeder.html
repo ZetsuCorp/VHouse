@@ -53,6 +53,80 @@ body {
     object-fit: contain;
     object-position: bottom center;
 }
+/* Ambient lighting follows the painted workstation's existing light sources. */
+.breeder-container {
+    isolation: isolate;
+    container-type: inline-size;
+}
+
+.egg-display { z-index: 2; }
+
+.breeder-light-layer,
+.breeder-mist-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.breeder-light-layer {
+    z-index: 1;
+    mix-blend-mode: screen;
+}
+
+.breeder-light {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    height: var(--h);
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse, var(--light) 0%, transparent 72%);
+    filter: blur(.45cqw);
+    animation: breeder-light-pulse var(--speed, 4s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+}
+
+@keyframes breeder-light-pulse {
+    from { opacity: .16; }
+    to   { opacity: .82; }
+}
+
+.breeder-mist-layer {
+    z-index: 3;
+    clip-path: polygon(30.5% 24%, 69.5% 24%, 69.5% 56.6%, 30.5% 56.6%);
+    mix-blend-mode: screen;
+}
+
+.breeder-wisp {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    height: var(--h);
+    background:
+        radial-gradient(ellipse at 25% 65%, #b34aff75, transparent 50%),
+        radial-gradient(ellipse at 48% 42%, #e7b2ff70, transparent 55%),
+        radial-gradient(ellipse at 75% 65%, #8f3aff65, transparent 55%);
+    filter: blur(.48cqw);
+    border-radius: 48%;
+    opacity: 0;
+    animation: breeder-mist-drift var(--speed) ease-in-out infinite;
+    animation-delay: var(--delay);
+    will-change: transform, opacity;
+}
+
+@keyframes breeder-mist-drift {
+    0%   { opacity: 0; transform: translate(-50%, 15%) scale(.72); }
+    25%  { opacity: .55; }
+    65%  { opacity: .32; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), -90%) scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .breeder-light { animation: none; opacity: .35; }
+    .breeder-wisp { animation: none; opacity: .15; }
+}
 </style>
 </head>
 
@@ -63,8 +137,38 @@ body {
     <img class="breeder-background"
          src="assets/EggBreeder.png">
 
+    <div class="breeder-light-layer" aria-hidden="true">
+        <!-- Upper purple lamps -->
+        <i class="breeder-light" style="--x:16.4%;--y:13%;--w:16%;--h:10%;--light:#da43ff;--speed:3.4s;--delay:-1s"></i>
+        <i class="breeder-light" style="--x:83.6%;--y:13%;--w:16%;--h:10%;--light:#da43ff;--speed:3.7s;--delay:-2s"></i>
+        <!-- Golden ceiling ring and purple chamber lamps -->
+        <i class="breeder-light" style="--x:50.3%;--y:25%;--w:22%;--h:8%;--light:#ffb82c;--speed:3.2s"></i>
+        <i class="breeder-light" style="--x:36.5%;--y:27%;--w:9%;--h:6%;--light:#e33dff;--speed:4.1s;--delay:-1.5s"></i>
+        <i class="breeder-light" style="--x:63.5%;--y:27%;--w:9%;--h:6%;--light:#e33dff;--speed:4.1s;--delay:-2s"></i>
+        <!-- Vertical light strips -->
+        <i class="breeder-light" style="--x:19.8%;--y:41%;--w:3.6%;--h:35%;--light:#c640ff;--speed:4.6s;--delay:-1s"></i>
+        <i class="breeder-light" style="--x:79.9%;--y:41%;--w:3.6%;--h:35%;--light:#c640ff;--speed:4.6s;--delay:-2s"></i>
+        <!-- Status lamps -->
+        <i class="breeder-light" style="--x:28.6%;--y:38.6%;--w:3.3%;--h:5%;--light:#38ff70;--speed:2.1s"></i>
+        <i class="breeder-light" style="--x:71.4%;--y:38.6%;--w:3.3%;--h:5%;--light:#ff3434;--speed:2.5s;--delay:-1s"></i>
+        <!-- Pedestal, gold worktop edge and lower purple vents -->
+        <i class="breeder-light" style="--x:50%;--y:53.5%;--w:30%;--h:9%;--light:#cf30ff;--speed:3.6s;--delay:-2s"></i>
+        <i class="breeder-light" style="--x:50%;--y:60.8%;--w:35%;--h:4%;--light:#ffc04a;--speed:4.8s"></i>
+        <i class="breeder-light" style="--x:50%;--y:67%;--w:17%;--h:7%;--light:#c937ff;--speed:3.2s;--delay:-.8s"></i>
+    </div>
+
     <div class="egg-display">
         <img id="eggImage" src="assets/Egg.png">
+    </div>
+
+    <!-- Mist rises from either side of the pedestal, rather than covering the entire room. -->
+    <div class="breeder-mist-layer" aria-hidden="true">
+        <i class="breeder-wisp" style="--x:35%;--y:50%;--w:12%;--h:10%;--drift:5cqw;--speed:7s;--delay:-2s"></i>
+        <i class="breeder-wisp" style="--x:39%;--y:53%;--w:11%;--h:9%;--drift:4cqw;--speed:8.5s;--delay:-5s"></i>
+        <i class="breeder-wisp" style="--x:33%;--y:51%;--w:9%;--h:8%;--drift:4cqw;--speed:6.5s;--delay:-4s"></i>
+        <i class="breeder-wisp" style="--x:65%;--y:50%;--w:12%;--h:10%;--drift:-5cqw;--speed:7.6s;--delay:-3s"></i>
+        <i class="breeder-wisp" style="--x:61%;--y:53%;--w:11%;--h:9%;--drift:-4cqw;--speed:8.1s;--delay:-6s"></i>
+        <i class="breeder-wisp" style="--x:67%;--y:51%;--w:9%;--h:8%;--drift:-4cqw;--speed:6.8s;--delay:-1s"></i>
     </div>
 
 </div>
