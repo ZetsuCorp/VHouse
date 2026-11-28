@@ -416,6 +416,52 @@ body {
     .breeder-container.is-warm .breeder-warm-background{opacity:.9}
     .breeder-container.is-warm .breeder-light.is-purple-source{opacity:.7}
 }
+/* FEED: a retractable nutrient cable and a short energy transfer. */
+.breeder-feed-fx {
+    position:absolute;inset:0;width:100%;height:100%;
+    z-index:5;pointer-events:none;overflow:visible;
+    visibility:hidden;
+}
+.breeder-feed-fx.is-feeding {visibility:visible}
+.breeder-feed-cable {
+    stroke-dasharray:100 100;stroke-dashoffset:100;
+}
+.is-feeding .breeder-feed-cable {
+    animation:breeder-feed-connect 3.2s ease-in-out both;
+}
+@keyframes breeder-feed-connect {
+    0%{stroke-dashoffset:100}
+    24%,76%{stroke-dashoffset:0}
+    100%{stroke-dashoffset:100}
+}
+.breeder-feed-energy {
+    stroke-dasharray:9 91;stroke-dashoffset:0;opacity:0;
+    filter:drop-shadow(0 0 3px #67ffda);
+}
+.is-feeding .breeder-feed-energy {
+    animation:breeder-feed-energy .62s .8s linear 2 both;
+}
+@keyframes breeder-feed-energy {
+    0%{stroke-dashoffset:9;opacity:0}
+    10%,86%{opacity:1}
+    100%{stroke-dashoffset:-100;opacity:0}
+}
+.breeder-feed-contact {opacity:0;transform-box:fill-box;transform-origin:center}
+.is-feeding .breeder-feed-contact {
+    animation:breeder-feed-contact 3.2s ease-in-out both;
+}
+@keyframes breeder-feed-contact {
+    0%,23%{opacity:0;transform:scale(.5)}
+    26%,38%{opacity:1;transform:scale(1)}
+    48%,67%{opacity:.8;transform:scale(1.6)}
+    75%{opacity:1;transform:scale(1)}
+    79%,100%{opacity:0;transform:scale(.5)}
+}
+@media(prefers-reduced-motion:reduce){
+    .is-feeding .breeder-feed-cable{animation:none;stroke-dashoffset:0}
+    .is-feeding .breeder-feed-energy{animation:none;opacity:0}
+    .is-feeding .breeder-feed-contact{animation:none;opacity:1}
+}
 </style>
 </head>
 
@@ -505,6 +551,27 @@ body {
         </svg>
     </div>
 
+    <svg id="breederFeedFx" class="breeder-feed-fx" viewBox="0 0 1000 564" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+            <path id="breederFeedPath" d="M335 283 C365 300 390 267 402 248 S445 228 474 241" pathLength="100"/>
+            <radialGradient id="breederNutrientGlow">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".25" stop-color="#7affd9" stop-opacity=".95"/>
+                <stop offset="1" stop-color="#27ffba" stop-opacity="0"/>
+            </radialGradient>
+        </defs>
+        <g fill="none" stroke-linecap="round">
+            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#17121c" stroke-width="8"/>
+            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#b29a60" stroke-width="4.5"/>
+            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#324b4b" stroke-width="2.5"/>
+            <use href="#breederFeedPath" class="breeder-feed-energy" stroke="#7affdb" stroke-width="4"/>
+        </g>
+        <g class="breeder-feed-contact">
+            <circle cx="474" cy="241" r="19" fill="url(#breederNutrientGlow)"/>
+            <circle cx="474" cy="241" r="3" fill="#edfff9"/>
+        </g>
+    </svg>
+
     <!-- Mist rises from either side of the pedestal, rather than covering the entire room. -->
     <div class="breeder-mist-layer" aria-hidden="true">
         <i class="breeder-wisp" style="--x:35%;--y:50%;--w:12%;--h:10%;--drift:5cqw;--speed:7s;--delay:-2s"></i>
@@ -564,7 +631,7 @@ body {
             <div class="breeder-action-grid">
                 <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small>$3.00</small></button>
                 <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small>$6.00</small></button>
-                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">🍖</span>FEED</button>
+                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED</button>
                 <button type="button" class="breeder-action" id="upgradeNest" disabled><span aria-hidden="true">🪹</span>UPGRADE NEST</button>
             </div>
             <p id="eggWarmTimer" hidden></p>
@@ -647,6 +714,7 @@ async function demoMintEgg() {
     chamber.classList.remove("is-charging");
     document.getElementById("warmEgg").disabled = false;
     document.getElementById("maxWarmEgg").disabled = false;
+    document.getElementById("feedEgg").disabled = false;
 }
 mintButton.addEventListener("click", demoMintEgg);
 
@@ -706,6 +774,19 @@ function startDemoWarm(maxWarm) {
 }
 warmButton.addEventListener("click", () => startDemoWarm(false));
 maxWarmButton.addEventListener("click", () => startDemoWarm(true));
+
+// Demo nutrient injection: extend, pulse twice, retract.
+const feedButton = document.getElementById("feedEgg");
+const feedFx = document.getElementById("breederFeedFx");
+let feedEffectTimeout;
+feedButton.addEventListener("click", () => {
+    if (document.getElementById("eggDisplay").hidden) return;
+    clearTimeout(feedEffectTimeout);
+    feedFx.classList.remove("is-feeding");
+    void feedFx.getBoundingClientRect();
+    feedFx.classList.add("is-feeding");
+    feedEffectTimeout = setTimeout(() => feedFx.classList.remove("is-feeding"), 3200);
+});
 </script>
 
 </body>
