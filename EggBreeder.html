@@ -219,6 +219,33 @@ body {
 }
 .breeder-action span {font-size:3cqw;line-height:1}
 .breeder-action:disabled {opacity:.85;cursor:default}
+/* Mint preview: hide the Egg and builder panels until the simulated mint completes. */
+.breeder-container [hidden]{display:none!important}
+.breeder-mint-preview {
+    position:absolute;
+    z-index:6;
+    left:50%;
+    top:38%;
+    transform:translate(-50%,-50%);
+    width:25%;
+    text-align:center;
+    font-family:Arial,sans-serif;
+    color:#ffdb86;
+}
+.breeder-mint-preview button {
+    width:100%;
+    padding:1.2cqw .8cqw;
+    border:1px solid #d7ad61;
+    border-radius:.5cqw;
+    background:linear-gradient(#492660,#1b102a);
+    color:#ffdb86;
+    box-shadow:0 0 1.2cqw #ad55ff66;
+    font:800 1.5cqw Arial,sans-serif;
+    cursor:pointer;
+}
+.breeder-mint-preview button:hover:not(:disabled){box-shadow:0 0 1.7cqw #ad55ffcc}
+.breeder-mint-preview button:disabled{cursor:default}
+.breeder-mint-preview p{font:700 .9cqw Arial,sans-serif;text-shadow:0 1px 4px #000;margin:.7cqw 0 0}
 </style>
 </head>
 
@@ -253,7 +280,12 @@ body {
         <div data-vhouse-player role="img" aria-label="Active VCard"></div>
     </aside>
 
-    <div class="egg-display">
+    <div class="breeder-mint-preview" id="mintPreview">
+        <button type="button" id="mintEgg">MINT EGG</button>
+        <p id="mintStatus" role="status">Demo mint — no transaction</p>
+    </div>
+
+    <div class="egg-display" id="eggDisplay" hidden>
         <img id="eggImage" src="assets/Egg.png">
     </div>
 
@@ -272,7 +304,7 @@ body {
         <i class="breeder-wisp" style="--x:50%;--y:55%;--w:17%;--h:9%;--drift:0cqw;--speed:9s;--delay:-2.5s"></i>
     </div>
 
-    <section class="breeder-panel" id="leftDataPanel" aria-label="Egg stats">
+    <section class="breeder-panel" id="leftDataPanel" hidden aria-label="Egg stats">
         <h2>EGG STATS</h2>
         <dl class="breeder-panel-content" style="margin:0">
             <div class="breeder-stat"><dt>Warm Level</dt><dd id="eggWarmLevel">—</dd></div>
@@ -281,7 +313,7 @@ body {
         </dl>
     </section>
 
-    <section class="breeder-panel" id="rightDataPanel" aria-label="NFT data">
+    <section class="breeder-panel" id="rightDataPanel" hidden aria-label="NFT data">
         <h2>NFT DATA</h2>
         <dl class="breeder-panel-content" style="margin:0">
             <div class="breeder-stat"><dt>Collection</dt><dd id="eggCollection">—</dd></div>
@@ -291,7 +323,7 @@ body {
         </dl>
     </section>
 
-    <section class="breeder-panel" id="actionsPanel" aria-label="Egg actions">
+    <section class="breeder-panel" id="actionsPanel" hidden aria-label="Egg actions">
         <h2>EGG ACTIONS</h2>
         <div class="breeder-panel-content">
             <div class="breeder-action-grid">
@@ -302,7 +334,7 @@ body {
         </div>
     </section>
 
-    <section class="breeder-panel" id="builderPanel" aria-label="Egg value">
+    <section class="breeder-panel" id="builderPanel" hidden aria-label="Egg value">
         <h2>EGG VALUE</h2>
         <dl class="breeder-panel-content" style="margin:0">
             <div class="breeder-stat"><dt>NFT SOL BALANCE</dt><dd id="eggSolBalance" class="breeder-money">— SOL</dd></div>
@@ -324,6 +356,49 @@ body {
 function loadEgg(imageURL) {
     document.getElementById("eggImage").src = imageURL;
 }
+
+// Interface-only mint simulation. No wallet, blockchain or database writes.
+const mintButton = document.getElementById("mintEgg");
+const mintStatus = document.getElementById("mintStatus");
+let demoMintStarted = false;
+const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function demoMintEgg() {
+    if (demoMintStarted) return;
+    demoMintStarted = true;
+    mintButton.disabled = true;
+    mintButton.textContent = "MINTING...";
+    mintStatus.textContent = "Preparing demo Egg...";
+    await demoDelay(650);
+    mintStatus.textContent = "Creating demo NFT...";
+    await demoDelay(850);
+
+    loadEgg("assets/Egg.png");
+    const demoFields = {
+        eggWarmLevel: "0",
+        eggFeedLevel: "0",
+        eggNestLevel: "0",
+        eggCollection: "VHouse Eggs",
+        eggMintAddress: "Demo only",
+        eggOwner: "Demo player",
+        eggStatus: "Demo minted",
+        eggSolBalance: "0 SOL (Demo)",
+        eggUsdValue: "$0.00 (Demo)",
+        eggMarketValue: "—",
+        eggBurnReturn: "—"
+    };
+    for (const [id, value] of Object.entries(demoFields)) {
+        document.getElementById(id).textContent = value;
+    }
+
+    mintStatus.textContent = "Demo mint complete!";
+    await demoDelay(400);
+    document.getElementById("mintPreview").hidden = true;
+    for (const id of ["eggDisplay", "leftDataPanel", "rightDataPanel", "actionsPanel", "builderPanel"]) {
+        document.getElementById(id).hidden = false;
+    }
+}
+mintButton.addEventListener("click", demoMintEgg);
 </script>
 
 </body>
