@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VHouse Egg Breeder</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #000;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.breeder-container {
+    position: relative;
+    width: min(100vw, 177.59dvh);
+    aspect-ratio: 1648 / 928;
+    border: 1px solid #d4af37;
+    overflow: hidden;
+}
+
+.breeder-background {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+
+.egg-display {
+    position: absolute;
+    left: 50%;
+    bottom: 48%;
+    width: 16%;
+    height: 25%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.egg-display img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="breeder-container">
+
+    <img class="breeder-background"
+         src="assets/EggBreeder.png">
+
+    <div class="egg-display">
+        <img id="eggImage" src="assets/Egg.png">
+    </div>
+
+</div>
+
+<script>
+function loadEgg(imageURL) {
+    document.getElementById("eggImage").src = imageURL;
+}
+</script>
+
+</body>
+</html>
