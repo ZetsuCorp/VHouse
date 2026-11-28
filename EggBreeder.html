@@ -659,8 +659,29 @@ let warmInterval = null;
 function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
-    clearInterval(warmInterval);
+    // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const light of chamber.querySelectorAll(".breeder-warm-background, .breeder-light.is-purple-source")) {
+            for (const animation of light.getAnimations()) {
+                if (animation.animationName === "breeder-warm-tint" || animation.animationName === "breeder-warm-light") {
+                    animation.currentTime = 0;
+                }
+            }
+            if (light.classList.contains("is-purple-source")) {
+                light.animate([
+                    {filter:"blur(.45cqw) brightness(1)"},
+                    {filter:"blur(.65cqw) brightness(2.6)",offset:.25},
+                    {filter:"blur(.45cqw) brightness(1)"}
+                ], {duration:700,easing:"ease-out"});
+            }
+        }
+    }
+
+    // Normal Warm cannot replace an active Max Warm or shorten its countdown.
+    if (!maxWarm && warmInterval !== null && chamber.classList.contains("is-max-warm")) return;
+
+    clearInterval(warmInterval);
     chamber.classList.toggle("is-max-warm", maxWarm);
     warmButton.setAttribute("aria-pressed", String(!maxWarm));
     maxWarmButton.setAttribute("aria-pressed", String(maxWarm));
