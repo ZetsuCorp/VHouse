@@ -320,6 +320,15 @@ body {
     .breeder-panel.is-booting::before,
     .breeder-panel.is-booting::after{display:none}
 }
+/* Second smoke layer: white vapor, visible from the initial chamber screen. */
+.breeder-white-smoke { z-index:4; }
+.breeder-white-smoke .breeder-wisp {
+    background:
+        radial-gradient(ellipse at 25% 65%, #ffffffb0, transparent 55%),
+        radial-gradient(ellipse at 50% 40%, #fffefed0, transparent 58%),
+        radial-gradient(ellipse at 77% 65%, #e8e8f6a0, transparent 55%);
+    filter:blur(.65cqw);
+}
 </style>
 </head>
 
@@ -376,6 +385,15 @@ body {
         <i class="breeder-wisp" style="--x:64%;--y:54%;--w:16%;--h:12%;--drift:-5cqw;--speed:7.7s;--delay:-4s"></i>
         <i class="breeder-wisp" style="--x:58%;--y:55%;--w:14%;--h:11%;--drift:-2cqw;--speed:8.5s;--delay:-6.5s"></i>
         <i class="breeder-wisp" style="--x:50%;--y:55%;--w:17%;--h:9%;--drift:0cqw;--speed:9s;--delay:-2.5s"></i>
+    </div>
+
+    <div class="breeder-mist-layer breeder-white-smoke" aria-hidden="true">
+        <i class="breeder-wisp" style="--x:34%;--y:54%;--w:17%;--h:13%;--drift:5cqw;--speed:6.8s;--delay:-1.8s"></i>
+        <i class="breeder-wisp" style="--x:39%;--y:55%;--w:16%;--h:12%;--drift:4cqw;--speed:7.4s;--delay:-4.3s"></i>
+        <i class="breeder-wisp" style="--x:43%;--y:55%;--w:15%;--h:10%;--drift:2cqw;--speed:8.2s;--delay:-2.1s"></i>
+        <i class="breeder-wisp" style="--x:66%;--y:54%;--w:17%;--h:13%;--drift:-5cqw;--speed:7.1s;--delay:-2.4s"></i>
+        <i class="breeder-wisp" style="--x:61%;--y:55%;--w:16%;--h:12%;--drift:-4cqw;--speed:7.8s;--delay:-4.8s"></i>
+        <i class="breeder-wisp" style="--x:57%;--y:55%;--w:15%;--h:10%;--drift:-2cqw;--speed:8.5s;--delay:-2.9s"></i>
     </div>
 
     <section class="breeder-panel" id="leftDataPanel" hidden aria-label="Egg stats">
