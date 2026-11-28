@@ -246,6 +246,80 @@ body {
 .breeder-mint-preview button:hover:not(:disabled){box-shadow:0 0 1.7cqw #ad55ffcc}
 .breeder-mint-preview button:disabled{cursor:default}
 .breeder-mint-preview p{font:700 .9cqw Arial,sans-serif;text-shadow:0 1px 4px #000;margin:.7cqw 0 0}
+/* Electronic activation sequence — visual only. */
+.breeder-panel.is-booting {
+    animation: breeder-panel-power 1.05s ease-out both;
+}
+.breeder-panel.is-booting .breeder-panel-content {
+    animation: breeder-data-power 1.05s ease-out both;
+}
+.breeder-panel.is-booting h2 {
+    animation: breeder-header-power 1.05s ease-out both;
+}
+.breeder-panel.is-booting::before,
+.breeder-panel.is-booting::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    z-index:10;
+}
+.breeder-panel.is-booting::before {
+    inset:0;
+    border:1px solid #f4dfff;
+    box-shadow:inset 0 0 1.2cqw #bd66ff,0 0 .65cqw #ffe39a;
+    animation:breeder-border-charge 1.05s ease-out both;
+}
+.breeder-panel.is-booting::after {
+    left:0;right:0;top:0;height:12%;
+    background:linear-gradient(180deg,transparent,#b76dff35 48%,#fff3ca 50%,#c992ff45 55%,transparent);
+    filter:drop-shadow(0 0 .3cqw #d997ff);
+    animation:breeder-panel-scan .8s .15s ease-out both;
+}
+.breeder-container.is-charging .breeder-light {
+    animation:breeder-chamber-charge 1s ease-out both;
+}
+@keyframes breeder-chamber-charge {
+    0%{opacity:.25}
+    32%{opacity:1;filter:blur(.65cqw) brightness(1.65)}
+    100%{opacity:.5;filter:blur(.45cqw)}
+}
+@keyframes breeder-panel-power {
+    0%{opacity:.2;background:#0b0711;box-shadow:none}
+    30%{opacity:1;box-shadow:0 0 1.25cqw #d8a3ff,inset 0 0 1.1cqw #a754ff65}
+    55%{opacity:.85}
+    100%{opacity:1}
+}
+@keyframes breeder-border-charge {
+    0%{opacity:0}
+    26%{opacity:1}
+    60%{opacity:.4}
+    100%{opacity:0}
+}
+@keyframes breeder-header-power {
+    0%,20%{opacity:0}
+    38%{opacity:.95}
+    55%{opacity:.5}
+    80%,100%{opacity:1}
+}
+@keyframes breeder-data-power {
+    0%,38%{opacity:0}
+    65%{opacity:.4;filter:blur(.15cqw)}
+    100%{opacity:1;filter:none}
+}
+@keyframes breeder-panel-scan {
+    0%{top:-12%;opacity:0}
+    18%{opacity:.9}
+    82%{opacity:.7}
+    100%{top:100%;opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+    .breeder-panel.is-booting,
+    .breeder-panel.is-booting .breeder-panel-content,
+    .breeder-panel.is-booting h2,
+    .breeder-container.is-charging .breeder-light{animation:none}
+    .breeder-panel.is-booting::before,
+    .breeder-panel.is-booting::after{display:none}
+}
 </style>
 </head>
 
@@ -394,9 +468,20 @@ async function demoMintEgg() {
     mintStatus.textContent = "Demo mint complete!";
     await demoDelay(400);
     document.getElementById("mintPreview").hidden = true;
-    for (const id of ["eggDisplay", "leftDataPanel", "rightDataPanel", "actionsPanel", "builderPanel"]) {
-        document.getElementById(id).hidden = false;
+    document.getElementById("eggDisplay").hidden = false;
+    const chamber = document.querySelector(".breeder-container");
+    chamber.classList.add("is-charging");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const panelIds = ["leftDataPanel", "rightDataPanel", "actionsPanel", "builderPanel"];
+    for (const id of panelIds) {
+        const panel = document.getElementById(id);
+        panel.classList.add("is-booting");
+        panel.hidden = false;
+        if (!reducedMotion) await demoDelay(300);
     }
+    if (!reducedMotion) await demoDelay(1050);
+    for (const id of panelIds) document.getElementById(id).classList.remove("is-booting");
+    chamber.classList.remove("is-charging");
 }
 mintButton.addEventListener("click", demoMintEgg);
 </script>
