@@ -138,6 +138,9 @@ body {
 .breeder-player-hud { top:1%; left:1%; }
 /* The HUD sits clear of the breeder stats. Back remains on the artwork edge. */
 .breeder-back-button {position:absolute;left:5.6034482759%;top:60%;transform:translate(-50%,-50%);z-index:30}
+.breeder-switch-buttons {position:absolute;left:10%;top:60%;transform:translateY(-50%);z-index:30;display:flex;gap:.5cqw}
+.breeder-switch-buttons button {white-space:nowrap;cursor:pointer}
+#mintPreview.is-switching {z-index:32;background:#1b102aed;border:1px solid #d7ad61;border-radius:.5cqw;padding:.7cqw}
 .breeder-message {z-index:35}
 .breeder-skill-overlay {left:5.6034482759%;right:5.6034482759%;container-type:inline-size}
 
@@ -757,6 +760,7 @@ body {
             <button type="button" id="eggLoadConfirm">LOAD EGG</button>
             <button type="button" id="eggLoadBack">BACK</button>
         </div>
+        <button type="button" id="eggSwitchCancel" hidden>BACK</button>
         <p id="mintStatus" role="status">Loading mint tools…</p>
         <a id="eggMintReceipt" target="_blank" rel="noopener noreferrer" hidden>VIEW TRANSACTION ON SOLSCAN</a>
     </div>
@@ -951,6 +955,10 @@ body {
       data-vhouse-message aria-live="polite" hidden></div>
 
     <a class="vhouse-btn back-button breeder-back-button" href="./index.html">← BACK</a>
+    <div class="breeder-switch-buttons" id="eggSwitchButtons" hidden>
+        <button type="button" class="vhouse-btn back-button" id="switchEggLoad">LOAD NEW EGG</button>
+        <button type="button" class="vhouse-btn back-button" id="switchEggMint">MINT</button>
+    </div>
     <div id="breederSkillOverlay" class="breeder-skill-overlay" hidden>
         <section class="breeder-skill-window" role="dialog" aria-modal="true" aria-labelledby="breederSkillTitle">
             <header class="breeder-skill-header">
@@ -1064,6 +1072,8 @@ async function showMintedEgg(record,lamports,loaded=false) {
     refreshEggValuation(currentEggSolPrice);
     resetEggGrowthChart();
     document.getElementById("mintPreview").hidden=true;
+    document.getElementById("mintPreview").classList.remove("is-switching");
+    document.getElementById("eggSwitchButtons").hidden=false;
     document.getElementById("eggDisplay").hidden=false;
     const chamber = document.querySelector(".breeder-container");
     chamber.classList.add("is-charging");
@@ -1460,6 +1470,38 @@ import {pack,createInitializeInstruction} from "@solana/spl-token-metadata";
 const button=document.getElementById("mintEgg"),status=document.getElementById("mintStatus"),receipt=document.getElementById("eggMintReceipt");
 const urls=["https://solana-rpc.publicnode.com","https://rpc.solanatracker.io/public","https://api.mainnet-beta.solana.com"];
 let busy=false,submitted=null,rpc=null;
+const preview=document.getElementById("mintPreview"),switchButtons=document.getElementById("eggSwitchButtons"),switchCancel=document.getElementById("eggSwitchCancel");
+let eggCountValue=null;
+function paintEggCount(){
+    const hud=document.querySelector(".breeder-player-hud .vhouse-player-account");
+    if(!hud)return;
+    let box=document.getElementById("eggCountBox");
+    if(!box){
+        box=document.createElement("div");box.id="eggCountBox";box.className="vhouse-player-rewards-box";
+        const title=document.createElement("strong");title.textContent="EGG COUNT";
+        const amount=document.createElement("span");box.append(title,amount);hud.append(box);
+    }
+    box.lastElementChild.textContent=eggCountValue===null?"—":eggCountValue.toLocaleString();
+}
+async function refreshEggSummary(){
+    const summary=await endpoint({action:"summary"});
+    eggCountValue=summary.eggCount;paintEggCount();return summary;
+}
+function refreshEggCount(){void refreshEggSummary().catch(error=>console.error("Egg count:",error));}
+function finishEggSelection(){
+    preview.hidden=true;preview.classList.remove("is-switching");
+    switchCancel.hidden=true;switchButtons.hidden=false;
+    loadPanel.hidden=true;button.hidden=false;loadButton.hidden=false;
+}
+function openEggSelection(mode){
+    if(busy)return;
+    preview.hidden=false;preview.classList.add("is-switching");
+    switchButtons.hidden=true;switchCancel.hidden=false;
+    button.hidden=mode==="load";loadButton.hidden=true;loadPanel.hidden=mode!=="load";
+    loadBack.hidden=true;status.textContent="";
+    receipt.hidden=!submitted;
+    if(mode==="load"){loadAddress.value="";loadAddress.focus();}
+}
 async function getRpc(){
     if(rpc)return rpc;
     let last;
@@ -1486,6 +1528,7 @@ async function check(job){
     if(result.status==="confirmed"){
         status.textContent="Egg mint verified.";
         await window.showMintedEgg(result,result.lamports);
+        submitted=null;finishEggSelection();refreshEggCount();
         return;
     }
     if(result.status==="pending"){
@@ -1540,7 +1583,7 @@ async function mint(){
 const loadButton=document.getElementById("loadEggButton"),loadPanel=document.getElementById("eggLoadPanel"),loadAddress=document.getElementById("eggLoadAddress"),loadConfirm=document.getElementById("eggLoadConfirm"),loadBack=document.getElementById("eggLoadBack");
 loadButton.addEventListener("click",()=>{
     if(busy)return;
-    button.hidden=true;loadButton.hidden=true;loadPanel.hidden=false;
+    button.hidden=true;loadButton.hidden=true;loadPanel.hidden=false;loadBack.hidden=false;
     status.textContent="";loadAddress.focus();
 });
 loadBack.addEventListener("click",()=>{
@@ -1563,13 +1606,35 @@ async function loadExistingEgg(){
         const result=await endpoint({action:"load",ownerWallet:owner.toBase58(),mintAddress:mint.toBase58(),tokenAccount:ata.toBase58()});
         status.textContent="Egg loaded.";
         await window.showMintedEgg(result,result.lamports,true);
+        finishEggSelection();refreshEggCount();
     }catch(error){console.error("Egg load:",error);status.textContent="Unable to load Egg. Check the mint address and connected Phantom wallet.";}
     finally{busy=false;loadConfirm.disabled=false;loadBack.disabled=false;}
 }
 loadConfirm.addEventListener("click",loadExistingEgg);
 loadAddress.addEventListener("keydown",event=>{if(event.key==="Enter")void loadExistingEgg();});
 button.addEventListener("click",mint);
-button.disabled=false;status.textContent="";
+document.getElementById("switchEggLoad").addEventListener("click",()=>openEggSelection("load"));
+document.getElementById("switchEggMint").addEventListener("click",()=>openEggSelection("mint"));
+switchCancel.addEventListener("click",()=>{if(!busy)finishEggSelection();});
+async function restoreActiveEgg(){
+    busy=true;button.disabled=true;loadButton.disabled=true;
+    try{
+        await window.VHouseAuth.ready;
+        if(!window.VHouseAuth.getUser()?.id)return;
+        const summary=await refreshEggSummary();
+        if(!summary.activeEgg||!summary.ownerWallet)return;
+        status.textContent="Loading Active Egg...";
+        const mint=new PublicKey(summary.activeEgg),owner=new PublicKey(summary.ownerWallet);
+        const ata=getAssociatedTokenAddressSync(mint,owner,false,TOKEN_2022_PROGRAM_ID);
+        const result=await endpoint({action:"load",ownerWallet:owner.toBase58(),mintAddress:mint.toBase58(),tokenAccount:ata.toBase58()});
+        await window.showMintedEgg(result,result.lamports,true);
+        finishEggSelection();
+    }catch(error){console.error("Active Egg:",error);status.textContent="Unable to load Active Egg. Use LOAD EGG to select your Egg.";}
+    finally{busy=false;button.disabled=false;loadButton.disabled=false;}
+}
+const eggHud=document.querySelector(".breeder-player-hud");
+new MutationObserver(()=>{if(!document.getElementById("eggCountBox"))paintEggCount();}).observe(eggHud,{childList:true,subtree:true});
+paintEggCount();status.textContent="";void restoreActiveEgg();
 </script>
 
 </body>
