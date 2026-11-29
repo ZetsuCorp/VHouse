@@ -526,6 +526,73 @@ body {
 #breederSkillBranch {height:100%}
 .breeder-skill-branch-head {display:flex;align-items:center;gap:1.3cqw}
 .breeder-skill-branch-head h3 {margin:0;font-size:1.5cqw}
+/* Both animated smoke layers remain off until the panel boot sequence completes. */
+.breeder-container:not(.panels-online) .breeder-mist-layer {display:none}
+
+/* Three different skill-tree maps, with ten repeatable demo purchases each. */
+#breederSkillBranch {
+    display:flex;flex-direction:column;gap:.65cqw;
+    height:100%;min-height:0;
+}
+.breeder-skill-branch-head {flex:none}
+.breeder-skill-demo {
+    margin-left:auto;color:#e4c9f4;
+    font:700 .78cqw Arial,sans-serif;white-space:nowrap;
+}
+#breederBranchNodes {
+    position:relative;flex:1;min-height:0;
+    border:1px solid var(--tree-edge);
+    border-radius:.4cqw;overflow:hidden;
+    background:var(--tree-bg);
+    isolation:isolate;
+}
+#breederBranchNodes[data-branch="stone"] {
+    --tree-edge:#b6a692;--tree-ink:#e8ded1;--tree-fill:#353039;--tree-accent:#d0baa0;
+    --tree-bg:radial-gradient(ellipse at 50% 95%,#50433d,#201d24 60%,#161419);
+    background-image:repeating-linear-gradient(45deg,#c9ad8e07 0 1px,transparent 1px 18px),var(--tree-bg);
+}
+#breederBranchNodes[data-branch="wind"] {
+    --tree-edge:#72bcd8;--tree-ink:#e4faff;--tree-fill:#122c3a;--tree-accent:#9beaff;
+    --tree-bg:radial-gradient(ellipse at 50% 50%,#21506b,#12283c 48%,#101724);
+}
+#breederBranchNodes[data-branch="blade"] {
+    --tree-edge:#d0a76b;--tree-ink:#ffebc8;--tree-fill:#302039;--tree-accent:#e7b96d;
+    --tree-bg:radial-gradient(ellipse at 50% 50%,#4b2441,#211326 56%,#130f1a);
+}
+.breeder-tree-links {
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;
+}
+.breeder-tree-links .tree-edge {fill:none;stroke:var(--tree-edge);stroke-width:1.4;opacity:.75;vector-effect:non-scaling-stroke}
+.breeder-tree-links .tree-decoration {fill:none;stroke:var(--tree-accent);stroke-width:.9;opacity:.22;vector-effect:non-scaling-stroke}
+[data-branch="wind"] .tree-edge {stroke-dasharray:8 5;animation:breeder-tree-current 3s linear infinite}
+@keyframes breeder-tree-current {to{stroke-dashoffset:-26}}
+.breeder-tree-node {
+    position:absolute;left:var(--node-x);top:var(--node-y);
+    width:20%;height:18%;transform:translate(-50%,-50%);
+    z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:.12cqw;padding:.25cqw;
+    border:1px solid var(--tree-edge);border-radius:.32cqw;
+    background:linear-gradient(150deg,var(--tree-fill),#100b18);
+    color:var(--tree-ink);font:800 .89cqw/1.15 Arial,sans-serif;
+    text-align:center;cursor:pointer;
+    box-shadow:0 0 .65cqw #0009;
+}
+[data-branch="stone"] .breeder-tree-node {border-radius:.12cqw;box-shadow:inset 0 0 0 .15cqw #100d1766,0 0 .55cqw #000a}
+[data-branch="wind"] .breeder-tree-node {border-radius:2cqw;box-shadow:0 0 .65cqw #5fc7f633}
+[data-branch="blade"] .breeder-tree-node {border-radius:1.1cqw .2cqw;box-shadow:inset 0 0 .6cqw #dfac6522,0 0 .55cqw #000a;height:14%}
+.breeder-tree-node .tree-node-number {color:var(--tree-accent);font-size:.68cqw;letter-spacing:.08em}
+.breeder-tree-node .tree-node-name {max-width:100%;overflow-wrap:normal}
+.breeder-tree-node .tree-node-buy {color:#86efac;font-size:.72cqw}
+.breeder-tree-node:hover,.breeder-tree-node:focus-visible {
+    outline:1px solid var(--tree-accent);outline-offset:2px;
+    box-shadow:0 0 1cqw var(--tree-accent);
+}
+.breeder-tree-node.is-owned {border-color:#86efac}
+.breeder-tree-node.is-purchased {animation:breeder-tree-purchase .45s ease-out}
+@keyframes breeder-tree-purchase {35%{box-shadow:0 0 1.6cqw #86efac;filter:brightness(1.4)}}
+@media(prefers-reduced-motion:reduce){
+    [data-branch="wind"] .tree-edge,.breeder-tree-node.is-purchased{animation:none}
+}
 </style>
 </head>
 
@@ -746,6 +813,7 @@ body {
                     <div class="breeder-skill-branch-head">
                         <button type="button" id="backBreederSkills" class="breeder-skill-control">BACK</button>
                         <h3 id="breederBranchTitle"></h3>
+                        <span class="breeder-skill-demo" id="breederSkillDemo" role="status">DEMO PURCHASES</span>
                     </div>
                     <div id="breederBranchNodes"></div>
                 </div>
@@ -816,6 +884,7 @@ async function demoMintEgg() {
     if (!reducedMotion) await demoDelay(1050);
     for (const id of panelIds) document.getElementById(id).classList.remove("is-booting");
     chamber.classList.remove("is-charging");
+    chamber.classList.add("panels-online");
     document.getElementById("warmEgg").disabled = false;
     document.getElementById("maxWarmEgg").disabled = false;
     document.getElementById("feedEgg").disabled = false;
@@ -893,13 +962,99 @@ feedButton.addEventListener("click", () => {
     feedEffectTimeout = setTimeout(() => feedFx.classList.remove("is-feeding"), 3200);
 });
 
-// Skill tree navigation only; individual skill trees will be defined separately.
+// Demo skill tree navigation and repeatable purchase previews.
 const upgradeBreeder = document.getElementById("upgradeBreeder");
 const skillOverlay = document.getElementById("breederSkillOverlay");
 const skillOptions = document.getElementById("breederSkillOptions");
 const skillBranch = document.getElementById("breederSkillBranch");
 const skillClose = document.getElementById("closeBreederSkills");
 const skillBack = document.getElementById("backBreederSkills");
+const branchNodes = document.getElementById("breederBranchNodes");
+const skillDemo = document.getElementById("breederSkillDemo");
+const demoSkillPurchases = new Map();
+const breederTrees = {
+    stone: {
+        names:["Stone Foundation","Pebble Guard","Rock Lattice","Granite Ring","Quartz Inlay","Boulder Ward","Obsidian Shell","Basalt Pillar","Crystal Bastion","Stone Citadel"],
+        positions:[[50,12],[34,37],[66,37],[18,62],[50,62],[82,62],[12,87],[37,87],[63,87],[88,87]],
+        links:[[0,1],[0,2],[1,3],[1,4],[2,4],[2,5],[3,6],[3,7],[4,7],[4,8],[5,8],[5,9]]
+    },
+    wind: {
+        names:["Breeze","Air Ribbon","Cloud Veil","Wind Ring","Gale","Vortex","Jet Stream","Cyclone","Storm Halo","Tempest"],
+        positions:[[18,14],[50,14],[82,14],[82,38],[50,38],[18,38],[18,62],[50,62],[82,62],[50,87]],
+        links:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]]
+    },
+    blade: {
+        names:["Blade Core","Edge Guard","Steel Fang","Twin Blades","Saber Ward","Arc Blade","Phantom Edge","Royal Sword","Blade Halo","Blade Crown"],
+        positions:[[50,9],[23,25],[77,25],[23,42],[77,42],[23,59],[77,59],[23,76],[77,76],[50,92]],
+        links:[[0,1],[0,2],[1,3],[2,4],[3,5],[4,6],[5,7],[6,8],[7,9],[8,9]]
+    }
+};
+function renderBreederTree(branch) {
+    const tree = breederTrees[branch];
+    if (!tree) return;
+    branchNodes.replaceChildren();
+    branchNodes.dataset.branch = branch;
+    const svgNS = "http://www.w3.org/2000/svg";
+    const lines = document.createElementNS(svgNS,"svg");
+    lines.setAttribute("viewBox","0 0 1000 1000");
+    lines.setAttribute("preserveAspectRatio","none");
+    lines.setAttribute("aria-hidden","true");
+    lines.classList.add("breeder-tree-links");
+    const addPath = (d, style) => {
+        const path = document.createElementNS(svgNS,"path");
+        path.setAttribute("d",d);path.setAttribute("class",style);lines.append(path);
+    };
+    if (branch === "stone") {
+        addPath("M500 35L960 950H40Z M500 95L850 895H150Z","tree-decoration");
+    } else if (branch === "wind") {
+        addPath("M40 110C200 -70 975 -10 950 275S0 420 55 660S970 800 650 980 M70 155C275 5 900 45 900 250S75 425 105 650S920 775 600 930","tree-decoration");
+    } else {
+        addPath("M500 20L560 130L525 865L500 980L475 865L440 130Z M70 300L500 190L930 300 M70 700L500 810L930 700","tree-decoration");
+    }
+    for (const [a,b] of tree.links) {
+        const [x1,y1] = tree.positions[a].map(n=>n*10);
+        const [x2,y2] = tree.positions[b].map(n=>n*10);
+        const d = branch === "wind"
+            ? "M"+x1+" "+y1+" C"+(x1+(x2-x1)*.55)+" "+y1+" "+(x2-(x2-x1)*.55)+" "+y2+" "+x2+" "+y2
+            : "M"+x1+" "+y1+" L"+x2+" "+y2;
+        addPath(d,"tree-edge");
+    }
+    branchNodes.append(lines);
+    const updateDemoStatus = () => {
+        let count=0;
+        for(let i=0;i<10;i++) count += demoSkillPurchases.get(branch+":"+i)||0;
+        skillDemo.textContent="DEMO PURCHASES: "+count;
+    };
+    tree.names.forEach((name,index)=>{
+        const key=branch+":"+index;
+        const node=document.createElement("button");
+        node.type="button";
+        node.className="breeder-tree-node";
+        node.style.setProperty("--node-x",tree.positions[index][0]+"%");
+        node.style.setProperty("--node-y",tree.positions[index][1]+"%");
+        const num=document.createElement("span");num.className="tree-node-number";
+        num.textContent=String(index+1).padStart(2,"0");
+        const title=document.createElement("span");title.className="tree-node-name";title.textContent=name;
+        const buy=document.createElement("span");buy.className="tree-node-buy";
+        const refresh=()=>{
+            const count=demoSkillPurchases.get(key)||0;
+            buy.textContent=count?"BUY AGAIN · ×"+count:"BUY (DEMO)";
+            node.classList.toggle("is-owned",count>0);
+            node.setAttribute("aria-label",name+", demo purchase"+(count?", purchased "+count+" times":""));
+        };
+        node.append(num,title,buy);
+        refresh();
+        node.addEventListener("click",()=>{
+            demoSkillPurchases.set(key,(demoSkillPurchases.get(key)||0)+1);
+            refresh();updateDemoStatus();
+            node.classList.remove("is-purchased");
+            void node.offsetWidth;
+            node.classList.add("is-purchased");
+        });
+        branchNodes.append(node);
+    });
+    updateDemoStatus();
+}
 function showSkillOptions() {
     skillOptions.hidden = false;
     skillBranch.hidden = true;
@@ -923,7 +1078,7 @@ skillBack.addEventListener("click",() => {
 for (const button of skillOptions.querySelectorAll("[data-branch]")) {
     button.addEventListener("click",() => {
         document.getElementById("breederBranchTitle").textContent = button.dataset.branch.toUpperCase() + " SKILL TREE";
-        document.getElementById("breederBranchNodes").dataset.branch = button.dataset.branch;
+        renderBreederTree(button.dataset.branch);
         skillOptions.hidden = true;
         skillBranch.hidden = false;
         skillBack.focus();
