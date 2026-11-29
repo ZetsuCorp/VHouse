@@ -1444,13 +1444,13 @@ import {pack,createInitializeInstruction} from "@solana/spl-token-metadata";
 
 const button=document.getElementById("mintEgg"),status=document.getElementById("mintStatus"),receipt=document.getElementById("eggMintReceipt");
 const urls=["https://solana-rpc.publicnode.com","https://rpc.solanatracker.io/public","https://api.mainnet-beta.solana.com"];
-let busy=false,pending=null,rpc=null;
+let busy=false,submitted=null,rpc=null;
 async function getRpc(){
     if(rpc)return rpc;
     let last;
     for(const url of urls)try{
         const chain=new Connection(url,"confirmed");
-        await chain.getLatestBlockhash("confirmed");
+        await chain.getVersion();
         return rpc=chain;
     }catch(error){last=error;}
     throw last||Error("Solana Mainnet unavailable");
@@ -1465,21 +1465,27 @@ async function endpoint(body){
     if(data?.error)throw Error(data.error);
     return data;
 }
-async function display(record){
-    const chain=await getRpc();
-    const info=await chain.getAccountInfo(new PublicKey(record.mintAddress),"confirmed");
-    if(!info)throw Error("Egg account has not loaded yet. Check mint again.");
-    await window.showMintedEgg(record,info.lamports);
-    pending=null;
-}
-async function check(){
-    status.textContent="Checking blockchain confirmation…";
-    for(let i=0;i<20;i++){
-        const result=await endpoint({action:"confirm",id:pending.id,ownerWallet:pending.ownerWallet,signature:pending.signature});
-        if(result.status==="confirmed"){pending.record=result;await display(result);return;}
-        await new Promise(resolve=>setTimeout(resolve,1500));
+async function check(job){
+    status.textContent="Payment submitted. Checking blockchain confirmation.";
+    while(true){
+        let result;
+        try{
+            result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,quoteToken:job.row.quoteToken,signature:job.signature});
+        }catch(error){
+            if(!/RPC|fetch|network|unavailable|timeout|failed to send a request/i.test(error?.message||""))throw error;
+            await new Promise(resolve=>setTimeout(resolve,1800));
+            continue;
+        }
+        if(result.status==="confirmed"){
+            const info=await (await getRpc()).getAccountInfo(new PublicKey(result.mintAddress),"confirmed");
+            if(info){
+                status.textContent="Egg mint verified.";
+                await window.showMintedEgg(result,info.lamports);
+                return;
+            }
+        }else if(result.status!=="pending")throw Error("Egg mint verification failed.");
+        await new Promise(resolve=>setTimeout(resolve,1800));
     }
-    status.textContent="Transaction submitted. Press CHECK MINT to verify.";
 }
 async function mint(){
     if(busy)return;
@@ -1487,17 +1493,16 @@ async function mint(){
     try{
         await window.VHouseAuth.ready;
         if(!window.VHouseAuth.getUser()?.id)throw Error("Sign in to VHouse.");
-        if(pending?.record){await display(pending.record);return;}
-        if(pending?.signature){await check();return;}
+        if(submitted){await check(submitted);return;}
         const phantom=window.phantom?.solana||window.solana;
-        if(!phantom?.isPhantom)throw Error("Connect Phantom.");
-        const owner=(await phantom.connect()).publicKey;
+        if(!phantom?.isPhantom||typeof phantom.signTransaction!=="function")throw Error("Connect Phantom.");
+        const connection=await phantom.connect();
+        const owner=connection.publicKey||phantom.publicKey;
         const mint=Keypair.generate();
         status.textContent="Preparing Egg NFT metadata…";
-        const row=await endpoint({action:"reserve",ownerWallet:owner.toBase58(),mintAddress:mint.publicKey.toBase58()});
-        if(row.status==="confirmed"){pending={record:row};await display(row);return;}
+        const row=await endpoint({action:"quote",ownerWallet:owner.toBase58(),mintAddress:mint.publicKey.toBase58()});
         const chain=await getRpc(),quote=row.quote;
-        if(row.mintAddress!==mint.publicKey.toBase58())throw Error("Egg mint reservation mismatch");
+        if(row.mintAddress!==mint.publicKey.toBase58()||row.ownerWallet!==owner.toBase58())throw Error("Egg mint quote mismatch");
         const metadata={updateAuthority:owner,mint:mint.publicKey,name:row.name,symbol:"VEGG",uri:row.metadataUri,additionalMetadata:[]};
         const space=getMintLen([ExtensionType.MetadataPointer,ExtensionType.MintCloseAuthority]);
         const rent=await chain.getMinimumBalanceForRentExemption(space+TYPE_SIZE+LENGTH_SIZE+pack(metadata).length,"confirmed");
@@ -1513,18 +1518,21 @@ async function mint(){
             createMintToInstruction(mint.publicKey,ata,owner,1,[],TOKEN_2022_PROGRAM_ID),
             createSetAuthorityInstruction(mint.publicKey,owner,AuthorityType.MintTokens,null,[],TOKEN_2022_PROGRAM_ID)
         );
-        tx.feePayer=owner;tx.recentBlockhash=quote.blockhash;
+        const latest=await chain.getLatestBlockhash("confirmed");
+        tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
         status.textContent="Approve $0.10 mint fee plus Solana account rent and network fees in Phantom.";
-        tx.partialSign(mint);
-        const response=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
-        const signature=typeof response==="string"?response:response?.signature;
-        if(!signature)throw Error("Phantom returned no transaction signature.");
-        pending={id:row.id,ownerWallet:row.ownerWallet};
-        pending.signature=signature;
+        const expected=tx.serializeMessage();
+        const signed=await phantom.signTransaction(tx);
+        const actual=signed.serializeMessage();
+        if(expected.length!==actual.length||!expected.every((byte,index)=>byte===actual[index]))throw Error("Phantom returned a modified mint transaction.");
+        signed.partialSign(mint);
+        const signature=await chain.sendRawTransaction(signed.serialize({requireAllSignatures:true,verifySignatures:true}),{skipPreflight:false,preflightCommitment:"confirmed"});
+        if(!signature)throw Error("Solana returned no transaction signature.");
+        submitted={row,signature};
         receipt.href="https://solscan.io/tx/"+signature;receipt.hidden=false;
-        await check();
+        await check(submitted);
     }catch(error){status.textContent=error?.message||String(error);}
-    finally{busy=false;button.disabled=false;button.textContent=pending?.signature||pending?.record?"CHECK MINT":"MINT EGG · $0.10";}
+    finally{busy=false;button.disabled=false;}
 }
 button.addEventListener("click",mint);
 button.disabled=false;status.textContent="";
