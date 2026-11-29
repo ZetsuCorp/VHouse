@@ -891,7 +891,7 @@ body {
         <div class="breeder-panel-content">
             <dl class="breeder-value-grid">
                 <div class="breeder-stat"><dt>NFT SOL BALANCE</dt><dd id="eggSolBalance" class="breeder-money">— SOL</dd></div>
-                <div class="breeder-stat"><dt>USD VALUE</dt><dd id="eggUsdValue" class="breeder-money">—</dd></div>
+                <div class="breeder-stat"><dt>TOTAL USD VALUE</dt><dd id="eggUsdValue" class="breeder-money">—</dd></div>
                 <div class="breeder-stat"><dt>MARKET VALUE</dt><dd id="eggMarketValue" class="breeder-money">—</dd></div>
                 <div class="breeder-stat"><dt>BURN RETURN</dt><dd id="eggBurnReturn" class="breeder-money">—</dd></div>
             </dl>
@@ -1014,6 +1014,16 @@ body {
 <script src="assets/vhouse-message.js"></script>
 <script src="assets/vhouse-market-data.js"></script>
 <script>
+// Total value combines the NFT market price in USD and the USD value of its accumulated SOL.
+function updateEggTotalUsdValue(marketPriceUsd, accumulatedSolUsd) {
+    const total = document.getElementById("eggUsdValue");
+    if (!Number.isFinite(marketPriceUsd) || !Number.isFinite(accumulatedSolUsd)) {
+        total.textContent = "—";
+        return;
+    }
+    total.textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(marketPriceUsd + accumulatedSolUsd);
+}
+
 function loadEgg(imageURL) {
     document.getElementById("eggImage").src = imageURL;
 }
@@ -1044,7 +1054,7 @@ async function demoMintEgg() {
         eggOwner: "Demo player",
         eggStatus: "Demo minted",
         eggSolBalance: "0 SOL (Demo)",
-        eggUsdValue: "$0.00 (Demo)",
+        eggUsdValue: "—",
         eggMarketValue: "—",
         eggBurnReturn: "—"
     };
@@ -1052,6 +1062,7 @@ async function demoMintEgg() {
         document.getElementById(id).textContent = value;
     }
 
+    updateEggTotalUsdValue(null, 0);
     resetEggGrowthChart();
     mintStatus.textContent = "Demo mint complete!";
     await demoDelay(400);
