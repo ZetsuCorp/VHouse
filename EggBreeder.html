@@ -139,7 +139,9 @@ body {
 /* The HUD sits clear of the breeder stats. Back remains on the artwork edge. */
 .breeder-edge-nav {position:absolute;left:5.6034482759%;top:60%;transform:translate(-50%,-50%);z-index:30;width:8%}
 .breeder-back-button {width:100%;white-space:nowrap}
-.breeder-switch-buttons {position:absolute;bottom:calc(100% + .5cqw);left:0;width:100%;display:flex;flex-direction:column-reverse;gap:.5cqw}
+.breeder-switch-buttons {position:absolute;inset:0;pointer-events:none}
+#switchEggLoad {position:absolute;left:0;bottom:calc(100% + .5cqw);pointer-events:auto}
+#switchEggMint {position:absolute;left:calc(100% + .5cqw);top:0;height:100%;pointer-events:auto}
 .breeder-switch-buttons[hidden] {display:none}
 .breeder-switch-buttons button {width:100%;min-width:0;cursor:pointer;text-align:center;padding:.7cqw .3cqw;font:900 1.05cqw/1.2 Arial,sans-serif}
 #mintPreview.is-switching {z-index:32;background:#1b102aed;border:1px solid #d7ad61;border-radius:.5cqw;padding:.7cqw}
