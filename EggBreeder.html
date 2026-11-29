@@ -419,7 +419,7 @@ body {
 /* FEED: a retractable nutrient cable and a short energy transfer. */
 .breeder-feed-fx {
     position:absolute;inset:0;width:100%;height:100%;
-    z-index:5;pointer-events:none;overflow:visible;
+    z-index:1;pointer-events:none;overflow:visible;
     visibility:hidden;
 }
 .breeder-feed-fx.is-feeding {visibility:visible}
@@ -436,7 +436,7 @@ body {
 }
 .breeder-feed-energy {
     stroke-dasharray:9 91;stroke-dashoffset:0;opacity:0;
-    filter:drop-shadow(0 0 3px #67ffda);
+    filter:drop-shadow(0 0 3px #b46aff) drop-shadow(0 0 1px #ffe6ab);
 }
 .is-feeding .breeder-feed-energy {
     animation:breeder-feed-energy .62s .8s linear 2 both;
@@ -553,22 +553,37 @@ body {
 
     <svg id="breederFeedFx" class="breeder-feed-fx" viewBox="0 0 1000 564" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-            <path id="breederFeedPath" d="M335 283 C365 300 390 267 402 248 S445 228 474 241" pathLength="100"/>
+            <path id="breederFeedPath" d="M335 283 C359 305 379 303 397 275 S429 223 454 228 S483 236 500 242" pathLength="100"/>
+            <mask id="breederFeedReveal" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="564">
+                <use href="#breederFeedPath" class="breeder-feed-cable" fill="none" stroke="white" stroke-width="18" stroke-linecap="round"/>
+            </mask>
+            <linearGradient id="breederFeedMetal" x1="0" y1="0" x2=".3" y2="1">
+                <stop offset="0" stop-color="#fff1b1"/>
+                <stop offset=".2" stop-color="#b48a44"/>
+                <stop offset=".48" stop-color="#5c3c21"/>
+                <stop offset=".73" stop-color="#d9aa57"/>
+                <stop offset="1" stop-color="#2c2018"/>
+            </linearGradient>
             <radialGradient id="breederNutrientGlow">
-                <stop offset="0" stop-color="#ffffff"/>
-                <stop offset=".25" stop-color="#7affd9" stop-opacity=".95"/>
-                <stop offset="1" stop-color="#27ffba" stop-opacity="0"/>
+                <stop offset="0" stop-color="#fff8e4"/>
+                <stop offset=".25" stop-color="#c69bff" stop-opacity=".95"/>
+                <stop offset="1" stop-color="#a448ff" stop-opacity="0"/>
             </radialGradient>
         </defs>
-        <g fill="none" stroke-linecap="round">
-            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#17121c" stroke-width="8"/>
-            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#b29a60" stroke-width="4.5"/>
-            <use href="#breederFeedPath" class="breeder-feed-cable" stroke="#324b4b" stroke-width="2.5"/>
-            <use href="#breederFeedPath" class="breeder-feed-energy" stroke="#7affdb" stroke-width="4"/>
+        <g mask="url(#breederFeedReveal)" fill="none" stroke-linecap="round">
+            <use href="#breederFeedPath" stroke="#08060c" stroke-width="12"/>
+            <use href="#breederFeedPath" stroke="url(#breederFeedMetal)" stroke-width="10"/>
+            <use href="#breederFeedPath" stroke="#17101d" stroke-width="6.8"/>
+            <use href="#breederFeedPath" stroke="#b68b46" stroke-width="9.4" stroke-dasharray=".45 2.1" stroke-linecap="butt"/>
+            <use href="#breederFeedPath" stroke="#7040a4" stroke-width="3.7"/>
+            <use href="#breederFeedPath" stroke="#d1a9f8" stroke-opacity=".55" stroke-width="1"/>
+            <use href="#breederFeedPath" class="breeder-feed-energy" stroke="#d8aaff" stroke-width="4.2"/>
+            <use href="#breederFeedPath" class="breeder-feed-energy" stroke="#fff2c7" stroke-width="1.5"/>
         </g>
         <g class="breeder-feed-contact">
-            <circle cx="474" cy="241" r="19" fill="url(#breederNutrientGlow)"/>
-            <circle cx="474" cy="241" r="3" fill="#edfff9"/>
+            <circle cx="500" cy="242" r="19" fill="url(#breederNutrientGlow)"/>
+            <circle cx="500" cy="242" r="5" fill="#14101d" stroke="#e5bb69" stroke-width="1.5"/>
+            <circle cx="500" cy="242" r="2" fill="#fff4d2"/>
         </g>
     </svg>
 
