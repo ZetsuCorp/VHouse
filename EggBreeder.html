@@ -593,6 +593,25 @@ body {
 @media(prefers-reduced-motion:reduce){
     [data-branch="wind"] .tree-edge,.breeder-tree-node.is-purchased{animation:none}
 }
+/* Billboard-style Egg growth chart inside the existing value panel. */
+#builderPanel .breeder-panel-content {justify-content:flex-start;gap:.35cqw}
+.breeder-value-grid {display:grid;grid-template-columns:1fr 1fr;gap:.2cqw .85cqw;flex:none;margin:0}
+#builderPanel .breeder-value-grid .breeder-stat {
+    flex-direction:row;align-items:center;gap:.25cqw;padding:.3cqw 0;
+    font-size:.81cqw;white-space:nowrap;
+}
+.breeder-growth-chart {
+    flex:1;min-height:0;display:flex;flex-direction:column;
+    padding:.35cqw .5cqw;border:1px solid #856047;
+    background:linear-gradient(145deg,#261728,#190e1d);
+}
+.breeder-growth-heading {
+    display:flex;align-items:center;justify-content:space-between;
+    gap:.25cqw;color:#e4c58f;font:800 .79cqw Arial,sans-serif;
+}
+#eggGrowthTotal {color:#86efac;font-variant-numeric:tabular-nums}
+#eggGrowthChart {display:block;width:100%;flex:1;min-height:0}
+.breeder-growth-note {color:#e1b8cb;font:700 .61cqw Arial,sans-serif}
 </style>
 </head>
 
@@ -786,12 +805,19 @@ body {
 
     <section class="breeder-panel" id="builderPanel" hidden aria-label="Egg value">
         <h2>EGG VALUE</h2>
-        <dl class="breeder-panel-content" style="margin:0">
-            <div class="breeder-stat"><dt>NFT SOL BALANCE</dt><dd id="eggSolBalance" class="breeder-money">— SOL</dd></div>
-            <div class="breeder-stat"><dt>USD VALUE</dt><dd id="eggUsdValue" class="breeder-money">—</dd></div>
-            <div class="breeder-stat"><dt>MARKET VALUE</dt><dd id="eggMarketValue" class="breeder-money">—</dd></div>
-            <div class="breeder-stat"><dt>BURN RETURN</dt><dd id="eggBurnReturn" class="breeder-money">—</dd></div>
-        </dl>
+        <div class="breeder-panel-content">
+            <dl class="breeder-value-grid">
+                <div class="breeder-stat"><dt>NFT SOL BALANCE</dt><dd id="eggSolBalance" class="breeder-money">— SOL</dd></div>
+                <div class="breeder-stat"><dt>USD VALUE</dt><dd id="eggUsdValue" class="breeder-money">—</dd></div>
+                <div class="breeder-stat"><dt>MARKET VALUE</dt><dd id="eggMarketValue" class="breeder-money">—</dd></div>
+                <div class="breeder-stat"><dt>BURN RETURN</dt><dd id="eggBurnReturn" class="breeder-money">—</dd></div>
+            </dl>
+            <div class="breeder-growth-chart">
+                <div class="breeder-growth-heading"><span>EGG GROWTH HISTORY</span><span id="eggGrowthTotal">$0.00</span></div>
+                <svg id="eggGrowthChart" viewBox="0 0 350 90" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demo Egg contribution growth chart"></svg>
+                <div class="breeder-growth-note">DEMO · USD CONTRIBUTIONS · NO SOL TRANSFERRED</div>
+            </div>
+        </div>
     </section>
 
     <div id="breederSkillOverlay" class="breeder-skill-overlay" hidden>
@@ -867,6 +893,7 @@ async function demoMintEgg() {
         document.getElementById(id).textContent = value;
     }
 
+    resetEggGrowthChart();
     mintStatus.textContent = "Demo mint complete!";
     await demoDelay(400);
     document.getElementById("mintPreview").hidden = true;
@@ -892,6 +919,61 @@ async function demoMintEgg() {
 }
 mintButton.addEventListener("click", demoMintEgg);
 
+// Billboard-style growth history. Demo contributions use only the agreed USD
+// allocations to the Egg; no invented SOL conversion or blockchain balance.
+let eggGrowthHistory = [];
+function resetEggGrowthChart() {
+    eggGrowthHistory = [{value:0, action:"MINT", time:Date.now()}];
+    renderEggGrowthChart();
+}
+function recordDemoEggContribution(dollars, action) {
+    const previous = eggGrowthHistory[eggGrowthHistory.length-1]?.value || 0;
+    eggGrowthHistory.push({value:previous+dollars,action,time:Date.now()});
+    renderEggGrowthChart();
+}
+function renderEggGrowthChart() {
+    const svg = document.getElementById("eggGrowthChart");
+    const ns = "http://www.w3.org/2000/svg";
+    svg.replaceChildren();
+    const history = eggGrowthHistory.slice(-40);
+    const latest = history[history.length-1]?.value || 0;
+    const money = v => "$"+v.toFixed(2);
+    document.getElementById("eggGrowthTotal").textContent = money(latest);
+    const make = (tag,attrs={},value=null,parent=svg) => {
+        const el=document.createElementNS(ns,tag);
+        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+        if(value!==null)el.textContent=value;
+        parent.append(el);
+        return el;
+    };
+    const label=(x,y,t,anchor="middle",color="#c8c1cf")=>make("text",{
+        x,y,fill:color,"font-size":8,"font-family":"monospace","text-anchor":anchor
+    },t);
+    const L=47,R=340,T=12,B=69;
+    const high=Math.max(2,Math.ceil(latest/2)*2);
+    const y=v=>B-(v/high)*(B-T);
+    const x=i=>history.length===1?L:L+i*(R-L)/(history.length-1);
+    for(const v of [high,high/2,0]){
+        make("line",{x1:L,y1:y(v),x2:R,y2:y(v),stroke:"#39414a","stroke-width":.8});
+        label(L-5,y(v)+3,money(v),"end");
+    }
+    const points=history.map((p,i)=>[x(i),y(p.value)]);
+    const d=points.map((p,i)=>(i?"L":"M")+p[0]+" "+p[1]).join(" ");
+    if(points.length>1){
+        make("path",{d:d+" L"+points[points.length-1][0]+" "+B+" L"+points[0][0]+" "+B+" Z",fill:"#4bea9b","fill-opacity":.09});
+        make("path",{d,fill:"none",stroke:"#4bea9b","stroke-width":2.2,"stroke-linecap":"round","stroke-linejoin":"round"});
+    }
+    points.forEach((p,i)=>{
+        const circle=make("circle",{cx:p[0],cy:p[1],r:i===points.length-1?3.2:2,fill:i===0?"#e5c38a":"#4bea9b",stroke:"#101921","stroke-width":.8});
+        const item=history[i];
+        make("title",{},item.action+" · "+money(item.value)+" · "+new Date(item.time).toLocaleTimeString(),circle);
+    });
+    if(history.length){
+        label(L,85,history[0].action,"start","#e5c38a");
+        if(history.length>1)label(R,85,history[history.length-1].action,"end","#e5c38a");
+    }
+}
+
 // Demo heating effects. Red lighting persists for this page visit.
 const warmButton = document.getElementById("warmEgg");
 const maxWarmButton = document.getElementById("maxWarmEgg");
@@ -901,6 +983,7 @@ let warmInterval = null;
 function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
+    recordDemoEggContribution(maxWarm ? 2 : 1, maxWarm ? "MAX WARM" : "WARM");
     // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
