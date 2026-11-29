@@ -1438,7 +1438,7 @@ document.addEventListener("keydown",event => {
 </script>
 
 <script type="module">
-import {Connection,PublicKey,Keypair,Transaction,SystemProgram} from "@solana/web3.js";
+import {Connection,PublicKey,Transaction,SystemProgram} from "@solana/web3.js";
 import {TOKEN_2022_PROGRAM_ID,ExtensionType,AuthorityType,getMintLen,TYPE_SIZE,LENGTH_SIZE,createInitializeMetadataPointerInstruction,createInitializeMintCloseAuthorityInstruction,createInitializeMint2Instruction,createAssociatedTokenAccountIdempotentInstruction,getAssociatedTokenAddressSync,createMintToInstruction,createSetAuthorityInstruction} from "@solana/spl-token";
 import {pack,createInitializeInstruction} from "@solana/spl-token-metadata";
 
@@ -1492,30 +1492,30 @@ async function mint(){
         const phantom=window.phantom?.solana||window.solana;
         if(!phantom?.isPhantom)throw Error("Connect Phantom.");
         const owner=(await phantom.connect()).publicKey;
-        const mint=Keypair.generate();
+        const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+        const mint=await PublicKey.createWithSeed(owner,seed,TOKEN_2022_PROGRAM_ID);
         status.textContent="Preparing Egg NFT metadata…";
-        const row=await endpoint({action:"reserve",ownerWallet:owner.toBase58(),mintAddress:mint.publicKey.toBase58()});
+        const row=await endpoint({action:"reserve",ownerWallet:owner.toBase58(),mintAddress:mint.toBase58()});
         if(row.status==="confirmed"){pending={record:row};await display(row);return;}
         const chain=await getRpc(),quote=row.quote;
-        if(row.mintAddress!==mint.publicKey.toBase58())throw Error("Egg mint reservation mismatch");
-        const metadata={updateAuthority:owner,mint:mint.publicKey,name:row.name,symbol:"VEGG",uri:row.metadataUri,additionalMetadata:[]};
+        if(row.mintAddress!==mint.toBase58())throw Error("Egg mint reservation mismatch");
+        const metadata={updateAuthority:owner,mint:mint,name:row.name,symbol:"VEGG",uri:row.metadataUri,additionalMetadata:[]};
         const space=getMintLen([ExtensionType.MetadataPointer,ExtensionType.MintCloseAuthority]);
         const rent=await chain.getMinimumBalanceForRentExemption(space+TYPE_SIZE+LENGTH_SIZE+pack(metadata).length,"confirmed");
-        const ata=getAssociatedTokenAddressSync(mint.publicKey,owner,false,TOKEN_2022_PROGRAM_ID);
+        const ata=getAssociatedTokenAddressSync(mint,owner,false,TOKEN_2022_PROGRAM_ID);
         const tx=new Transaction().add(
             SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(quote.serviceWallet),lamports:quote.feeLamports}),
-            SystemProgram.createAccount({fromPubkey:owner,newAccountPubkey:mint.publicKey,lamports:rent,space,programId:TOKEN_2022_PROGRAM_ID}),
-            createInitializeMetadataPointerInstruction(mint.publicKey,owner,mint.publicKey,TOKEN_2022_PROGRAM_ID),
-            createInitializeMintCloseAuthorityInstruction(mint.publicKey,owner,TOKEN_2022_PROGRAM_ID),
-            createInitializeMint2Instruction(mint.publicKey,0,owner,null,TOKEN_2022_PROGRAM_ID),
-            createInitializeInstruction({programId:TOKEN_2022_PROGRAM_ID,metadata:mint.publicKey,updateAuthority:owner,mint:mint.publicKey,mintAuthority:owner,name:row.name,symbol:"VEGG",uri:row.metadataUri}),
-            createAssociatedTokenAccountIdempotentInstruction(owner,ata,owner,mint.publicKey,TOKEN_2022_PROGRAM_ID),
-            createMintToInstruction(mint.publicKey,ata,owner,1,[],TOKEN_2022_PROGRAM_ID),
-            createSetAuthorityInstruction(mint.publicKey,owner,AuthorityType.MintTokens,null,[],TOKEN_2022_PROGRAM_ID)
+            SystemProgram.createAccountWithSeed({fromPubkey:owner,newAccountPubkey:mint,basePubkey:owner,seed,lamports:rent,space,programId:TOKEN_2022_PROGRAM_ID}),
+            createInitializeMetadataPointerInstruction(mint,owner,mint,TOKEN_2022_PROGRAM_ID),
+            createInitializeMintCloseAuthorityInstruction(mint,owner,TOKEN_2022_PROGRAM_ID),
+            createInitializeMint2Instruction(mint,0,owner,null,TOKEN_2022_PROGRAM_ID),
+            createInitializeInstruction({programId:TOKEN_2022_PROGRAM_ID,metadata:mint,updateAuthority:owner,mint:mint,mintAuthority:owner,name:row.name,symbol:"VEGG",uri:row.metadataUri}),
+            createAssociatedTokenAccountIdempotentInstruction(owner,ata,owner,mint,TOKEN_2022_PROGRAM_ID),
+            createMintToInstruction(mint,ata,owner,1,[],TOKEN_2022_PROGRAM_ID),
+            createSetAuthorityInstruction(mint,owner,AuthorityType.MintTokens,null,[],TOKEN_2022_PROGRAM_ID)
         );
         tx.feePayer=owner;tx.recentBlockhash=quote.blockhash;
         status.textContent="Approve $0.10 mint fee plus Solana account rent and network fees in Phantom.";
-        tx.partialSign(mint);
         const response=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
         const signature=typeof response==="string"?response:response?.signature;
         if(!signature)throw Error("Phantom returned no transaction signature.");
