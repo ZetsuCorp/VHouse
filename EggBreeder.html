@@ -1023,11 +1023,11 @@ body {
 // Total value combines the NFT market price in USD and the USD value of its accumulated SOL.
 function updateEggTotalUsdValue(marketPriceUsd, accumulatedSolUsd) {
     const total = document.getElementById("eggUsdValue");
-    if (!Number.isFinite(marketPriceUsd) || !Number.isFinite(accumulatedSolUsd)) {
+    if (!Number.isFinite(accumulatedSolUsd)) {
         total.textContent = "—";
         return;
     }
-    total.textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format(marketPriceUsd + accumulatedSolUsd);
+    total.textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format((Number.isFinite(marketPriceUsd)?marketPriceUsd:0) + accumulatedSolUsd);
 }
 
 function loadEgg(imageURL) {
@@ -1036,17 +1036,24 @@ function loadEgg(imageURL) {
 
 const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+let mintedEggLamports=null;
+let currentEggSolPrice=null;
+function refreshEggValuation(price) {
+    currentEggSolPrice=price;
+    if(mintedEggLamports!==null)updateEggTotalUsdValue(null,Number.isFinite(price)?mintedEggLamports/1e9*price:null);
+}
 async function showMintedEgg(record,lamports) {
+    mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
     const fields = {
         eggWarmLevel:"0",eggFeedLevel:"0",eggNestLevel:"0",
         eggCollection:"VHouse Eggs",eggMintAddress:record.mintAddress,
         eggOwner:record.ownerWallet,eggStatus:"Minted",
-        eggSolBalance:(lamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
+        eggSolBalance:mintedEggLamports===null?"—":(mintedEggLamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
         eggUsdValue:"—",eggMarketValue:"—",eggBurnReturn:"—"
     };
     for(const [id,value] of Object.entries(fields)) document.getElementById(id).textContent=value;
-    updateEggTotalUsdValue(null,lamports/1e9*record.quote.solUSD);
+    refreshEggValuation(currentEggSolPrice);
     resetEggGrowthChart();
     document.getElementById("mintPreview").hidden=true;
     document.getElementById("eggDisplay").hidden=false;
@@ -1368,7 +1375,7 @@ document.addEventListener("keydown",event => {
  async function refresh(){
   if(busy)return;busy=true;
   try{await market.refresh();stale=false}catch{stale=true}
-  finally{busy=false;render()}
+  finally{busy=false;render();refreshEggValuation(stale?null:market.displayPrice(api.assets.find(a=>a.native)))}
  }
  resize.observe(stage);resize.observe(hud);
  new MutationObserver(place).observe(hud,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
@@ -1467,25 +1474,17 @@ async function endpoint(body){
 }
 async function check(job){
     status.textContent="Payment submitted. Checking blockchain confirmation.";
-    while(true){
-        let result;
-        try{
-            result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
-        }catch(error){
-            if(!/RPC|fetch|network|unavailable|timeout|failed to send a request/i.test(error?.message||""))throw error;
-            await new Promise(resolve=>setTimeout(resolve,1800));
-            continue;
-        }
-        if(result.status==="confirmed"){
-            const info=await (await getRpc()).getAccountInfo(new PublicKey(result.mintAddress),"confirmed");
-            if(info){
-                status.textContent="Egg mint verified.";
-                await window.showMintedEgg(result,info.lamports);
-                return;
-            }
-        }else if(result.status!=="pending")throw Error("Egg mint verification failed.");
-        await new Promise(resolve=>setTimeout(resolve,1800));
+    const result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
+    if(result.status==="confirmed"){
+        status.textContent="Egg mint verified.";
+        await window.showMintedEgg(result,result.lamports);
+        return;
     }
+    if(result.status==="pending"){
+        status.textContent="Confirmation pending. Press mint again to check your transaction.";
+        return;
+    }
+    status.textContent="Egg verification unavailable. Please try again.";
 }
 async function mint(){
     if(busy)return;
@@ -1527,7 +1526,7 @@ async function mint(){
         submitted={row,signature};
         receipt.href="https://solscan.io/tx/"+signature;receipt.hidden=false;
         await check(submitted);
-    }catch(error){status.textContent=error?.message||String(error);}
+    }catch(error){console.error("Egg mint:",error);status.textContent=submitted?"Unable to complete Egg verification. Please try again.":error?.code===4001?"Mint cancelled.":"Unable to submit Egg mint. Please try again.";}
     finally{busy=false;button.disabled=false;}
 }
 button.addEventListener("click",mint);
