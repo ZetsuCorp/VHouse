@@ -694,6 +694,9 @@ body {
 
 [hidden]{display:none!important}
 </style>
+<script type="importmap">
+{"imports":{"@solana/web3.js":"https://esm.sh/@solana/web3.js@1.99.0?bundle","@solana/spl-token":"https://esm.sh/@solana/spl-token@0.4.15?bundle&external=@solana/web3.js","@solana/spl-token-metadata":"https://esm.sh/@solana/spl-token-metadata@0.1.6?bundle&external=@solana/web3.js"}}
+</script>
 </head>
 
 <body>
@@ -744,13 +747,14 @@ body {
     </div>
 
     <div class="breeder-mint-preview" id="mintPreview">
-        <button type="button" id="mintEgg">MINT EGG</button>
+        <button type="button" id="mintEgg" disabled>MINT EGG · $0.10</button>
         <button type="button" id="loadEggButton">LOAD EGG</button>
-        <p id="mintStatus" role="status">Demo mint — no transaction</p>
+        <p id="mintStatus" role="status">Loading mint tools…</p>
+        <a id="eggMintReceipt" target="_blank" rel="noopener noreferrer" hidden>VIEW TRANSACTION ON SOLSCAN</a>
     </div>
 
     <div class="egg-display" id="eggDisplay" hidden>
-        <img id="eggImage" src="assets/Egg.png">
+        <img id="eggImage" alt="Egg NFT">
         <svg class="breeder-egg-fire" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true">
             <defs>
                 <linearGradient id="breederFlameOuter" x1="0" y1="1" x2="0" y2="0">
@@ -1030,46 +1034,22 @@ function loadEgg(imageURL) {
     document.getElementById("eggImage").src = imageURL;
 }
 
-// Interface-only mint simulation. No wallet, blockchain or database writes.
-const mintButton = document.getElementById("mintEgg");
-const mintStatus = document.getElementById("mintStatus");
-let demoMintStarted = false;
 const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function demoMintEgg() {
-    if (demoMintStarted) return;
-    demoMintStarted = true;
-    mintButton.disabled = true;
-    mintButton.textContent = "MINTING...";
-    mintStatus.textContent = "Preparing demo Egg...";
-    await demoDelay(650);
-    mintStatus.textContent = "Creating demo NFT...";
-    await demoDelay(850);
-
-    loadEgg("assets/Egg.png");
-    const demoFields = {
-        eggWarmLevel: "0",
-        eggFeedLevel: "0",
-        eggNestLevel: "0",
-        eggCollection: "VHouse Eggs",
-        eggMintAddress: "Demo only",
-        eggOwner: "Demo player",
-        eggStatus: "Demo minted",
-        eggSolBalance: "0 SOL (Demo)",
-        eggUsdValue: "—",
-        eggMarketValue: "—",
-        eggBurnReturn: "—"
+async function showMintedEgg(record,lamports) {
+    loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
+    const fields = {
+        eggWarmLevel:"0",eggFeedLevel:"0",eggNestLevel:"0",
+        eggCollection:"VHouse Eggs",eggMintAddress:record.mintAddress,
+        eggOwner:record.ownerWallet,eggStatus:"Minted",
+        eggSolBalance:(lamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
+        eggUsdValue:"—",eggMarketValue:"—",eggBurnReturn:"—"
     };
-    for (const [id, value] of Object.entries(demoFields)) {
-        document.getElementById(id).textContent = value;
-    }
-
-    updateEggTotalUsdValue(null, 0);
+    for(const [id,value] of Object.entries(fields)) document.getElementById(id).textContent=value;
+    updateEggTotalUsdValue(null,lamports/1e9*record.quote.solUSD);
     resetEggGrowthChart();
-    mintStatus.textContent = "Demo mint complete!";
-    await demoDelay(400);
-    document.getElementById("mintPreview").hidden = true;
-    document.getElementById("eggDisplay").hidden = false;
+    document.getElementById("mintPreview").hidden=true;
+    document.getElementById("eggDisplay").hidden=false;
     const chamber = document.querySelector(".breeder-container");
     chamber.classList.add("is-charging");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1089,7 +1069,6 @@ async function demoMintEgg() {
     document.getElementById("feedEgg").disabled = false;
     document.getElementById("upgradeBreeder").disabled = false;
 }
-mintButton.addEventListener("click", demoMintEgg);
 
 // Billboard-style growth history. Demo contributions use only the agreed USD
 // allocations to the Egg; no invented SOL conversion or blockchain balance.
@@ -1456,6 +1435,102 @@ document.addEventListener("keydown",event => {
  new MutationObserver(position).observe(ticker,{attributes:true,attributeFilter:["style","hidden"]});
  position();
 })();
+</script>
+
+<script type="module">
+import {Connection,PublicKey,Keypair,Transaction,SystemProgram} from "@solana/web3.js";
+import {TOKEN_2022_PROGRAM_ID,ExtensionType,AuthorityType,getMintLen,TYPE_SIZE,LENGTH_SIZE,createInitializeMetadataPointerInstruction,createInitializeMintCloseAuthorityInstruction,createInitializeMint2Instruction,createAssociatedTokenAccountIdempotentInstruction,getAssociatedTokenAddressSync,createMintToInstruction,createSetAuthorityInstruction} from "@solana/spl-token";
+import {pack,createInitializeInstruction} from "@solana/spl-token-metadata";
+
+const button=document.getElementById("mintEgg"),status=document.getElementById("mintStatus"),receipt=document.getElementById("eggMintReceipt");
+const urls=["https://solana-rpc.publicnode.com","https://rpc.solanatracker.io/public","https://api.mainnet-beta.solana.com"];
+let busy=false,pending=null,rpc=null;
+async function getRpc(){
+    if(rpc)return rpc;
+    let last;
+    for(const url of urls)try{
+        const chain=new Connection(url,"confirmed");
+        await chain.getLatestBlockhash("confirmed");
+        return rpc=chain;
+    }catch(error){last=error;}
+    throw last||Error("Solana Mainnet unavailable");
+}
+async function endpoint(body){
+    const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body});
+    if(error){
+        let detail;
+        try{detail=await error.context?.json();}catch{}
+        throw Error(detail?.error||error.message);
+    }
+    if(data?.error)throw Error(data.error);
+    return data;
+}
+async function display(record){
+    const chain=await getRpc();
+    const info=await chain.getAccountInfo(new PublicKey(record.mintAddress),"confirmed");
+    if(!info)throw Error("Egg account has not loaded yet. Check mint again.");
+    await window.showMintedEgg(record,info.lamports);
+    pending=null;
+}
+async function check(){
+    status.textContent="Checking blockchain confirmation…";
+    for(let i=0;i<20;i++){
+        const result=await endpoint({action:"confirm",id:pending.id,ownerWallet:pending.ownerWallet,signature:pending.signature});
+        if(result.status==="confirmed"){pending.record=result;await display(result);return;}
+        await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+    status.textContent="Transaction submitted. Press CHECK MINT to verify.";
+}
+async function mint(){
+    if(busy)return;
+    busy=true;button.disabled=true;
+    try{
+        await window.VHouseAuth.ready;
+        if(!window.VHouseAuth.getUser()?.id)throw Error("Sign in to VHouse.");
+        if(pending?.record){await display(pending.record);return;}
+        if(pending?.signature){await check();return;}
+        const phantom=window.phantom?.solana||window.solana;
+        if(!phantom?.isPhantom)throw Error("Connect Phantom.");
+        const owner=(await phantom.connect()).publicKey;
+        const mint=Keypair.generate();
+        status.textContent="Preparing Egg NFT metadata…";
+        const row=await endpoint({action:"reserve",ownerWallet:owner.toBase58(),mintAddress:mint.publicKey.toBase58()});
+        if(row.status==="confirmed"){pending={record:row};await display(row);return;}
+        const chain=await getRpc(),quote=row.quote;
+        if(row.mintAddress!==mint.publicKey.toBase58())throw Error("Egg mint reservation mismatch");
+        const metadata={updateAuthority:owner,mint:mint.publicKey,name:row.name,symbol:"VEGG",uri:row.metadataUri,additionalMetadata:[]};
+        const space=getMintLen([ExtensionType.MetadataPointer,ExtensionType.MintCloseAuthority]);
+        const rent=await chain.getMinimumBalanceForRentExemption(space+TYPE_SIZE+LENGTH_SIZE+pack(metadata).length,"confirmed");
+        const ata=getAssociatedTokenAddressSync(mint.publicKey,owner,false,TOKEN_2022_PROGRAM_ID);
+        const tx=new Transaction().add(
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(quote.serviceWallet),lamports:quote.feeLamports}),
+            SystemProgram.createAccount({fromPubkey:owner,newAccountPubkey:mint.publicKey,lamports:rent,space,programId:TOKEN_2022_PROGRAM_ID}),
+            createInitializeMetadataPointerInstruction(mint.publicKey,owner,mint.publicKey,TOKEN_2022_PROGRAM_ID),
+            createInitializeMintCloseAuthorityInstruction(mint.publicKey,owner,TOKEN_2022_PROGRAM_ID),
+            createInitializeMint2Instruction(mint.publicKey,0,owner,null,TOKEN_2022_PROGRAM_ID),
+            createInitializeInstruction({programId:TOKEN_2022_PROGRAM_ID,metadata:mint.publicKey,updateAuthority:owner,mint:mint.publicKey,mintAuthority:owner,name:row.name,symbol:"VEGG",uri:row.metadataUri}),
+            createAssociatedTokenAccountIdempotentInstruction(owner,ata,owner,mint.publicKey,TOKEN_2022_PROGRAM_ID),
+            createMintToInstruction(mint.publicKey,ata,owner,1,[],TOKEN_2022_PROGRAM_ID),
+            createSetAuthorityInstruction(mint.publicKey,owner,AuthorityType.MintTokens,null,[],TOKEN_2022_PROGRAM_ID)
+        );
+        tx.feePayer=owner;tx.recentBlockhash=quote.blockhash;
+        status.textContent="Approve $0.10 mint fee plus Solana account rent and network fees in Phantom.";
+        const expected=tx.serializeMessage();
+        const signed=await phantom.signTransaction(tx);
+        const actual=signed.serializeMessage();
+        if(expected.length!==actual.length||!expected.every((byte,i)=>byte===actual[i]))throw Error("Phantom returned a changed transaction.");
+        signed.partialSign(mint);
+        const raw=signed.serialize({requireAllSignatures:true,verifySignatures:true});
+        pending={id:row.id,ownerWallet:row.ownerWallet};
+        const signature=await chain.sendRawTransaction(raw,{skipPreflight:false,preflightCommitment:"confirmed"});
+        pending.signature=signature;
+        receipt.href="https://solscan.io/tx/"+signature;receipt.hidden=false;
+        await check();
+    }catch(error){status.textContent=error?.message||String(error);}
+    finally{busy=false;button.disabled=false;button.textContent=pending?.signature||pending?.record?"CHECK MINT":"MINT EGG · $0.10";}
+}
+button.addEventListener("click",mint);
+button.disabled=false;status.textContent="";
 </script>
 
 </body>
