@@ -1470,7 +1470,7 @@ async function check(job){
     while(true){
         let result;
         try{
-            result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,quoteToken:job.row.quoteToken,signature:job.signature});
+            result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
         }catch(error){
             if(!/RPC|fetch|network|unavailable|timeout|failed to send a request/i.test(error?.message||""))throw error;
             await new Promise(resolve=>setTimeout(resolve,1800));
