@@ -468,6 +468,9 @@ body {
     z-index:3;pointer-events:none;overflow:hidden;
 }
 .breeder-nest-overlay > svg {display:block;width:100%;height:100%}
+/* Allow only the Blade Nest to extend beyond the Egg container. */
+#nestDecoration:has(#bladeNest:not([hidden])) {overflow:visible}
+#bladeNest {overflow:visible}
 .nest-stone-pebble {
     transform-box:fill-box;transform-origin:center;
     animation:nest-pebble-fall var(--speed,3s) linear infinite;
@@ -701,10 +704,10 @@ body {
                         <path d="M0 15L4 19 0 24 -4 19Z" fill="#b266ec" stroke="#e8bc6b" stroke-width="1"/>
                     </g>
                 </defs>
-                <g transform="translate(27 128) rotate(-22) scale(1.05)"><g class="nest-blade" style="--delay:0s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(173 128) rotate(22) scale(1.05)"><g class="nest-blade" style="--delay:-2s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(59 161) rotate(-12) scale(0.78)"><g class="nest-blade" style="--delay:-3.4s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(141 161) rotate(12) scale(0.78)"><g class="nest-blade" style="--delay:-4.7s"><use href="#nestGuardBlade"/></g></g>
+                <g transform="translate(-42 128) rotate(-22) scale(1.05)"><g class="nest-blade" style="--delay:0s"><use href="#nestGuardBlade"/></g></g>
+                <g transform="translate(242 128) rotate(22) scale(1.05)"><g class="nest-blade" style="--delay:-2s"><use href="#nestGuardBlade"/></g></g>
+                <g transform="translate(-17 161) rotate(-12) scale(0.78)"><g class="nest-blade" style="--delay:-3.4s"><use href="#nestGuardBlade"/></g></g>
+                <g transform="translate(217 161) rotate(12) scale(0.78)"><g class="nest-blade" style="--delay:-4.7s"><use href="#nestGuardBlade"/></g></g>
             </svg>
         </div>
     </div>
