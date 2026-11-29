@@ -1515,14 +1515,11 @@ async function mint(){
         );
         tx.feePayer=owner;tx.recentBlockhash=quote.blockhash;
         status.textContent="Approve $0.10 mint fee plus Solana account rent and network fees in Phantom.";
-        const expected=tx.serializeMessage();
-        const signed=await phantom.signTransaction(tx);
-        const actual=signed.serializeMessage();
-        if(expected.length!==actual.length||!expected.every((byte,i)=>byte===actual[i]))throw Error("Phantom returned a changed transaction.");
-        signed.partialSign(mint);
-        const raw=signed.serialize({requireAllSignatures:true,verifySignatures:true});
+        tx.partialSign(mint);
+        const response=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+        const signature=typeof response==="string"?response:response?.signature;
+        if(!signature)throw Error("Phantom returned no transaction signature.");
         pending={id:row.id,ownerWallet:row.ownerWallet};
-        const signature=await chain.sendRawTransaction(raw,{skipPreflight:false,preflightCommitment:"confirmed"});
         pending.signature=signature;
         receipt.href="https://solscan.io/tx/"+signature;receipt.hidden=false;
         await check();
