@@ -462,76 +462,70 @@ body {
     .is-feeding .breeder-feed-energy{animation:none;opacity:0}
     .is-feeding .breeder-feed-contact{animation:none;opacity:1}
 }
-/* Nest decorations: local to the Egg image, independent of heat and feed. */
-.breeder-nest-overlay {
-    position:absolute;inset:0;width:100%;height:100%;
-    z-index:3;pointer-events:none;overflow:hidden;
+/* Breeder skill tree — branch selection only. */
+.breeder-skill-overlay {
+    position:absolute;inset:0;z-index:40;
+    display:grid;place-items:center;
+    background:#080411c9;
+    font-family:Arial,sans-serif;color:#ffdb86;
 }
-.breeder-nest-overlay > svg {display:block;width:100%;height:100%}
-/* Allow only the Blade Nest to extend beyond the Egg container. */
-#nestDecoration:has(#bladeNest:not([hidden])) {overflow:visible}
-#bladeNest {overflow:visible}
-.nest-stone-pebble {
-    transform-box:fill-box;transform-origin:center;
-    animation:nest-pebble-fall var(--speed,3s) linear infinite;
-    animation-delay:var(--delay,0s);
+.breeder-skill-window {
+    position:relative;width:76%;height:78%;
+    display:flex;flex-direction:column;
+    border:1px solid #d7ad61;border-radius:.45cqw;
+    background:radial-gradient(ellipse at 50% 25%,#3b2056,#160d23 65%,#0e0716);
+    box-shadow:0 0 2cqw #ab60ff50,inset 0 0 2cqw #0009;
+    overflow:hidden;
 }
-@keyframes nest-pebble-fall {
-    0%{opacity:0;transform:translateY(-16px) rotate(0)}
-    12%{opacity:1}
-    78%{opacity:.85}
-    100%{opacity:0;transform:translate(var(--drift,5px),120px) rotate(200deg)}
-}
-.nest-wind-line {
-    stroke-dasharray:24 13 5 12;
-    animation:nest-wind-flow var(--speed,2.6s) linear infinite;
-    animation-delay:var(--delay,0s);
-}
-@keyframes nest-wind-flow {to{stroke-dashoffset:-108}}
-.nest-wind-wisp {
-    transform-box:fill-box;transform-origin:center;
-    animation:nest-wind-wisp 2.9s ease-out infinite;
-    animation-delay:var(--delay,0s);
-}
-@keyframes nest-wind-wisp {
-    0%{opacity:0;transform:translate(-24px,12px) scale(.7)}
-    25%{opacity:.7}
-    100%{opacity:0;transform:translate(45px,-30px) scale(1.35)}
-}
-.nest-blade {
-    transform-box:fill-box;transform-origin:center;
-    animation:nest-blade-guard 6s ease-in-out infinite;
-    animation-delay:var(--delay,0s);
-}
-@keyframes nest-blade-guard {
-    0%,64%,100%{transform:translateY(0)}
-    74%{transform:translateY(-12px)}
-    85%{transform:translateY(5px)}
-}
-.breeder-nest-picker {
-    position:absolute;inset:0;z-index:2;
-    display:flex;flex-direction:column;gap:.55cqw;padding:.7cqw;
-    background:linear-gradient(155deg,#291538,#100918);
-}
-.breeder-nest-picker-head {
+.breeder-skill-header {
     display:flex;align-items:center;justify-content:space-between;
-    color:#ffdb86;font:800 1.05cqw Arial,sans-serif;
+    padding:.9cqw 1.3cqw;border-bottom:1px solid #d7ad61;
+    background:linear-gradient(90deg,#42235d,#21132e);
 }
-.breeder-nest-close {
-    border:1px solid #d7ad61;background:#261334;color:#ffdb86;
-    border-radius:.25cqw;padding:.2cqw .6cqw;cursor:pointer;font:800 1cqw Arial,sans-serif;
+.breeder-skill-header h2 {margin:0;font-size:1.55cqw;letter-spacing:.08em}
+.breeder-skill-control {
+    border:1px solid #d7ad61;border-radius:.3cqw;
+    background:#241333;color:#ffdb86;cursor:pointer;
+    padding:.55cqw .85cqw;font:800 1cqw Arial,sans-serif;
 }
-.breeder-nest-choices {
-    flex:1;min-height:0;display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));gap:.6cqw;
+.breeder-skill-body {position:relative;flex:1;min-height:0;padding:2cqw 3cqw}
+.breeder-skill-root {
+    position:relative;z-index:1;width:24%;margin:0 auto;
+    padding:1.05cqw .5cqw;text-align:center;
+    border:1px solid #d7ad61;border-radius:.4cqw;
+    background:#241333;font:800 1.2cqw Arial,sans-serif;
+    box-shadow:0 0 .9cqw #bc76ff55;
 }
-.breeder-nest-choices .breeder-action {cursor:pointer}
-.breeder-nest-choices .breeder-action[aria-pressed="true"] {
-    border-color:#ffdc81;box-shadow:inset 0 0 1cqw #c288ff80,0 0 .4cqw #e6b85b;
+.breeder-skill-branches {
+    position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:3cqw;padding-top:4cqw;
 }
-@media(prefers-reduced-motion:reduce){
-    .nest-stone-pebble,.nest-wind-line,.nest-wind-wisp,.nest-blade{animation:none}
+.breeder-skill-branches::before {
+    content:"";position:absolute;top:0;left:50%;height:2cqw;
+    border-left:1px solid #d7ad61;
 }
+.breeder-skill-branches::after {
+    content:"";position:absolute;top:2cqw;left:16.67%;right:16.67%;
+    border-top:1px solid #d7ad61;
+}
+.breeder-skill-branch {
+    position:relative;min-height:11cqw;cursor:pointer;
+    background:linear-gradient(160deg,#492660,#1b102a);
+    border:1px solid #d7ad61;border-radius:.5cqw;color:#ffdb86;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqw;
+    font:800 1.4cqw Arial,sans-serif;
+}
+.breeder-skill-branch::before {
+    content:"";position:absolute;left:50%;top:-2cqw;height:2cqw;
+    border-left:1px solid #d7ad61;
+}
+.breeder-skill-branch:hover,.breeder-skill-branch:focus-visible {
+    border-color:#ffe9ac;box-shadow:0 0 1.2cqw #b46aff88;
+}
+.breeder-skill-branch span {font-size:3.2cqw}
+#breederSkillBranch {height:100%}
+.breeder-skill-branch-head {display:flex;align-items:center;gap:1.3cqw}
+.breeder-skill-branch-head h3 {margin:0;font-size:1.5cqw}
 </style>
 </head>
 
@@ -619,97 +613,6 @@ body {
                 <circle class="breeder-fire-spark" style="--delay:-1.1s" cx="178" cy="155" r="1.5"/>
             </g>
         </svg>
-        <div id="nestDecoration" class="breeder-nest-overlay" aria-hidden="true" hidden>
-            <!-- STONE NEST: open stone lattice and falling fragments. -->
-            <svg id="stoneNest" viewBox="0 0 200 200" preserveAspectRatio="none" hidden>
-                <defs>
-                    <linearGradient id="nestStoneMetal" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#d3c8bb"/>
-                        <stop offset=".26" stop-color="#8b8586"/>
-                        <stop offset=".55" stop-color="#534c56"/>
-                        <stop offset=".75" stop-color="#ada39b"/>
-                        <stop offset="1" stop-color="#38313b"/>
-                    </linearGradient>
-                    <clipPath id="nestStoneGridClip"><path d="M15 100Q20 42 100 12Q180 42 185 100L170 168Q100 192 30 168Z"/></clipPath>
-                    <pattern id="nestStoneGrid" width="47" height="47" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                        <path d="M0 0H47 M0 0V47" fill="none" stroke="#28232b" stroke-width="10"/>
-                        <path d="M0 0H47 M0 0V47" fill="none" stroke="url(#nestStoneMetal)" stroke-width="7"/>
-                        <path d="M0 3H47 M3 0V47" fill="none" stroke="#c8bcb1" stroke-width="1" opacity=".65"/>
-                        <path d="M0 0H47 M0 0V47" fill="none" stroke="#403942" stroke-width="1.4" stroke-dasharray="2 11"/>
-                    </pattern>
-                </defs>
-                <path d="M15 100Q20 42 100 12Q180 42 185 100L170 168Q100 192 30 168Z" fill="url(#nestStoneGrid)" opacity=".8"/>
-                <path d="M15 100Q20 42 100 12Q180 42 185 100L170 168Q100 192 30 168Z" fill="none" stroke="#302833" stroke-width="7"/>
-                <path d="M15 100Q20 42 100 12Q180 42 185 100L170 168Q100 192 30 168Z" fill="none" stroke="url(#nestStoneMetal)" stroke-width="4"/>
-                <g clip-path="url(#nestStoneGridClip)">
-                <g class="nest-stone-pebble" style="--speed:2.4s;--delay:0.00s;--drift:-6px"><path transform="translate(24 13) scale(0.7)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:2.9s;--delay:-0.43s;--drift:7px"><path transform="translate(43 25) scale(0.85)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:3.4s;--delay:-0.86s;--drift:-6px"><path transform="translate(62 37) scale(1)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:3.9s;--delay:-1.29s;--drift:7px"><path transform="translate(81 13) scale(0.7)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:2.4s;--delay:-1.72s;--drift:-6px"><path transform="translate(100 25) scale(0.85)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:2.9s;--delay:-2.15s;--drift:7px"><path transform="translate(119 37) scale(1)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:3.4s;--delay:-2.58s;--drift:-6px"><path transform="translate(138 13) scale(0.7)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:3.9s;--delay:-3.01s;--drift:7px"><path transform="translate(157 25) scale(0.85)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                <g class="nest-stone-pebble" style="--speed:2.4s;--delay:-3.44s;--drift:-6px"><path transform="translate(176 37) scale(1)" d="M-4 -2L0 -5 5 -2 4 3 -1 5 -5 2Z" fill="url(#nestStoneMetal)" stroke="#403b43" stroke-width=".8"/></g>
-                </g>
-            </svg>
-            <!-- WIND NEST: moving air ribbons and white wisps. -->
-            <svg id="windNest" viewBox="0 0 200 200" preserveAspectRatio="none" hidden>
-                <defs>
-                    <linearGradient id="nestWindColor">
-                        <stop offset="0" stop-color="#e9f8ff" stop-opacity="0"/>
-                        <stop offset=".42" stop-color="#f4fbff"/>
-                        <stop offset=".72" stop-color="#b9cfff"/>
-                        <stop offset="1" stop-color="#cab7ff" stop-opacity="0"/>
-                    </linearGradient>
-                    <radialGradient id="nestWindMist">
-                        <stop offset="0" stop-color="#f4f7ff" stop-opacity=".8"/>
-                        <stop offset="1" stop-color="#c9d9ff" stop-opacity="0"/>
-                    </radialGradient>
-                </defs>
-                <g fill="none" stroke="url(#nestWindColor)" stroke-linecap="round">
-                    <path class="nest-wind-line" style="--speed:2.5s" d="M5 137C25 162 179 153 193 105C201 81 170 66 139 70" stroke-width="2.7"/>
-                    <path class="nest-wind-line" style="--speed:3.2s;--delay:-1s" d="M12 111C-6 84 69 65 132 58C172 53 194 37 176 22" stroke-width="2"/>
-                    <path class="nest-wind-line" style="--speed:2s;--delay:-.6s" d="M20 176C59 194 152 170 184 134" stroke-width="3"/>
-                    <path class="nest-wind-line" style="--speed:3.6s;--delay:-1.7s" d="M4 122Q74 87 160 99T193 75" stroke-width="1.4"/>
-                    <path class="nest-wind-line" style="--speed:2.8s;--delay:-1.2s" d="M29 48Q78 15 155 39" stroke-width="1.8"/>
-                </g>
-                <g fill="url(#nestWindMist)">
-                    <ellipse class="nest-wind-wisp" cx="35" cy="135" rx="36" ry="12" style="--delay:-.4s"/>
-                    <ellipse class="nest-wind-wisp" cx="90" cy="168" rx="45" ry="13" style="--delay:-1.5s"/>
-                    <ellipse class="nest-wind-wisp" cx="125" cy="100" rx="39" ry="10" style="--delay:-2.1s"/>
-                    <ellipse class="nest-wind-wisp" cx="59" cy="55" rx="33" ry="8" style="--delay:-2.6s"/>
-                </g>
-            </svg>
-            <!-- BLADE NEST: metallic guard blades periodically rise and lower. -->
-            <svg id="bladeNest" viewBox="0 0 200 200" preserveAspectRatio="none" hidden>
-                <defs>
-                    <linearGradient id="nestBladeSteel" x1="0" y1="0" x2="1" y2=".3">
-                        <stop offset="0" stop-color="#302936"/>
-                        <stop offset=".32" stop-color="#afa9ba"/>
-                        <stop offset=".48" stop-color="#f3f1ed"/>
-                        <stop offset=".55" stop-color="#6b5e79"/>
-                        <stop offset="1" stop-color="#251b36"/>
-                    </linearGradient>
-                    <linearGradient id="nestBladeGold">
-                        <stop offset="0" stop-color="#704620"/>
-                        <stop offset=".45" stop-color="#ffdf8a"/>
-                        <stop offset="1" stop-color="#8f5726"/>
-                    </linearGradient>
-                    <g id="nestGuardBlade">
-                        <path d="M0 -87L10 -62 9 -13 0 4 -9 -13 -10 -62Z" fill="url(#nestBladeSteel)" stroke="#e5d3ac" stroke-width="1"/>
-                        <path d="M0 -80V-11" stroke="#d6c3ef" stroke-width="1.5"/>
-                        <path d="M-15 -14L-6 -10 0 -14 6 -10 15 -14 12 -3 0 1 -12 -3Z" fill="url(#nestBladeGold)" stroke="#4c321d" stroke-width="1"/>
-                        <path d="M-4 0H4L5 17 0 21 -5 17Z" fill="#2c193d" stroke="#c99a4d" stroke-width="1.5"/>
-                        <path d="M0 15L4 19 0 24 -4 19Z" fill="#b266ec" stroke="#e8bc6b" stroke-width="1"/>
-                    </g>
-                </defs>
-                <g transform="translate(-42 128) rotate(-22) scale(1.05)"><g class="nest-blade" style="--delay:0s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(242 128) rotate(22) scale(1.05)"><g class="nest-blade" style="--delay:-2s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(-17 161) rotate(-12) scale(0.78)"><g class="nest-blade" style="--delay:-3.4s"><use href="#nestGuardBlade"/></g></g>
-                <g transform="translate(217 161) rotate(12) scale(0.78)"><g class="nest-blade" style="--delay:-4.7s"><use href="#nestGuardBlade"/></g></g>
-            </svg>
-        </div>
     </div>
 
     <svg id="breederFeedFx" class="breeder-feed-fx" viewBox="0 0 1000 564" preserveAspectRatio="none" aria-hidden="true">
@@ -808,17 +711,9 @@ body {
                 <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small>$3.00</small></button>
                 <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small>$6.00</small></button>
                 <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED</button>
-                <button type="button" class="breeder-action" id="upgradeNest" aria-expanded="false" disabled><span aria-hidden="true">🪹</span>UPGRADE NEST</button>
+                <button type="button" class="breeder-action" id="upgradeBreeder" aria-expanded="false" aria-haspopup="dialog" disabled><span aria-hidden="true">🪹</span>UPGRADE BREEDER</button>
             </div>
             <p id="eggWarmTimer" hidden></p>
-            <div id="nestPicker" class="breeder-nest-picker" hidden>
-                <div class="breeder-nest-picker-head">UPGRADE NEST <button type="button" id="closeNestPicker" class="breeder-nest-close" aria-label="Close nest selection">✕</button></div>
-                <div class="breeder-nest-choices">
-                    <button type="button" class="breeder-action" data-nest="stone" aria-pressed="false"><span aria-hidden="true">🪨</span>STONE NEST</button>
-                    <button type="button" class="breeder-action" data-nest="wind" aria-pressed="false"><span aria-hidden="true">🌪️</span>WIND NEST</button>
-                    <button type="button" class="breeder-action" data-nest="blade" aria-pressed="false"><span aria-hidden="true">⚔️</span>BLADE NEST</button>
-                </div>
-            </div>
         </div>
     </section>
 
@@ -832,6 +727,31 @@ body {
         </dl>
     </section>
 
+    <div id="breederSkillOverlay" class="breeder-skill-overlay" hidden>
+        <section class="breeder-skill-window" role="dialog" aria-modal="true" aria-labelledby="breederSkillTitle">
+            <header class="breeder-skill-header">
+                <h2 id="breederSkillTitle">BREEDER SKILL TREE</h2>
+                <button type="button" id="closeBreederSkills" class="breeder-skill-control" aria-label="Close skill tree">✕</button>
+            </header>
+            <div class="breeder-skill-body">
+                <div id="breederSkillOptions">
+                    <div class="breeder-skill-root">UPGRADE BREEDER</div>
+                    <div class="breeder-skill-branches">
+                        <button type="button" class="breeder-skill-branch" data-branch="stone"><span aria-hidden="true">🪨</span>STONE</button>
+                        <button type="button" class="breeder-skill-branch" data-branch="wind"><span aria-hidden="true">🌪️</span>WIND</button>
+                        <button type="button" class="breeder-skill-branch" data-branch="blade"><span aria-hidden="true">⚔️</span>BLADE</button>
+                    </div>
+                </div>
+                <div id="breederSkillBranch" hidden>
+                    <div class="breeder-skill-branch-head">
+                        <button type="button" id="backBreederSkills" class="breeder-skill-control">BACK</button>
+                        <h3 id="breederBranchTitle"></h3>
+                    </div>
+                    <div id="breederBranchNodes"></div>
+                </div>
+            </div>
+        </section>
+    </div>
 </div>
 
 <script src="assets/vhouse-public-config.js"></script>
@@ -899,7 +819,7 @@ async function demoMintEgg() {
     document.getElementById("warmEgg").disabled = false;
     document.getElementById("maxWarmEgg").disabled = false;
     document.getElementById("feedEgg").disabled = false;
-    document.getElementById("upgradeNest").disabled = false;
+    document.getElementById("upgradeBreeder").disabled = false;
 }
 mintButton.addEventListener("click", demoMintEgg);
 
@@ -973,32 +893,52 @@ feedButton.addEventListener("click", () => {
     feedEffectTimeout = setTimeout(() => feedFx.classList.remove("is-feeding"), 3200);
 });
 
-// Nest decoration previews — choose one for the current demo Egg.
-const nestButton = document.getElementById("upgradeNest");
-const nestPicker = document.getElementById("nestPicker");
-const nestDecoration = document.getElementById("nestDecoration");
-const nestChoices = Array.from(nestPicker.querySelectorAll("[data-nest]"));
-function showNestPicker(show) {
-    nestPicker.hidden = !show;
-    nestButton.setAttribute("aria-expanded", String(show));
+// Skill tree navigation only; individual skill trees will be defined separately.
+const upgradeBreeder = document.getElementById("upgradeBreeder");
+const skillOverlay = document.getElementById("breederSkillOverlay");
+const skillOptions = document.getElementById("breederSkillOptions");
+const skillBranch = document.getElementById("breederSkillBranch");
+const skillClose = document.getElementById("closeBreederSkills");
+const skillBack = document.getElementById("backBreederSkills");
+function showSkillOptions() {
+    skillOptions.hidden = false;
+    skillBranch.hidden = true;
 }
-function previewNest(type) {
-    for (const choice of nestChoices) {
-        const selected = choice.dataset.nest === type;
-        choice.setAttribute("aria-pressed", String(selected));
-        const overlay = document.getElementById(choice.dataset.nest + "Nest");
-        overlay.hidden = !selected;
-        // SVG elements need the attribute explicitly for the shared [hidden] rule.
-        overlay.toggleAttribute("hidden", !selected);
+function closeBreederSkills() {
+    skillOverlay.hidden = true;
+    upgradeBreeder.setAttribute("aria-expanded","false");
+    upgradeBreeder.focus();
+}
+upgradeBreeder.addEventListener("click", () => {
+    showSkillOptions();
+    skillOverlay.hidden = false;
+    upgradeBreeder.setAttribute("aria-expanded","true");
+    skillClose.focus();
+});
+skillClose.addEventListener("click",closeBreederSkills);
+skillBack.addEventListener("click",() => {
+    showSkillOptions();
+    skillOptions.querySelector("button").focus();
+});
+for (const button of skillOptions.querySelectorAll("[data-branch]")) {
+    button.addEventListener("click",() => {
+        document.getElementById("breederBranchTitle").textContent = button.dataset.branch.toUpperCase() + " SKILL TREE";
+        document.getElementById("breederBranchNodes").dataset.branch = button.dataset.branch;
+        skillOptions.hidden = true;
+        skillBranch.hidden = false;
+        skillBack.focus();
+    });
+}
+document.addEventListener("keydown",event => {
+    if (skillOverlay.hidden) return;
+    if (event.key === "Escape") closeBreederSkills();
+    if (event.key === "Tab") {
+        const focusable = [...skillOverlay.querySelectorAll("button")].filter(button => !button.closest("[hidden]"));
+        const first = focusable[0], last = focusable[focusable.length-1];
+        if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}
+        else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
     }
-    nestDecoration.hidden = false;
-    showNestPicker(false);
-}
-nestButton.addEventListener("click", () => showNestPicker(true));
-document.getElementById("closeNestPicker").addEventListener("click", () => showNestPicker(false));
-for (const choice of nestChoices) {
-    choice.addEventListener("click", () => previewNest(choice.dataset.nest));
-}
+});
 </script>
 
 </body>
