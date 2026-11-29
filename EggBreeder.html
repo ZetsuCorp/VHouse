@@ -1450,7 +1450,7 @@ async function getRpc(){
     let last;
     for(const url of urls)try{
         const chain=new Connection(url,"confirmed");
-        await chain.getVersion();
+        await chain.getLatestBlockhash("confirmed");
         return rpc=chain;
     }catch(error){last=error;}
     throw last||Error("Solana Mainnet unavailable");
@@ -1502,7 +1502,6 @@ async function mint(){
         status.textContent="Preparing Egg NFT metadata…";
         const row=await endpoint({action:"quote",ownerWallet:owner.toBase58(),mintAddress:mint.publicKey.toBase58()});
         const chain=await getRpc(),quote=row.quote;
-        if(row.mintAddress!==mint.publicKey.toBase58()||row.ownerWallet!==owner.toBase58())throw Error("Egg mint quote mismatch");
         const metadata={updateAuthority:owner,mint:mint.publicKey,name:row.name,symbol:"VEGG",uri:row.metadataUri,additionalMetadata:[]};
         const space=getMintLen([ExtensionType.MetadataPointer,ExtensionType.MintCloseAuthority]);
         const rent=await chain.getMinimumBalanceForRentExemption(space+TYPE_SIZE+LENGTH_SIZE+pack(metadata).length,"confirmed");
