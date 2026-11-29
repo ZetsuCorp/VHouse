@@ -137,9 +137,11 @@ body {
 /* Existing shared player placeholder: upper-left, as on the other game pages. */
 .breeder-player-hud { top:1%; left:1%; }
 /* The HUD sits clear of the breeder stats. Back remains on the artwork edge. */
-.breeder-back-button {position:absolute;left:5.6034482759%;top:60%;transform:translate(-50%,-50%);z-index:30}
-.breeder-switch-buttons {position:absolute;left:10%;top:60%;transform:translateY(-50%);z-index:30;display:flex;gap:.5cqw}
-.breeder-switch-buttons button {white-space:nowrap;cursor:pointer}
+.breeder-edge-nav {position:absolute;left:5.6034482759%;top:60%;transform:translate(-50%,-50%);z-index:30;width:8%}
+.breeder-back-button {width:100%;white-space:nowrap}
+.breeder-switch-buttons {position:absolute;bottom:calc(100% + .5cqw);left:0;width:100%;display:flex;flex-direction:column-reverse;gap:.5cqw}
+.breeder-switch-buttons[hidden] {display:none}
+.breeder-switch-buttons button {width:100%;min-width:0;cursor:pointer;text-align:center;padding:.7cqw .3cqw;font:900 1.05cqw/1.2 Arial,sans-serif}
 #mintPreview.is-switching {z-index:32;background:#1b102aed;border:1px solid #d7ad61;border-radius:.5cqw;padding:.7cqw}
 .breeder-message {z-index:35}
 .breeder-skill-overlay {left:5.6034482759%;right:5.6034482759%;container-type:inline-size}
@@ -954,10 +956,12 @@ body {
     <div id="breederMessage" class="vhouse-message--game breeder-message"
       data-vhouse-message aria-live="polite" hidden></div>
 
-    <a class="vhouse-btn back-button breeder-back-button" href="./index.html">← BACK</a>
-    <div class="breeder-switch-buttons" id="eggSwitchButtons" hidden>
-        <button type="button" class="vhouse-btn back-button" id="switchEggLoad">LOAD NEW EGG</button>
-        <button type="button" class="vhouse-btn back-button" id="switchEggMint">MINT</button>
+    <div class="breeder-edge-nav">
+        <a class="vhouse-btn back-button breeder-back-button" href="./index.html">← BACK</a>
+        <div class="breeder-switch-buttons" id="eggSwitchButtons" hidden>
+            <button type="button" class="vhouse-btn back-button" id="switchEggLoad">LOAD NEW EGG</button>
+            <button type="button" class="vhouse-btn back-button" id="switchEggMint">MINT</button>
+        </div>
     </div>
     <div id="breederSkillOverlay" class="breeder-skill-overlay" hidden>
         <section class="breeder-skill-window" role="dialog" aria-modal="true" aria-labelledby="breederSkillTitle">
