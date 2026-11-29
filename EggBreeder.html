@@ -253,6 +253,9 @@ body {
     cursor:pointer;
 }
 #loadEggButton {margin-top:.7cqw}
+#eggLoadPanel {margin-top:.7cqw}
+#eggLoadPanel input {width:100%;box-sizing:border-box;padding:.7cqw .5cqw;border:1px solid #d7ad61;border-radius:.5cqw;background:#1b102a;color:#ffdb86;font:700 1cqw Arial,sans-serif}
+#eggLoadPanel button {margin-top:.5cqw}
 .breeder-mint-preview button:hover:not(:disabled){box-shadow:0 0 1.7cqw #ad55ffcc}
 .breeder-mint-preview button:disabled{cursor:default}
 .breeder-mint-preview p{font:700 .9cqw Arial,sans-serif;text-shadow:0 1px 4px #000;margin:.7cqw 0 0}
@@ -749,6 +752,11 @@ body {
     <div class="breeder-mint-preview" id="mintPreview">
         <button type="button" id="mintEgg" disabled>MINT EGG · $0.10</button>
         <button type="button" id="loadEggButton">LOAD EGG</button>
+        <div id="eggLoadPanel" hidden>
+            <input id="eggLoadAddress" placeholder="Egg mint address" aria-label="Egg mint address" autocomplete="off" spellcheck="false">
+            <button type="button" id="eggLoadConfirm">LOAD EGG</button>
+            <button type="button" id="eggLoadBack">BACK</button>
+        </div>
         <p id="mintStatus" role="status">Loading mint tools…</p>
         <a id="eggMintReceipt" target="_blank" rel="noopener noreferrer" hidden>VIEW TRANSACTION ON SOLSCAN</a>
     </div>
@@ -1042,13 +1050,13 @@ function refreshEggValuation(price) {
     currentEggSolPrice=price;
     if(mintedEggLamports!==null)updateEggTotalUsdValue(null,Number.isFinite(price)?mintedEggLamports/1e9*price:null);
 }
-async function showMintedEgg(record,lamports) {
+async function showMintedEgg(record,lamports,loaded=false) {
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
     const fields = {
         eggWarmLevel:"0",eggFeedLevel:"0",eggNestLevel:"0",
         eggCollection:"VHouse Eggs",eggMintAddress:record.mintAddress,
-        eggOwner:record.ownerWallet,eggStatus:"Minted",
+        eggOwner:record.ownerWallet,eggStatus:loaded?"Loaded":"Minted",
         eggSolBalance:mintedEggLamports===null?"—":(mintedEggLamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
         eggUsdValue:"—",eggMarketValue:"—",eggBurnReturn:"—"
     };
@@ -1529,6 +1537,37 @@ async function mint(){
     }catch(error){console.error("Egg mint:",error);status.textContent=submitted?"Unable to complete Egg verification. Please try again.":error?.code===4001?"Mint cancelled.":"Unable to submit Egg mint. Please try again.";}
     finally{busy=false;button.disabled=false;}
 }
+const loadButton=document.getElementById("loadEggButton"),loadPanel=document.getElementById("eggLoadPanel"),loadAddress=document.getElementById("eggLoadAddress"),loadConfirm=document.getElementById("eggLoadConfirm"),loadBack=document.getElementById("eggLoadBack");
+loadButton.addEventListener("click",()=>{
+    if(busy)return;
+    button.hidden=true;loadButton.hidden=true;loadPanel.hidden=false;
+    status.textContent="";loadAddress.focus();
+});
+loadBack.addEventListener("click",()=>{
+    if(busy)return;
+    loadPanel.hidden=true;button.hidden=false;loadButton.hidden=false;status.textContent="";
+});
+async function loadExistingEgg(){
+    if(busy)return;
+    busy=true;loadConfirm.disabled=true;loadBack.disabled=true;
+    try{
+        await window.VHouseAuth.ready;
+        if(!window.VHouseAuth.getUser()?.id){status.textContent="Sign in to VHouse.";return;}
+        const phantom=window.phantom?.solana||window.solana;
+        if(!phantom?.isPhantom){status.textContent="Connect Phantom.";return;}
+        const mint=new PublicKey(loadAddress.value.trim());
+        const connection=await phantom.connect();
+        const owner=connection.publicKey||phantom.publicKey;
+        const ata=getAssociatedTokenAddressSync(mint,owner,false,TOKEN_2022_PROGRAM_ID);
+        status.textContent="Checking Egg ownership...";
+        const result=await endpoint({action:"load",ownerWallet:owner.toBase58(),mintAddress:mint.toBase58(),tokenAccount:ata.toBase58()});
+        status.textContent="Egg loaded.";
+        await window.showMintedEgg(result,result.lamports,true);
+    }catch(error){console.error("Egg load:",error);status.textContent="Unable to load Egg. Check the mint address and connected Phantom wallet.";}
+    finally{busy=false;loadConfirm.disabled=false;loadBack.disabled=false;}
+}
+loadConfirm.addEventListener("click",loadExistingEgg);
+loadAddress.addEventListener("keydown",event=>{if(event.key==="Enter")void loadExistingEgg();});
 button.addEventListener("click",mint);
 button.disabled=false;status.textContent="";
 </script>
