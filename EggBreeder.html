@@ -1073,7 +1073,7 @@ async function showMintedEgg(record,lamports,loaded=false) {
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
     const fields = {
-        eggWarmLevel:"0",eggFeedLevel:"0",eggNestLevel:"0",
+        eggWarmLevel:String(record.warmLevel??0),eggFeedLevel:"0",eggNestLevel:"0",
         eggCollection:"VHouse Eggs",eggMintAddress:record.mintAddress,
         eggOwner:record.ownerWallet,eggStatus:loaded?"Loaded":"Minted",
         eggSolBalance:mintedEggLamports===null?"—":(mintedEggLamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
@@ -1581,12 +1581,15 @@ async function payWarm(){
         const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
         const signature=typeof result==="string"?result:result?.signature;
         if(!signature)throw Error("Phantom returned no transaction signature.");
-        warmPayment={signature,mintAddress:egg.mintAddress};
+        warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet};
         }
         const payment=warmPayment;
         if(!await verifyWarmPayment(payment))return;
+        const saved=await endpoint({action:"confirm_warm",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
+        if(saved.status!=="confirmed")return;
         warmPayment=null;
         if(activeEggRecord?.mintAddress===payment.mintAddress){
+            document.getElementById("eggWarmLevel").textContent=String(saved.warmLevel);
             link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
             link.hidden=false;
             startDemoWarm(false);
