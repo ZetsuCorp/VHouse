@@ -1176,7 +1176,7 @@ async function showMintedEgg(record,lamports,loaded=false) {
 }
 
   const plotState = new WeakMap();
-  const renderEggGrowthChart = (root, balances, gameEvents, healthy) => {
+  const renderEggGrowthChart = (root, balances, gameEvents, healthy, purchased=false) => {
     const host=root.querySelector(".breeder-growth-chart"),svg=host?.querySelector("svg");
     if(!svg)return;
     const status=host.querySelector(".breeder-growth-note"),ns="http://www.w3.org/2000/svg";
@@ -1236,15 +1236,20 @@ async function showMintedEgg(record,lamports,loaded=false) {
         "stroke-linecap":"round","stroke-linejoin":"round"}),
       previous:prior?.series?.[s.key]
     }));
+    let latestSolMarker=null;
     const draw=progress=>{
       for(const s of paths){
         const points=s.points.map(p=>({...p}));
-        if(s.previous && points.length>s.previous.length&&progress<1){
-          const oldEnd=s.previous[s.previous.length-1],end=points[points.length-1];
+        if(progress<1&&points.length>1&&(purchased||(s.previous&&points.length>s.previous.length))){
+          const oldEnd=points[points.length-2],end=points[points.length-1];
           points[points.length-1]={
             x:oldEnd.x+(end.x-oldEnd.x)*progress,
             y:oldEnd.y+(end.y-oldEnd.y)*progress
           };
+        }
+        if(s.key==="SOL"&&latestSolMarker){
+          const end=points[points.length-1];
+          latestSolMarker.setAttribute("cx",end.x);latestSolMarker.setAttribute("cy",end.y);
         }
         s.path.setAttribute("d",points.map((p,i)=>
           (i?"L":"M")+p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "));
@@ -1259,6 +1264,7 @@ async function showMintedEgg(record,lamports,loaded=false) {
       const circle=make("circle",{class:"vhouse-growth-point",
         cx:point.x,cy:point.y,r:i===sol.length-1?3.3:2.6,
         fill:color,stroke:"#101921","stroke-width":1.1});
+      if(i===sol.length-1)latestSolMarker=circle;
       make("title",{},amount(b.lamports)+" SOL"+
         (i?" | "+(delta>0?"+":"")+amount(delta)+" SOL":" | START")+
         " | "+new Date(b.t).toLocaleString(),circle);
@@ -1323,7 +1329,8 @@ async function showMintedEgg(record,lamports,loaded=false) {
     }
     const next={series:Object.fromEntries(series.map(s=>[s.key,s.points])),frame:0};
     plotState.set(root,next);
-    if(paths.some(s=>s.previous&&s.points.length>s.previous.length)){
+    if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&(purchased||paths.some(s=>s.previous&&s.points.length>s.previous.length))){
+      draw(0);
       const begun=performance.now();
       const tick=now=>{
         const t=Math.min(1,(now-begun)/550);
@@ -1341,6 +1348,32 @@ async function showMintedEgg(record,lamports,loaded=false) {
   };
 
 let eggChartRequest=0;
+let eggChartSnapshots=[],eggChartEvents=[],eggChartPurchases=[];
+function applyConfirmedEggGrowth(receipt,entry){
+    const mint=activeEggRecord?.mintAddress;
+    const keys=receipt?.transaction?.message?.accountKeys||[];
+    const index=keys.findIndex(k=>String(k.pubkey??k)===mint);
+    const before=receipt?.meta?.preBalances?.[index],after=receipt?.meta?.postBalances?.[index];
+    if(index<0||!Number.isSafeInteger(before)||!Number.isSafeInteger(after)||after<=before)return;
+    const time=typeof receipt.blockTime==="number"?new Date(receipt.blockTime*1000).toISOString():entry?.created_at;
+    if(!Number.isFinite(Date.parse(time)))return;
+    const actionTime=entry?.created_at||time;
+    const action=entry?.action;
+    eggChartPurchases.push({time,before,after,actionTime,action});
+    const last=eggChartSnapshots[eggChartSnapshots.length-1];
+    const chartTime=last&&Date.parse(last.time)>Date.parse(time)?last.time:time;
+    if(!last||last.lamports!==before)eggChartSnapshots.push({time:chartTime,lamports:before});
+    eggChartSnapshots.push({time:chartTime,lamports:after});
+    if(action&&!eggChartEvents.some(e=>e.label===action&&Date.parse(e.time)===Date.parse(actionTime))){
+        eggChartEvents.push({time:actionTime,value:eggChartEvents.length+1,label:action});
+    }
+    mintedEggLamports=after;
+    refreshEggValuation(currentEggSolPrice);
+    document.getElementById("eggGrowthTotal").textContent=eggGainFormatSol(after/1e9)+" SOL";
+    renderEggGrowthChart(document,eggChartSnapshots,eggChartEvents,"VERIFIED",true);
+    eggGainValues.set("eggGrowthTotal",after/1e9);
+    window.VHousePlayer.showGain(document.querySelector(".breeder-growth-chart"),(after-before)/1e9,"SOL",eggGainFormatSol);
+}
 async function refreshEggGrowthChart(record){
     const request=++eggChartRequest;
     const note=document.querySelector(".breeder-growth-note");
@@ -1351,6 +1384,27 @@ async function refreshEggGrowthChart(record){
         if(error||data?.error)throw Error(data?.error||error?.message);
         const snapshots=data.snapshots||[];
         const events=(data.actions||[]).map((entry,i)=>({time:entry.created_at,value:i+1,label:entry.action}));
+        if(eggChartPurchases.length){
+            // Merge late initial history without replacing the confirmed purchase or interrupting its animation.
+            const first=eggChartPurchases[0];
+            eggChartSnapshots=[
+                ...snapshots.filter(b=>Date.parse(b.time)<Date.parse(first.time)),
+                ...eggChartSnapshots
+            ].filter((b,i,all)=>i===0||b.time!==all[i-1].time||b.lamports!==all[i-1].lamports);
+            eggChartEvents=[...events,...eggChartEvents.filter(e=>!events.some(old=>old.label===e.label&&Date.parse(old.time)===Date.parse(e.time)))];
+            eggChartEvents.sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+            eggChartEvents.forEach((e,i)=>{e.value=i+1;});
+            const count=eggChartPurchases.length;
+            const finishHistory=()=>{
+                if(request!==eggChartRequest||activeEggRecord?.mintAddress!==record.mintAddress||eggChartPurchases.length!==count)return;
+                if(plotState.get(document)?.frame){requestAnimationFrame(finishHistory);return;}
+                renderEggGrowthChart(document,eggChartSnapshots,eggChartEvents,"VERIFIED");
+            };
+            finishHistory();
+            return;
+        }
+        eggChartSnapshots=snapshots;
+        eggChartEvents=events;
         const latest=snapshots[snapshots.length-1];
         if(data.healthy==="VERIFIED"&&Number.isSafeInteger(latest?.lamports)){
             mintedEggLamports=latest.lamports;
@@ -1364,11 +1418,15 @@ async function refreshEggGrowthChart(record){
         if(!data.activityAvailable)note.textContent+=" · ACTIVITY UNAVAILABLE";
     }catch(error){
         if(request!==eggChartRequest)return;
-        note.textContent="GROWTH DATA UNAVAILABLE";
+        if(!eggChartPurchases.length)note.textContent="GROWTH DATA UNAVAILABLE";
         console.error("Egg growth chart:",error);
     }
 }
 function resetEggGrowthChart(){
+    eggChartSnapshots=[];eggChartEvents=[];eggChartPurchases=[];
+    const previousPlot=plotState.get(document);
+    if(previousPlot?.frame)cancelAnimationFrame(previousPlot.frame);
+    plotState.delete(document);
     document.getElementById("eggGrowthChart").replaceChildren();
     document.getElementById("eggGrowthTotal").textContent="—";
     if(activeEggRecord)void refreshEggGrowthChart(activeEggRecord);
@@ -1727,7 +1785,7 @@ async function verifyWarmPayment(payment){
         const receipt=receipts.find(result=>result.status==="fulfilled"&&result.value?.meta)?.value;
         if(receipt){
             if(receipt.meta.err){warmPayment=null;throw Error("WARM payment failed on Solana.");}
-            return true;
+            return receipt;
         }
         if(attempt<19)await new Promise(resolve=>setTimeout(resolve,1000));
     }
@@ -1767,7 +1825,8 @@ async function payWarm(maxWarm=false,feed=false){
         warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,maxWarm,feed};
         }
         const payment=warmPayment;
-        if(!await verifyWarmPayment(payment))return;
+        const confirmedReceipt=await verifyWarmPayment(payment);
+        if(!confirmedReceipt)return;
         const saved=await endpoint({action:"confirm_warm",eggAction:payment.feed?"FEED":payment.maxWarm?"MAX WARM":"WARM",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
         if(saved.status!=="confirmed")return;
         warmPayment=null;
@@ -1776,8 +1835,8 @@ async function payWarm(maxWarm=false,feed=false){
             document.getElementById("eggFeedLevel").textContent=String(saved.feedLevel);
             link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
             link.hidden=false;
+            applyConfirmedEggGrowth(confirmedReceipt,saved.entry);
             if(payment.feed)startFeed();else startDemoWarm(payment.maxWarm);
-            void refreshEggGrowthChart(activeEggRecord);
         }
     }catch(error){
         console.error("WARM payment:",error);
@@ -1818,23 +1877,23 @@ window.payNestUpgrade=async function(skillId){
         nestPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,skillId};
     }
     const payment=nestPayment;
-    let confirmed=false;
+    let confirmedReceipt=null;
     for(let attempt=0;attempt<20;attempt++){
         const receipts=await Promise.allSettled(urls.map(url=>new Connection(url,"confirmed").getParsedTransaction(payment.signature,{commitment:"confirmed",maxSupportedTransactionVersion:0})));
         const receipt=receipts.find(result=>result.status==="fulfilled"&&result.value?.meta)?.value;
         if(receipt){
             if(receipt.meta.err){nestPayment=null;throw Error("Nest payment failed on Solana.");}
-            confirmed=true;break;
+            confirmedReceipt=receipt;break;
         }
         if(attempt<19)await new Promise(resolve=>setTimeout(resolve,1000));
     }
-    if(!confirmed)return null;
+    if(!confirmedReceipt)return null;
     const saved=await endpoint({action:"confirm_nest",...payment});
     if(saved.status!=="confirmed")return null;
     nestPayment=null;
     if(activeEggRecord?.mintAddress!==payment.mintAddress)return null;
     ++nestHistoryRequest;
-    void refreshEggGrowthChart(activeEggRecord);
+    applyConfirmedEggGrowth(confirmedReceipt,saved.entry);
     return saved;
 };
 warmButton.addEventListener("click",()=>payWarm(false));
