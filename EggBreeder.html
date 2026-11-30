@@ -899,9 +899,9 @@ body {
         <h2>EGG ACTIONS</h2>
         <div class="breeder-panel-content">
             <div class="breeder-action-grid">
-                <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small>$3.00</small></button>
-                <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small>$6.00</small></button>
-                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED</button>
+                <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small>$0.10</small></button>
+                <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small>$0.10</small></button>
+                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED<small>$0.10</small></button>
                 <button type="button" class="breeder-action" id="upgradeBreeder" aria-expanded="false" aria-haspopup="dialog" disabled><span aria-hidden="true">🪹</span>UPGRADE BREEDER</button>
             </div>
             <p id="eggWarmTimer" hidden></p>
@@ -1059,7 +1059,7 @@ function loadEgg(imageURL) {
 const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let mintedEggLamports=null;
-let activeEggRecord=null,eggActionBusy=false;
+let activeEggRecord=null;
 let currentEggSolPrice=null;
 function refreshEggValuation(price) {
     currentEggSolPrice=price;
@@ -1111,8 +1111,7 @@ function resetEggGrowthChart() {
     renderEggGrowthChart();
 }
 async function recordEggAction(action) {
-    if(eggActionBusy||!activeEggRecord)return false;
-    eggActionBusy=true;
+    if(!activeEggRecord)return false;
     try {
         const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"log_action",eggAction:action,mintAddress:activeEggRecord.mintAddress,ownerWallet:activeEggRecord.ownerWallet}});
         if(error||data?.error||!data?.entry)throw Error(data?.error||error?.message||"Unable to save Egg action");
@@ -1123,7 +1122,6 @@ async function recordEggAction(action) {
         }
         return true;
     }catch(error){console.error("Egg action:",error);return false;}
-    finally{eggActionBusy=false;}
 }
 function renderEggGrowthChart() {
     const svg = document.getElementById("eggGrowthChart");
@@ -1174,10 +1172,10 @@ const maxWarmButton = document.getElementById("maxWarmEgg");
 const warmTimer = document.getElementById("eggWarmTimer");
 let warmInterval = null;
 
-async function startDemoWarm(maxWarm) {
+function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
-    if(!await recordEggAction(maxWarm ? "MAX WARM" : "WARM"))return;
+    void recordEggAction(maxWarm ? "MAX WARM" : "WARM");
     // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1230,9 +1228,9 @@ maxWarmButton.addEventListener("click", () => startDemoWarm(true));
 const feedButton = document.getElementById("feedEgg");
 const feedFx = document.getElementById("breederFeedFx");
 let feedEffectTimeout;
-feedButton.addEventListener("click", async () => {
+feedButton.addEventListener("click", () => {
     if (document.getElementById("eggDisplay").hidden) return;
-    if(!await recordEggAction("FEED"))return;
+    void recordEggAction("FEED");
     clearTimeout(feedEffectTimeout);
     feedFx.classList.remove("is-feeding");
     void feedFx.getBoundingClientRect();
