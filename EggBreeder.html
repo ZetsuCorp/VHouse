@@ -547,18 +547,20 @@ body {
     border-color:#ffe9ac;box-shadow:0 0 1.2cqw #b46aff88;
 }
 .breeder-skill-branch span {font-size:3.2cqw}
-.nest-distribution {margin-top:1.15cqw;padding:.7cqw 1cqw;border:1px solid #d7ad61;border-radius:.4cqw;background:#21132e}
-.nest-distribution h3 {margin:0 0 .35cqw;text-align:center;font:800 1.05cqw Arial,sans-serif;color:#ffdb86}
-.nest-distribution table {width:100%;border-collapse:collapse;table-layout:fixed;font:700 .77cqw Arial,sans-serif;color:#e1b8cb}
-.nest-distribution th,.nest-distribution td {padding:.16cqw .25cqw;text-align:center;white-space:nowrap}
-.nest-distribution th {color:#ffdb86}
-.nest-distribution td:nth-child(2) {color:#86efac}
-.nest-distribution th:last-child {width:40%}
-.nest-distribution-bar {display:flex;height:.85cqw;overflow:hidden;border-radius:.16cqw;background:#160d23}
+#breederSkillOptions > .nest-distribution {
+    position:relative;display:grid;grid-template-rows:auto repeat(7,minmax(0,1fr));gap:.22cqw;
+    width:100%;height:13.3cqw;margin:1.05cqw auto 0;padding:.65cqw .9cqw;
+    box-sizing:border-box;border:1px solid #d7ad61;border-radius:.4cqw;background:#21132e;
+    color:#e1b8cb;font:700 .88cqw Arial,sans-serif;visibility:visible;opacity:1;
+}
+.nest-distribution h3 {margin:0;text-align:center;font:800 1.05cqw Arial,sans-serif;color:#ffdb86}
+.nest-distribution-row {display:grid;grid-template-columns:.6fr 1fr 1fr 1fr 2.5fr;gap:.5cqw;align-items:center;text-align:center;min-height:0}
+.nest-distribution-head {color:#ffdb86}
+.nest-distribution-row:not(.nest-distribution-head) > span:nth-child(2) {color:#86efac}
+.nest-distribution-bar {display:flex;height:.95cqw;overflow:hidden;border-radius:.16cqw;background:#160d23}
 .nest-distribution-bar span:nth-child(1) {background:#86efac}
 .nest-distribution-bar span:nth-child(2) {background:#d7ad61}
-.nest-distribution-bar span:nth-child(3) {background:#c45cf3}
-
+.nest-distribution-bar span:nth-child(3) {background:#ff00ff}
 #breederSkillBranch {height:100%}
 .breeder-skill-branch-head {display:flex;align-items:center;gap:1.3cqw}
 .breeder-skill-branch-head h3 {margin:0;font-size:1.5cqw}
@@ -1001,17 +1003,16 @@ body {
                         <button type="button" class="breeder-skill-branch" data-branch="wind"><span aria-hidden="true">🌪️</span>WIND</button>
                         <button type="button" class="breeder-skill-branch" data-branch="blade"><span aria-hidden="true">⚔️</span>BLADE</button>
                     </div>
-                    <section class="nest-distribution" aria-label="Nest upgrade payment distribution">
+                    <div class="nest-distribution" role="table" aria-label="Nest upgrade payment distribution">
                         <h3>UPGRADE PAYMENT DISTRIBUTION</h3>
-                        <table><thead><tr><th>LEVEL</th><th>PLAYER'S EGG</th><th>TREASURY</th><th>SERVICE</th><th>DISTRIBUTION</th></tr></thead><tbody>
-                            <tr><td>1–5</td><td>33⅓%</td><td>33⅓%</td><td>33⅓%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:33.333333333333336%"></span><span style="width:33.33333333333333%"></span><span style="width:33.33333333333333%"></span></div></td></tr>
-                            <tr><td>6</td><td>40%</td><td>30%</td><td>30%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:40%"></span><span style="width:30%"></span><span style="width:30%"></span></div></td></tr>
-                            <tr><td>7</td><td>50%</td><td>25%</td><td>25%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:50%"></span><span style="width:25%"></span><span style="width:25%"></span></div></td></tr>
-                            <tr><td>8</td><td>60%</td><td>20%</td><td>20%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:60%"></span><span style="width:20%"></span><span style="width:20%"></span></div></td></tr>
-                            <tr><td>9</td><td>70%</td><td>15%</td><td>15%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:70%"></span><span style="width:15%"></span><span style="width:15%"></span></div></td></tr>
-                            <tr><td>10</td><td>80%</td><td>10%</td><td>10%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:80%"></span><span style="width:10%"></span><span style="width:10%"></span></div></td></tr>
-                        </tbody></table>
-                    </section>
+                        <div class="nest-distribution-row nest-distribution-head" role="row"><span role="columnheader">LEVEL</span><span role="columnheader">PLAYER'S EGG</span><span role="columnheader">TREASURY</span><span role="columnheader">SERVICE</span><span role="columnheader">DISTRIBUTION</span></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">1–5</span><span role="cell">33⅓%</span><span role="cell">33⅓%</span><span role="cell">33⅓%</span><div class="nest-distribution-bar" role="cell"><span style="width:33.333333333333336%"></span><span style="width:33.33333333333333%"></span><span style="width:33.33333333333333%"></span></div></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">6</span><span role="cell">40%</span><span role="cell">30%</span><span role="cell">30%</span><div class="nest-distribution-bar" role="cell"><span style="width:40%"></span><span style="width:30%"></span><span style="width:30%"></span></div></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">7</span><span role="cell">50%</span><span role="cell">25%</span><span role="cell">25%</span><div class="nest-distribution-bar" role="cell"><span style="width:50%"></span><span style="width:25%"></span><span style="width:25%"></span></div></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">8</span><span role="cell">60%</span><span role="cell">20%</span><span role="cell">20%</span><div class="nest-distribution-bar" role="cell"><span style="width:60%"></span><span style="width:20%"></span><span style="width:20%"></span></div></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">9</span><span role="cell">70%</span><span role="cell">15%</span><span role="cell">15%</span><div class="nest-distribution-bar" role="cell"><span style="width:70%"></span><span style="width:15%"></span><span style="width:15%"></span></div></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">10</span><span role="cell">80%</span><span role="cell">10%</span><span role="cell">10%</span><div class="nest-distribution-bar" role="cell"><span style="width:80%"></span><span style="width:10%"></span><span style="width:10%"></span></div></div>
+                    </div>
                 </div>
                 <div id="breederSkillBranch" hidden>
                     <div class="breeder-skill-branch-head">
