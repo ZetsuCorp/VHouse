@@ -1175,7 +1175,7 @@ let warmInterval = null;
 function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
-    void recordEggAction(maxWarm ? "MAX WARM" : "WARM");
+    if(maxWarm)void recordEggAction("MAX WARM");
     // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1221,7 +1221,6 @@ function startDemoWarm(maxWarm) {
     tick();
     warmInterval = setInterval(tick,250);
 }
-warmButton.addEventListener("click", () => startDemoWarm(false));
 maxWarmButton.addEventListener("click", () => startDemoWarm(true));
 
 // Demo nutrient injection: extend, pulse twice, retract.
@@ -1539,6 +1538,45 @@ async function endpoint(body){
     if(data?.error)throw Error(data.error);
     return data;
 }
+async function payWarm(){
+    if(!activeEggRecord||warmButton.disabled)return;
+    const egg=activeEggRecord;
+    warmButton.disabled=true;
+    let signature=null;
+    warmTimer.hidden=false;
+    try{
+        const phantom=window.phantom?.solana||window.solana;
+        if(!phantom?.isPhantom||typeof phantom.signAndSendTransaction!=="function")throw Error("Connect Phantom.");
+        const connection=await phantom.connect();
+        const owner=connection.publicKey||phantom.publicKey;
+        if(owner.toBase58()!==egg.ownerWallet)throw Error("Connect the Phantom wallet linked to VHouse.");
+        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("sol-price");
+        const price=Number(data?.usd);
+        if(error||!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
+        const total=Math.ceil(.10/price*1e9);
+        const part=Math.floor(total/3);
+        const tx=new Transaction().add(
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:part}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:total-2*part})
+        );
+        const chain=await getRpc();
+        const latest=await chain.getLatestBlockhash("confirmed");
+        tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
+        warmTimer.textContent="Approve $0.10 WARM in Phantom.";
+        const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+        signature=typeof result==="string"?result:result?.signature;
+        if(!signature)throw Error("Phantom returned no transaction signature.");
+        warmTimer.textContent="Payment submitted. Checking blockchain confirmation.";
+        const confirmation=await chain.confirmTransaction({...latest,signature},"confirmed");
+        if(confirmation.value.err){signature=null;throw Error("WARM payment failed on Solana.");}
+        if(activeEggRecord?.mintAddress===egg.mintAddress)startDemoWarm(false);
+    }catch(error){
+        console.error("WARM payment:",error);
+        warmTimer.textContent=signature?"Payment submitted. Check confirmation on Solana.":error?.code===4001?"WARM payment cancelled.":error.message;
+    }finally{warmButton.disabled=false;}
+}
+warmButton.addEventListener("click",payWarm);
 async function check(job){
     status.textContent="Payment submitted. Checking blockchain confirmation.";
     const result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
