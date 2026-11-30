@@ -1550,9 +1550,8 @@ async function payWarm(){
         const connection=await phantom.connect();
         const owner=connection.publicKey||phantom.publicKey;
         if(owner.toBase58()!==egg.ownerWallet)throw Error("Connect the Phantom wallet linked to VHouse.");
-        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("sol-price");
-        const price=Number(data?.usd);
-        if(error||!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
+        const price=currentEggSolPrice;
+        if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
         const total=Math.ceil(.10/price*1e9);
         const part=Math.floor(total/3);
         const tx=new Transaction().add(
