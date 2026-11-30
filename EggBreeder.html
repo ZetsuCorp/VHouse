@@ -693,31 +693,35 @@ body {
 
 [hidden]{display:none!important}
 
-/* VCard mint button effects, scoped to Egg mint and Nest purchase controls. */
-#mintEgg,#switchEggMint {
-  isolation:isolate;color:#281e28;border-color:#ffe6b5;
+/* VCard payment button visuals. Original positioning remains unchanged. */
+#mintEgg,#actionsPanel :is(#warmEgg,#maxWarmEgg,#feedEgg){position:relative}
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)){
+  isolation:isolate;
+  color:#281e28;border:1px solid #ffe6b5;
   background:linear-gradient(#ffe9b2 0%,#e6bf80 48%,#c89b5b 49%,#b6894e 100%);
   box-shadow:0 3px 0 #80633f,0 4px 0 #f5d49b,0 6px 9px #0008,inset 0 2px 1px #fff9;
-  transition:transform .12s,box-shadow .12s;
+  transition:translate .12s,box-shadow .12s;
 }
-#mintEgg{position:relative}
-:is(#mintEgg,#switchEggMint)::before {
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned))::before{
   content:"";position:absolute;inset:4px;border:1px solid #8b673c;border-radius:inherit;pointer-events:none;
 }
-:is(#mintEgg,#switchEggMint):is(:hover,:focus-visible):not(:disabled){
-  transform:translateY(-2px);box-shadow:0 5px 0 #80633f,0 6px 0 #f5d49b,0 0 16px #eac58d88;
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)):is(:hover,:focus-visible):not(:disabled){
+  background:linear-gradient(#ffe9b2 0%,#e6bf80 48%,#c89b5b 49%,#b6894e 100%);
+  border-color:#ffe6b5;translate:0 -2px;
+  box-shadow:0 5px 0 #80633f,0 6px 0 #f5d49b,0 0 16px #eac58d88;
 }
-:is(#mintEgg,#switchEggMint):active:not(:disabled){transform:translateY(2px)}
-:is(#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node).creator-mint-energized{
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)):active:not(:disabled){translate:0 2px}
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)).creator-mint-energized{
   opacity:1;color:white;background:linear-gradient(135deg,#60447d,#211b30 55%,#49384f);
   border-color:white;box-shadow:0 2px 0 #887450,0 0 10px white,0 0 18px #b46aff88,inset 0 0 12px #45dfff55;
   text-shadow:0 0 5px white;animation:creatorMintKick .35s ease-out;
 }
-#breederBranchNodes .breeder-tree-node.creator-mint-energized{animation:eggNestMintKick .35s ease-out;z-index:2;isolation:isolate}
-#breederBranchNodes .breeder-tree-node.creator-mint-energized .tree-node-number,
-#breederBranchNodes .breeder-tree-node.creator-mint-energized .tree-node-buy{color:white}
-.egg-mint-energy{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;overflow:visible;border-radius:inherit}
-.egg-mint-energy .creator-mint-edge{border-radius:inherit}
+@media(prefers-reduced-motion:reduce){
+  :is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)){animation:none!important;transition:none!important;translate:none!important}
+}
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)) :is(small,.tree-node-number,.tree-node-buy){color:#000!important}
+:is(#mintEgg,#switchEggMint,#actionsPanel #warmEgg,#actionsPanel #maxWarmEgg,#actionsPanel #feedEgg,#breederBranchNodes .breeder-tree-node:is(.creator-payment-gold,.is-owned)).creator-mint-energized :is(small,.tree-node-number,.tree-node-buy){color:#fff!important}
+.egg-mint-energy{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;overflow:visible;border-radius:7px}
 .creator-mint-edge{position:absolute;inset:-2px;border-radius:8px;padding:2px;overflow:hidden;opacity:0;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
 .creator-mint-edge:before{content:"";position:absolute;inset:-500%;background:conic-gradient(#45dfff,#39ff88,#fff,#ffb52e,#ff446f,#ff54d5,#b46aff,#45dfff)}
 .creator-mint-energized .creator-mint-edge{opacity:1}
@@ -727,14 +731,9 @@ body {
 .creator-mint-energized .creator-mint-zaps{opacity:1}
 .creator-mint-energized .creator-mint-zaps path{animation:creatorMintZap .7s ease-out both}
 @keyframes creatorForgeSpin{to{transform:rotate(360deg)}}
-@keyframes creatorMintKick{35%{transform:translateY(-4px);box-shadow:0 0 16px white,0 0 25px #45dfff}100%{transform:translateY(2px)}}
+@keyframes creatorMintKick{35%{translate:0 -4px;box-shadow:0 0 16px white,0 0 25px #45dfff}100%{translate:0 2px}}
 @keyframes creatorMintZap{0%{stroke-dashoffset:180;opacity:1}20%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
-@keyframes eggNestMintKick{35%{translate:0 -4px;box-shadow:0 0 16px white,0 0 25px #45dfff}100%{translate:0 2px}}
-@media(prefers-reduced-motion:reduce){
-  .egg-mint-energy{display:none}
-  :is(#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node).creator-mint-energized{animation:none!important}
-  :is(#mintEgg,#switchEggMint){transition:none!important;transform:none!important}
-}
+@media(prefers-reduced-motion:reduce){.egg-mint-energy{display:none}}
 </style>
 <script type="importmap">
 {"imports":{"@solana/web3.js":"https://esm.sh/@solana/web3.js@1.99.0?bundle","@solana/spl-token":"https://esm.sh/@solana/spl-token@0.4.15?bundle&external=@solana/web3.js","@solana/spl-token-metadata":"https://esm.sh/@solana/spl-token-metadata@0.1.6?bundle&external=@solana/web3.js"}}
@@ -1921,8 +1920,9 @@ paintEggCount();status.textContent="";void restoreActiveEgg();
 (()=>{
     const timers=new WeakMap();
     document.addEventListener("click",event=>{
-        const button=event.target.closest("#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node");
+        const button=event.target.closest("#mintEgg,#switchEggMint,#warmEgg,#maxWarmEgg,#feedEgg,#breederBranchNodes .breeder-tree-node");
         if(!button||button.disabled)return;
+        if(button.classList.contains("breeder-tree-node"))button.classList.add("creator-payment-gold");
         let energy=button.querySelector(".egg-mint-energy");
         if(!energy){
             energy=document.createElement("span");
