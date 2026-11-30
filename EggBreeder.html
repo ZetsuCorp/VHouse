@@ -1052,15 +1052,9 @@ body {
 <script src="assets/vhouse-message.js"></script>
 <script src="assets/vhouse-market-data.js"></script>
 <script>
-// Total value combines the NFT market price in USD and the USD value of its accumulated SOL.
-function updateEggTotalUsdValue(marketPriceUsd, accumulatedSolUsd) {
-    const total = document.getElementById("eggUsdValue");
-    if (!Number.isFinite(accumulatedSolUsd)) {
-        total.textContent = "—";
-        return;
-    }
-    total.textContent = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"}).format((Number.isFinite(marketPriceUsd)?marketPriceUsd:0) + accumulatedSolUsd);
-}
+const EGG_BURN_FEE_USD=3;
+const eggSolFormat=value=>Number.isFinite(value)?value.toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"—";
+const eggUsdFormat=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 
 function loadEgg(imageURL) {
     document.getElementById("eggImage").src = imageURL;
@@ -1073,7 +1067,12 @@ let activeEggRecord=null;
 let currentEggSolPrice=null;
 function refreshEggValuation(price) {
     currentEggSolPrice=price;
-    if(mintedEggLamports!==null)updateEggTotalUsdValue(null,Number.isFinite(price)?mintedEggLamports/1e9*price:null);
+    const marketValue=mintedEggLamports===null?null:mintedEggLamports/1e9;
+    const priced=Number.isFinite(marketValue)&&Number.isFinite(price)&&price>0;
+    document.getElementById("eggSolBalance").textContent=eggSolFormat(marketValue);
+    document.getElementById("eggMarketValue").textContent=eggSolFormat(marketValue);
+    document.getElementById("eggUsdValue").textContent=priced?eggUsdFormat.format(marketValue*price):"—";
+    document.getElementById("eggBurnReturn").textContent=priced?eggSolFormat(marketValue-EGG_BURN_FEE_USD/price):"—";
 }
 async function showMintedEgg(record,lamports,loaded=false) {
     document.getElementById("warmPaymentReceipt").hidden=true;
@@ -1291,6 +1290,10 @@ async function refreshEggGrowthChart(record){
         const snapshots=data.snapshots||[];
         const events=(data.actions||[]).map((entry,i)=>({time:entry.created_at,value:i+1,label:entry.action}));
         const latest=snapshots[snapshots.length-1];
+        if(data.healthy==="VERIFIED"&&Number.isSafeInteger(latest?.lamports)){
+            mintedEggLamports=latest.lamports;
+            refreshEggValuation(currentEggSolPrice);
+        }
         document.getElementById("eggGrowthTotal").textContent=latest?(latest.lamports/1e9).toLocaleString("en-US",{maximumFractionDigits:9})+" SOL":"—";
         renderEggGrowthChart(document,snapshots,events,data.healthy);
         if(!data.activityAvailable)note.textContent+=" · ACTIVITY UNAVAILABLE";
