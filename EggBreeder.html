@@ -923,9 +923,9 @@ body {
                 <div class="breeder-stat"><dt>BURN RETURN</dt><dd id="eggBurnReturn" class="breeder-money">—</dd></div>
             </dl>
             <div class="breeder-growth-chart">
-                <div class="breeder-growth-heading"><span>EGG GROWTH HISTORY</span><span id="eggGrowthTotal">$0.00</span></div>
-                <svg id="eggGrowthChart" viewBox="0 0 350 90" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Demo Egg contribution growth chart"></svg>
-                <div class="breeder-growth-note">DEMO · USD CONTRIBUTIONS · NO SOL TRANSFERRED</div>
+                <div class="breeder-growth-heading"><span>EGG GROWTH HISTORY</span><span id="eggGrowthTotal">—</span></div>
+                <svg id="eggGrowthChart" viewBox="0 0 350 90" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Egg SOL growth and activity chart"></svg>
+                <div class="breeder-growth-note">SOL + EGG ACTIONS</div>
             </div>
         </div>
     </section>
@@ -1114,67 +1114,196 @@ async function showMintedEgg(record,lamports,loaded=false) {
     document.getElementById("upgradeBreeder").disabled = false;
 }
 
-// Billboard-style growth history. Demo contributions use only the agreed USD
-// allocations to the Egg; no invented SOL conversion or blockchain balance.
-let eggGrowthHistory = [];
-function resetEggGrowthChart() {
-    eggGrowthHistory = [{value:0, action:"MINT", time:Date.now()}];
-    renderEggGrowthChart();
-}
-async function recordEggAction(action) {
-    if(!activeEggRecord)return false;
-    try {
-        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"log_action",eggAction:action,mintAddress:activeEggRecord.mintAddress,ownerWallet:activeEggRecord.ownerWallet}});
-        if(error||data?.error||!data?.entry)throw Error(data?.error||error?.message||"Unable to save Egg action");
-        const entry=data.entry;
-        if(activeEggRecord.mintAddress===entry.mint_address){
-            eggGrowthHistory.push({value:Number(entry.new_value),action:entry.action,time:new Date(entry.created_at).getTime()});
-            renderEggGrowthChart();
-        }
-        return true;
-    }catch(error){console.error("Egg action:",error);return false;}
-}
-function renderEggGrowthChart() {
-    const svg = document.getElementById("eggGrowthChart");
-    const ns = "http://www.w3.org/2000/svg";
+  const plotState = new WeakMap();
+  const renderEggGrowthChart = (root, balances, gameEvents, healthy) => {
+    const host=root.querySelector(".breeder-growth-chart"),svg=host?.querySelector("svg");
+    if(!svg)return;
+    const status=host.querySelector(".breeder-growth-note"),ns="http://www.w3.org/2000/svg";
+    const prior=plotState.get(root);
+    if(prior?.frame)cancelAnimationFrame(prior.frame);
     svg.replaceChildren();
-    const history = eggGrowthHistory.slice(-40);
-    const latest = history[history.length-1]?.value || 0;
-    const money = v => "$"+v.toFixed(2);
-    document.getElementById("eggGrowthTotal").textContent = money(latest);
-    const make = (tag,attrs={},value=null,parent=svg) => {
-        const el=document.createElementNS(ns,tag);
-        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
-        if(value!==null)el.textContent=value;
-        parent.append(el);
-        return el;
+    const sol=balances.map(b=>({t:Date.parse(b.time),lamports:b.lamports}))
+      .filter(b=>Number.isFinite(b.t)&&Number.isSafeInteger(b.lamports)&&b.lamports>=0)
+      .sort((a,b)=>a.t-b.t);
+    const game=gameEvents.map(e=>({t:Date.parse(e.time),value:e.value,label:e.label||null,level:e.level??null}))
+      .filter(e=>Number.isFinite(e.t)&&Number.isInteger(e.value)&&e.value>=0)
+      .sort((a,b)=>a.t-b.t);
+    if(!sol.length&&!game.length){
+      if(status)status.textContent=healthy==="LOADING"?"LOADING SOL DATA":"NO RECORDED GROWTH DATA";
+      return;
+    }
+    const allTimes=[...sol.map(b=>b.t),...game.map(e=>e.t)];
+    const minT=Math.min(...allTimes),maxT=Math.max(...allTimes);
+    const left=65,right=343,top=17,bottom=65;
+    const x=t=>maxT===minT?(left+right)/2:left+(t-minT)/(maxT-minT)*(right-left);
+    const make=(tag,attrs={},value=null,parent=svg)=>{
+      const el=document.createElementNS(ns,tag);
+      for(const [key,v] of Object.entries(attrs))el.setAttribute(key,String(v));
+      if(value!==null)el.textContent=value;
+      parent.append(el);
+      return el;
     };
-    const label=(x,y,t,anchor="middle",color="#c8c1cf")=>make("text",{
-        x,y,fill:color,"font-size":8,"font-family":"monospace","text-anchor":anchor
-    },t);
-    const L=47,R=340,T=12,B=69;
-    const high=Math.max(2,Math.ceil(latest/2)*2);
-    const y=v=>B-(v/high)*(B-T);
-    const x=i=>history.length===1?L:L+i*(R-L)/(history.length-1);
-    for(const v of [high,high/2,0]){
-        make("line",{x1:L,y1:y(v),x2:R,y2:y(v),stroke:"#39414a","stroke-width":.8});
-        label(L-5,y(v)+3,money(v),"end");
+    const amount=lamports=>(lamports/1e9).toLocaleString("en-US",{maximumFractionDigits:9});
+    const time=t=>new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    const low=sol.length?Math.min(...sol.map(b=>b.lamports)):0;
+    const high=sol.length?Math.max(...sol.map(b=>b.lamports)):0;
+    const ySol=v=>high===low?(top+bottom)/2:bottom-(v-low)/(high-low)*(bottom-top);
+    const label=(xPos,yPos,value,color,anchor="middle")=>
+      make("text",{x:xPos,y:yPos,fill:color,"font-size":7.5,
+        "font-family":"monospace","text-anchor":anchor,"paint-order":"stroke",
+        stroke:"#171321","stroke-width":2.3,"stroke-linejoin":"round"},value);
+    make("text",{x:2,y:9,fill:"#e5c38a","font-size":8,"font-family":"monospace"},"SOL");
+    const gridValues=sol.length
+      ? high===low?[[ySol(low),low]]:[[top,high],[(top+bottom)/2,(high+low)/2],[bottom,low]]
+      : [[top,0],[(top+bottom)/2,0],[bottom,0]];
+    for(const [y,value] of gridValues){
+      make("line",{x1:left,y1:y,x2:right,y2:y,stroke:"#39414a","stroke-width":0.8});
+      if(sol.length)label(left-5,y+2.5,amount(value),"#d1d7db","end");
     }
-    const points=history.map((p,i)=>[x(i),y(p.value)]);
-    const d=points.map((p,i)=>(i?"L":"M")+p[0]+" "+p[1]).join(" ");
-    if(points.length>1){
-        make("path",{d:d+" L"+points[points.length-1][0]+" "+B+" L"+points[0][0]+" "+B+" Z",fill:"#4bea9b","fill-opacity":.09});
-        make("path",{d,fill:"none",stroke:"#4bea9b","stroke-width":2.2,"stroke-linecap":"round","stroke-linejoin":"round"});
+    const times=maxT===minT?[[x(minT),minT,"middle"]]:
+      [[left,minT,"start"],[(left+right)/2,(minT+maxT)/2,"middle"],[right,maxT,"end"]];
+    for(const [pos,t,anchor] of times)label(pos,84,time(t),"#a9b9c4",anchor);
+    const solPoints=sol.map(b=>({x:x(b.t),y:ySol(b.lamports)}));
+    const maxEdits=Math.max(1,...game.map(e=>e.value));
+    const gameValues=game.map(e=>({x:x(e.t),y:bottom-e.value/maxEdits*(bottom-top),value:e.value,t:e.t,label:e.label,level:e.level}));
+    const series=[
+      {key:"SOL",points:solPoints,color:"#4bea9b"},
+      {key:"EGG ACTIONS",points:gameValues,color:"#f5c97c"}
+    ].filter(s=>s.points.length);
+    const paths=series.map(s=>({
+      ...s,path:make("path",{fill:"none",stroke:s.color,"stroke-width":2.2,
+        "stroke-linecap":"round","stroke-linejoin":"round"}),
+      previous:prior?.series?.[s.key]
+    }));
+    const draw=progress=>{
+      for(const s of paths){
+        const points=s.points.map(p=>({...p}));
+        if(s.previous && points.length>s.previous.length&&progress<1){
+          const oldEnd=s.previous[s.previous.length-1],end=points[points.length-1];
+          points[points.length-1]={
+            x:oldEnd.x+(end.x-oldEnd.x)*progress,
+            y:oldEnd.y+(end.y-oldEnd.y)*progress
+          };
+        }
+        s.path.setAttribute("d",points.map((p,i)=>
+          (i?"L":"M")+p.x.toFixed(2)+","+p.y.toFixed(2)).join(" "));
+      }
+    };
+    // Mark the beginning, every actual balance change, and the latest reading.
+    const changes=sol.map((b,i)=>i?b.lamports-sol[i-1].lamports:0);
+    const marked=sol.map((b,i)=>i).filter(i=>i===0||i===sol.length-1||changes[i]!==0);
+    for(const i of marked){
+      const b=sol[i],point=solPoints[i],delta=changes[i];
+      const color=delta>0?"#4bea9b":delta<0?"#ff7575":"#e5c38a";
+      const circle=make("circle",{class:"vhouse-growth-point",
+        cx:point.x,cy:point.y,r:i===sol.length-1?3.3:2.6,
+        fill:color,stroke:"#101921","stroke-width":1.1});
+      make("title",{},amount(b.lamports)+" SOL"+
+        (i?" | "+(delta>0?"+":"")+amount(delta)+" SOL":" | START")+
+        " | "+new Date(b.t).toLocaleString(),circle);
     }
-    points.forEach((p,i)=>{
-        const circle=make("circle",{cx:p[0],cy:p[1],r:i===points.length-1?3.2:2,fill:i===0?"#e5c38a":"#4bea9b",stroke:"#101921","stroke-width":.8});
-        const item=history[i];
-        make("title",{},item.action+" · "+money(item.value)+" · "+new Date(item.time).toLocaleTimeString(),circle);
-    });
-    if(history.length){
-        label(L,85,history[0].action,"start","#e5c38a");
-        if(history.length>1)label(R,85,history[history.length-1].action,"end","#e5c38a");
+    // Separate vertical lanes: balance, operation and SOL change.
+    // Never place different types of annotations on the same text row.
+    const annotationRows={balance:27,operation:44,delta:61};
+    const occupied=[];
+    function placeChartLabel(point,value,color,lane){
+      if(!value.trim())return;
+      const y=annotationRows[lane];
+      const node=label(0,y,value,color,"start");
+      node.style.setProperty("font-size","7.5px","important");
+      node.style.setProperty("font-family","monospace","important");
+      let bounds;
+      try{bounds=node.getBBox();}catch{}
+      const width=Math.max(bounds?.width||0,value.length*4.65);
+      const minX=left+3,maxX=right-width-3;
+      if(maxX<minX){node.remove();return;}
+      const clamp=v=>Math.max(minX,Math.min(maxX,v));
+      const preferred=clamp(point.x-width/2);
+      const candidates=[preferred,clamp(point.x-width-5),clamp(point.x+5),minX,maxX];
+      for(let xx=minX;xx<=maxX;xx+=5)candidates.push(xx);
+      candidates.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
+      for(const x of candidates){
+        node.setAttribute("x",x);
+        let b;
+        try{b=node.getBBox();}catch{}
+        const rect={left:Math.min(x,b?.width?b.x:x)-2,right:Math.max(x+width,b?.width?b.x+b.width:x+width)+2,
+          top:Math.min(y-8,b?.height?b.y:y-8)-1,bottom:Math.max(y+2,b?.height?b.y+b.height:y+2)+1};
+        if(occupied.some(a=>rect.left<a.right&&rect.right>a.left&&rect.top<a.bottom&&rect.bottom>a.top))continue;
+        occupied.push(rect);
+        return;
+      }
+      // An older delta without room is still available on its chart marker.
+      node.remove();
     }
+    const last=sol.length-1;
+    if(last>=0){
+      const p=solPoints[last],b=sol[last];
+      placeChartLabel(p,amount(b.lamports)+" SOL","#e8fff1","balance");
+    }
+    if(gameValues.length){
+      const p=gameValues[gameValues.length-1];
+      placeChartLabel(p,((p.label||"")+" "+(p.level!==null?"LV "+p.level:"")).trim(),"#f5c97c","operation");
+    }
+    if(last>=0){
+      const used=[solPoints[last].x];
+      const changesToLabel=marked.filter(i=>i>0&&changes[i]!==0).reverse();
+      for(const i of changesToLabel){
+        const at=solPoints[i],delta=changes[i];
+        if(i!==last&&(used.some(xx=>Math.abs(xx-at.x)<72)||used.length>=4))continue;
+        used.push(at.x);
+        const deltaText=(delta>0?"+":"−")+amount(Math.abs(delta))+" SOL";
+        placeChartLabel(at,deltaText,delta>0?"#4bea9b":"#ff7575","delta");
+      }
+    }
+    for(const p of gameValues){
+      const point=make("circle",{class:"vhouse-growth-point",cx:p.x,cy:p.y,r:2.1,
+        fill:"#f5c97c",stroke:"#171321","stroke-width":0.7});
+      make("title",{},(p.label||"VHOUSE ACTIVITY")+(p.level!==null?" · LEVEL "+p.level:"")+" | "+new Date(p.t).toLocaleString(),point);
+    }
+    const next={series:Object.fromEntries(series.map(s=>[s.key,s.points])),frame:0};
+    plotState.set(root,next);
+    if(paths.some(s=>s.previous&&s.points.length>s.previous.length)){
+      const begun=performance.now();
+      const tick=now=>{
+        const t=Math.min(1,(now-begun)/550);
+        draw(1-(1-t)**3);
+        if(t<1)next.frame=requestAnimationFrame(tick);
+        else next.frame=0;
+      };
+      next.frame=requestAnimationFrame(tick);
+    }else draw(1);
+    if(status){
+      status.textContent=series.map(s=>s.key).join(" + ")+(healthy==="VERIFIED"?"":healthy==="LOADING"?" · SOL LOADING":" · SOL UNAVAILABLE");
+      status.style.display="block";
+      status.style.pointerEvents="none";
+    }
+  };
+
+let eggChartRequest=0;
+async function refreshEggGrowthChart(record){
+    const request=++eggChartRequest;
+    const note=document.querySelector(".breeder-growth-note");
+    note.textContent="LOADING GROWTH DATA";
+    try{
+        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"chart_history",mintAddress:record.mintAddress,ownerWallet:record.ownerWallet}});
+        if(request!==eggChartRequest||activeEggRecord?.mintAddress!==record.mintAddress)return;
+        if(error||data?.error)throw Error(data?.error||error?.message);
+        const snapshots=data.snapshots||[];
+        const events=(data.actions||[]).map((entry,i)=>({time:entry.created_at,value:i+1,label:entry.action}));
+        const latest=snapshots[snapshots.length-1];
+        document.getElementById("eggGrowthTotal").textContent=latest?(latest.lamports/1e9).toLocaleString("en-US",{maximumFractionDigits:9})+" SOL":"—";
+        renderEggGrowthChart(document,snapshots,events,data.healthy);
+        if(!data.activityAvailable)note.textContent+=" · ACTIVITY UNAVAILABLE";
+    }catch(error){
+        if(request!==eggChartRequest)return;
+        note.textContent="GROWTH DATA UNAVAILABLE";
+        console.error("Egg growth chart:",error);
+    }
+}
+function resetEggGrowthChart(){
+    document.getElementById("eggGrowthChart").replaceChildren();
+    document.getElementById("eggGrowthTotal").textContent="—";
+    if(activeEggRecord)void refreshEggGrowthChart(activeEggRecord);
 }
 
 // Demo heating effects. Red lighting persists for this page visit.
@@ -1605,6 +1734,7 @@ async function payWarm(maxWarm=false,feed=false){
             link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
             link.hidden=false;
             if(payment.feed)startFeed();else startDemoWarm(payment.maxWarm);
+            void refreshEggGrowthChart(activeEggRecord);
         }
     }catch(error){
         console.error("WARM payment:",error);
