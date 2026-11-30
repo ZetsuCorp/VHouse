@@ -375,6 +375,9 @@ body {
     border-color:#ff6949;
     box-shadow:0 0 .8cqw #ff402a,inset 0 0 .8cqw #ff402a55;
 }
+#breederConnectedWallet {position:absolute;left:36%;right:36.4%;bottom:.5%;z-index:9;display:flex;flex-direction:column;align-items:center;gap:.2cqw;padding:.4cqw;border:1px solid #bc9357;border-radius:.35cqw;background:#21142def;color:#f7d797;font:900 .8cqw Arial,sans-serif;text-align:center}
+#breederWalletAddress {color:#e8cfff;font:.8cqw monospace;user-select:text;white-space:nowrap}
+#breederWalletNotice {color:#ffe3ad;font:800 .8cqw Arial,sans-serif}
 #warmPaymentReceipt {text-align:center;color:#86efac;font:800 .9cqw Arial,sans-serif}
 #eggWarmTimer {
     margin:0;
@@ -927,6 +930,11 @@ body {
         </div>
     </section>
 
+    <div id="breederConnectedWallet" role="group" aria-label="VHouse connected wallet">
+        <span>CONNECTED WALLET</span>
+        <span id="breederWalletAddress">—</span>
+        <span id="breederWalletNotice" role="status" hidden>CONNECT THE SAVED WALLET</span>
+    </div>
     </div>
     <aside class="vhouse-player-hud shop-player-hud breeder-player-hud" aria-label="Player information">
       <div data-vhouse-player role="img" aria-label="Active VCard"></div>
@@ -1502,6 +1510,7 @@ function paintEggCount(){
 }
 async function refreshEggSummary(){
     const summary=await endpoint({action:"summary"});
+    document.getElementById("breederWalletAddress").textContent=summary.ownerWallet||"NO WALLET LINKED";
     eggCountValue=summary.eggCount;paintEggCount();return summary;
 }
 function refreshEggCount(){void refreshEggSummary().catch(error=>console.error("Egg count:",error));}
@@ -1565,7 +1574,9 @@ async function payWarm(maxWarm=false,feed=false){
         if(!phantom?.isPhantom||typeof phantom.signAndSendTransaction!=="function")throw Error("Connect Phantom.");
         const connection=await phantom.connect();
         const owner=connection.publicKey||phantom.publicKey;
-        if(owner.toBase58()!==egg.ownerWallet)throw Error("Connect the Phantom wallet linked to VHouse.");
+        const walletNotice=document.getElementById("breederWalletNotice");
+        walletNotice.hidden=owner.toBase58()===egg.ownerWallet;
+        if(!walletNotice.hidden)return;
         const price=currentEggSolPrice;
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
         const total=Math.ceil(.10/price*1e9);
