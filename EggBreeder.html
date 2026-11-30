@@ -734,6 +734,21 @@ body {
 @keyframes creatorMintKick{35%{translate:0 -4px;box-shadow:0 0 16px white,0 0 25px #45dfff}100%{translate:0 2px}}
 @keyframes creatorMintZap{0%{stroke-dashoffset:180;opacity:1}20%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 @media(prefers-reduced-motion:reduce){.egg-mint-energy{display:none}}
+
+#builderPanel .breeder-value-grid .breeder-stat,#builderPanel .breeder-growth-chart{position:relative}
+#builderPanel .vhouse-player-gain{
+  position:absolute;
+  right:7px;
+  top:50%;
+  z-index:4;
+  color:#70ffa9;
+  font-size:12px;
+  font-weight:900;
+  white-space:nowrap;
+  text-shadow:0 0 6px #073b17,0 0 10px #39ff7f;
+  animation:vhouse-cash-float .95s ease-out both;
+}
+#builderPanel .vhouse-gaining{animation:vhouse-cash-glow .7s ease-out}
 </style>
 <script type="importmap">
 {"imports":{"@solana/web3.js":"https://esm.sh/@solana/web3.js@1.99.0?bundle","@solana/spl-token":"https://esm.sh/@solana/spl-token@0.4.15?bundle&external=@solana/web3.js","@solana/spl-token-metadata":"https://esm.sh/@solana/spl-token-metadata@0.1.6?bundle&external=@solana/web3.js"}}
@@ -1086,6 +1101,23 @@ const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let mintedEggLamports=null;
 let activeEggRecord=null;
 let currentEggSolPrice=null;
+const eggGainValues=new Map();
+const eggGainFormatSol=value=>value.toLocaleString("en-US",{maximumFractionDigits:9});
+const eggGainFormatUsd=value=>eggUsdFormat.format(value);
+function showEggGain(id,value,unit,format,container){
+    if(!Number.isFinite(value))return;
+    const previous=eggGainValues.get(id);
+    eggGainValues.set(id,value);
+    if(Number.isFinite(previous)&&value>previous&&format(value)!==format(previous)){
+        const delta=value-previous;
+        window.VHousePlayer.showGain(container||document.getElementById(id).parentElement,delta,unit,format);
+    }
+}
+function resetEggGains(){
+    eggGainValues.clear();
+    document.querySelectorAll("#builderPanel .vhouse-player-gain").forEach(node=>node.remove());
+    document.querySelectorAll("#builderPanel .vhouse-gaining").forEach(node=>node.classList.remove("vhouse-gaining"));
+}
 function refreshEggValuation(price) {
     currentEggSolPrice=price;
     const marketValue=mintedEggLamports===null?null:mintedEggLamports/1e9;
@@ -1097,9 +1129,14 @@ function refreshEggValuation(price) {
     const net=priced?marketValue*price-EGG_BURN_FEE_USD:null;
     burnReturn.textContent=priced?eggUsdFormat.format(net):"—";
     burnReturn.style.color=net===null||net===0?"#e1b8cb":net<0?"#ff00ff":"#86efac";
+    showEggGain("eggSolBalance",marketValue,"SOL",eggGainFormatSol);
+    showEggGain("eggMarketValue",marketValue,"SOL",eggGainFormatSol);
+    showEggGain("eggUsdValue",priced?marketValue*price:null,"",eggGainFormatUsd);
+    showEggGain("eggBurnReturn",net,"",eggGainFormatUsd);
 }
 async function showMintedEgg(record,lamports,loaded=false) {
     document.getElementById("warmPaymentReceipt").hidden=true;
+    resetEggGains();
     activeEggRecord=record;
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
@@ -1321,6 +1358,9 @@ async function refreshEggGrowthChart(record){
         }
         document.getElementById("eggGrowthTotal").textContent=latest?(latest.lamports/1e9).toLocaleString("en-US",{maximumFractionDigits:9})+" SOL":"—";
         renderEggGrowthChart(document,snapshots,events,data.healthy);
+        if(data.healthy==="VERIFIED"&&Number.isSafeInteger(latest?.lamports)){
+            showEggGain("eggGrowthTotal",latest.lamports/1e9,"SOL",eggGainFormatSol,document.querySelector(".breeder-growth-chart"));
+        }
         if(!data.activityAvailable)note.textContent+=" · ACTIVITY UNAVAILABLE";
     }catch(error){
         if(request!==eggChartRequest)return;
