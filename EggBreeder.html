@@ -692,6 +692,49 @@ body {
 .page-intro-actions button:hover,.page-intro-actions button:focus-visible{filter:brightness(1.3)}
 
 [hidden]{display:none!important}
+
+/* VCard mint button effects, scoped to Egg mint and Nest purchase controls. */
+#mintEgg,#switchEggMint {
+  isolation:isolate;color:#281e28;border-color:#ffe6b5;
+  background:linear-gradient(#ffe9b2 0%,#e6bf80 48%,#c89b5b 49%,#b6894e 100%);
+  box-shadow:0 3px 0 #80633f,0 4px 0 #f5d49b,0 6px 9px #0008,inset 0 2px 1px #fff9;
+  transition:transform .12s,box-shadow .12s;
+}
+#mintEgg{position:relative}
+:is(#mintEgg,#switchEggMint)::before {
+  content:"";position:absolute;inset:4px;border:1px solid #8b673c;border-radius:inherit;pointer-events:none;
+}
+:is(#mintEgg,#switchEggMint):is(:hover,:focus-visible):not(:disabled){
+  transform:translateY(-2px);box-shadow:0 5px 0 #80633f,0 6px 0 #f5d49b,0 0 16px #eac58d88;
+}
+:is(#mintEgg,#switchEggMint):active:not(:disabled){transform:translateY(2px)}
+:is(#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node).creator-mint-energized{
+  opacity:1;color:white;background:linear-gradient(135deg,#60447d,#211b30 55%,#49384f);
+  border-color:white;box-shadow:0 2px 0 #887450,0 0 10px white,0 0 18px #b46aff88,inset 0 0 12px #45dfff55;
+  text-shadow:0 0 5px white;animation:creatorMintKick .35s ease-out;
+}
+#breederBranchNodes .breeder-tree-node.creator-mint-energized{animation:eggNestMintKick .35s ease-out;z-index:2;isolation:isolate}
+#breederBranchNodes .breeder-tree-node.creator-mint-energized .tree-node-number,
+#breederBranchNodes .breeder-tree-node.creator-mint-energized .tree-node-buy{color:white}
+.egg-mint-energy{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;overflow:visible;border-radius:inherit}
+.egg-mint-energy .creator-mint-edge{border-radius:inherit}
+.creator-mint-edge{position:absolute;inset:-2px;border-radius:8px;padding:2px;overflow:hidden;opacity:0;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+.creator-mint-edge:before{content:"";position:absolute;inset:-500%;background:conic-gradient(#45dfff,#39ff88,#fff,#ffb52e,#ff446f,#ff54d5,#b46aff,#45dfff)}
+.creator-mint-energized .creator-mint-edge{opacity:1}
+.creator-mint-energized .creator-mint-edge:before{animation:creatorForgeSpin 1s linear infinite}
+.creator-mint-zaps{position:absolute;inset:-22px -6px;width:calc(100% + 12px);height:calc(100% + 44px);overflow:visible;opacity:0}
+.creator-mint-zaps path{fill:none;stroke-width:.65;vector-effect:non-scaling-stroke;stroke-dasharray:180;filter:drop-shadow(0 0 3px currentColor)}
+.creator-mint-energized .creator-mint-zaps{opacity:1}
+.creator-mint-energized .creator-mint-zaps path{animation:creatorMintZap .7s ease-out both}
+@keyframes creatorForgeSpin{to{transform:rotate(360deg)}}
+@keyframes creatorMintKick{35%{transform:translateY(-4px);box-shadow:0 0 16px white,0 0 25px #45dfff}100%{transform:translateY(2px)}}
+@keyframes creatorMintZap{0%{stroke-dashoffset:180;opacity:1}20%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes eggNestMintKick{35%{translate:0 -4px;box-shadow:0 0 16px white,0 0 25px #45dfff}100%{translate:0 2px}}
+@media(prefers-reduced-motion:reduce){
+  .egg-mint-energy{display:none}
+  :is(#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node).creator-mint-energized{animation:none!important}
+  :is(#mintEgg,#switchEggMint){transition:none!important;transform:none!important}
+}
 </style>
 <script type="importmap">
 {"imports":{"@solana/web3.js":"https://esm.sh/@solana/web3.js@1.99.0?bundle","@solana/spl-token":"https://esm.sh/@solana/spl-token@0.4.15?bundle&external=@solana/web3.js","@solana/spl-token-metadata":"https://esm.sh/@solana/spl-token-metadata@0.1.6?bundle&external=@solana/web3.js"}}
@@ -1873,5 +1916,28 @@ new MutationObserver(()=>{if(!document.getElementById("eggCountBox"))paintEggCou
 paintEggCount();status.textContent="";void restoreActiveEgg();
 </script>
 
+
+<script>
+(()=>{
+    const timers=new WeakMap();
+    document.addEventListener("click",event=>{
+        const button=event.target.closest("#mintEgg,#switchEggMint,#breederBranchNodes .breeder-tree-node");
+        if(!button||button.disabled)return;
+        let energy=button.querySelector(".egg-mint-energy");
+        if(!energy){
+            energy=document.createElement("span");
+            energy.className="egg-mint-energy";
+            energy.setAttribute("aria-hidden","true");
+            energy.innerHTML="<span class=\"creator-mint-edge\"></span><svg class=\"creator-mint-zaps\" viewBox=\"0 0 300 180\" preserveAspectRatio=\"none\"><path d=\"M260.0 90.0 L276.0 85.0 L281.0 93.0 L300.0 90.0\" stroke=\"#45dfff\" style=\"color:#45dfff\"/><path d=\"M255.5 99.6 L271.1 98.0 L275.6 109.3 L293.9 110.8\" stroke=\"#ff54d5\" style=\"color:#ff54d5\"/><path d=\"M242.5 108.4 L256.6 109.9 L259.7 124.4 L276.2 130.0\" stroke=\"#39ff88\" style=\"color:#39ff88\"/><path d=\"M222.0 115.7 L233.9 119.8 L234.8 136.8 L248.2 145.9\" stroke=\"#ffb52e\" style=\"color:#ffb52e\"/><path d=\"M195.7 120.9 L204.7 126.8 L202.7 145.8 L212.3 157.3\" stroke=\"#b46aff\" style=\"color:#b46aff\"/><path d=\"M165.7 123.7 L171.4 130.5 L166.1 150.4 L171.3 163.2\" stroke=\"#ff446f\" style=\"color:#ff446f\"/><path d=\"M134.3 123.7 L136.6 130.5 L127.9 150.4 L128.7 163.2\" stroke=\"#ffffff\" style=\"color:#ffffff\"/><path d=\"M104.3 120.9 L103.3 126.8 L91.3 145.8 L87.7 157.3\" stroke=\"#45dfff\" style=\"color:#45dfff\"/><path d=\"M78.0 115.7 L74.1 119.8 L59.2 136.8 L51.8 145.9\" stroke=\"#ff54d5\" style=\"color:#ff54d5\"/><path d=\"M57.5 108.4 L51.4 109.9 L34.3 124.4 L23.8 130.0\" stroke=\"#39ff88\" style=\"color:#39ff88\"/><path d=\"M44.5 99.6 L36.9 98.0 L18.4 109.3 L6.1 110.8\" stroke=\"#ffb52e\" style=\"color:#ffb52e\"/><path d=\"M40.0 90.0 L32.0 85.0 L13.0 93.0 L0.0 90.0\" stroke=\"#b46aff\" style=\"color:#b46aff\"/><path d=\"M44.5 80.4 L36.9 72.0 L18.4 76.7 L6.1 69.2\" stroke=\"#ff446f\" style=\"color:#ff446f\"/><path d=\"M57.5 71.6 L51.4 60.1 L34.3 61.6 L23.8 50.0\" stroke=\"#ffffff\" style=\"color:#ffffff\"/><path d=\"M78.0 64.3 L74.1 50.2 L59.2 49.2 L51.8 34.1\" stroke=\"#45dfff\" style=\"color:#45dfff\"/><path d=\"M104.3 59.1 L103.3 43.2 L91.3 40.2 L87.7 22.7\" stroke=\"#ff54d5\" style=\"color:#ff54d5\"/><path d=\"M134.3 56.3 L136.6 39.5 L127.9 35.6 L128.7 16.8\" stroke=\"#39ff88\" style=\"color:#39ff88\"/><path d=\"M165.7 56.3 L171.4 39.5 L166.1 35.6 L171.3 16.8\" stroke=\"#ffb52e\" style=\"color:#ffb52e\"/><path d=\"M195.7 59.1 L204.7 43.2 L202.7 40.2 L212.3 22.7\" stroke=\"#b46aff\" style=\"color:#b46aff\"/><path d=\"M222.0 64.3 L233.9 50.2 L234.8 49.2 L248.2 34.1\" stroke=\"#ff446f\" style=\"color:#ff446f\"/><path d=\"M242.5 71.6 L256.6 60.1 L259.7 61.6 L276.2 50.0\" stroke=\"#ffffff\" style=\"color:#ffffff\"/><path d=\"M255.5 80.4 L271.1 72.0 L275.6 76.7 L293.9 69.2\" stroke=\"#45dfff\" style=\"color:#45dfff\"/></svg>";
+            button.append(energy);
+        }
+        clearTimeout(timers.get(button));
+        button.classList.remove("creator-mint-energized");
+        void button.offsetWidth;
+        button.classList.add("creator-mint-energized");
+        timers.set(button,setTimeout(()=>button.classList.remove("creator-mint-energized"),850));
+    },true);
+})();
+</script>
 </body>
 </html>
