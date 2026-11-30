@@ -1178,7 +1178,6 @@ let warmInterval = null;
 function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
-    if(maxWarm)void recordEggAction("MAX WARM");
     // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1224,7 +1223,7 @@ function startDemoWarm(maxWarm) {
     tick();
     warmInterval = setInterval(tick,250);
 }
-maxWarmButton.addEventListener("click", () => startDemoWarm(true));
+
 
 // Demo nutrient injection: extend, pulse twice, retract.
 const feedButton = document.getElementById("feedEgg");
@@ -1554,10 +1553,11 @@ async function verifyWarmPayment(payment){
     }
     return false;
 }
-async function payWarm(){
-    if(!activeEggRecord||warmButton.disabled)return;
+async function payWarm(maxWarm=false){
+    if(!activeEggRecord||warmButton.disabled||maxWarmButton.disabled)return;
     const egg=activeEggRecord;
     warmButton.disabled=true;
+    maxWarmButton.disabled=true;
     const link=document.getElementById("warmPaymentReceipt");
     try{
         if(!warmPayment){
@@ -1581,24 +1581,25 @@ async function payWarm(){
         const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
         const signature=typeof result==="string"?result:result?.signature;
         if(!signature)throw Error("Phantom returned no transaction signature.");
-        warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet};
+        warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,maxWarm};
         }
         const payment=warmPayment;
         if(!await verifyWarmPayment(payment))return;
-        const saved=await endpoint({action:"confirm_warm",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
+        const saved=await endpoint({action:"confirm_warm",eggAction:payment.maxWarm?"MAX WARM":"WARM",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
         if(saved.status!=="confirmed")return;
         warmPayment=null;
         if(activeEggRecord?.mintAddress===payment.mintAddress){
             document.getElementById("eggWarmLevel").textContent=String(saved.warmLevel);
             link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
             link.hidden=false;
-            startDemoWarm(false);
+            startDemoWarm(payment.maxWarm);
         }
     }catch(error){
         console.error("WARM payment:",error);
-    }finally{warmButton.disabled=false;}
+    }finally{warmButton.disabled=false;maxWarmButton.disabled=false;}
 }
-warmButton.addEventListener("click",payWarm);
+warmButton.addEventListener("click",()=>payWarm(false));
+maxWarmButton.addEventListener("click",()=>payWarm(true));
 async function check(job){
     status.textContent="Payment submitted. Checking blockchain confirmation.";
     const result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
