@@ -1059,12 +1059,14 @@ function loadEgg(imageURL) {
 const demoDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let mintedEggLamports=null;
+let activeEggRecord=null,eggActionBusy=false;
 let currentEggSolPrice=null;
 function refreshEggValuation(price) {
     currentEggSolPrice=price;
     if(mintedEggLamports!==null)updateEggTotalUsdValue(null,Number.isFinite(price)?mintedEggLamports/1e9*price:null);
 }
 async function showMintedEgg(record,lamports,loaded=false) {
+    activeEggRecord=record;
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
     const fields = {
@@ -1108,10 +1110,20 @@ function resetEggGrowthChart() {
     eggGrowthHistory = [{value:0, action:"MINT", time:Date.now()}];
     renderEggGrowthChart();
 }
-function recordDemoEggContribution(dollars, action) {
-    const previous = eggGrowthHistory[eggGrowthHistory.length-1]?.value || 0;
-    eggGrowthHistory.push({value:previous+dollars,action,time:Date.now()});
-    renderEggGrowthChart();
+async function recordEggAction(action) {
+    if(eggActionBusy||!activeEggRecord)return false;
+    eggActionBusy=true;
+    try {
+        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"log_action",eggAction:action,mintAddress:activeEggRecord.mintAddress,ownerWallet:activeEggRecord.ownerWallet}});
+        if(error||data?.error||!data?.entry)throw Error(data?.error||error?.message||"Unable to save Egg action");
+        const entry=data.entry;
+        if(activeEggRecord.mintAddress===entry.mint_address){
+            eggGrowthHistory.push({value:Number(entry.new_value),action:entry.action,time:new Date(entry.created_at).getTime()});
+            renderEggGrowthChart();
+        }
+        return true;
+    }catch(error){console.error("Egg action:",error);return false;}
+    finally{eggActionBusy=false;}
 }
 function renderEggGrowthChart() {
     const svg = document.getElementById("eggGrowthChart");
@@ -1162,10 +1174,10 @@ const maxWarmButton = document.getElementById("maxWarmEgg");
 const warmTimer = document.getElementById("eggWarmTimer");
 let warmInterval = null;
 
-function startDemoWarm(maxWarm) {
+async function startDemoWarm(maxWarm) {
     const chamber = document.querySelector(".breeder-container");
     if (document.getElementById("eggDisplay").hidden) return;
-    recordDemoEggContribution(maxWarm ? 2 : 1, maxWarm ? "MAX WARM" : "WARM");
+    if(!await recordEggAction(maxWarm ? "MAX WARM" : "WARM"))return;
     // Every Warm action visibly recharges the red lights.
     chamber.classList.add("is-warm");
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1218,8 +1230,9 @@ maxWarmButton.addEventListener("click", () => startDemoWarm(true));
 const feedButton = document.getElementById("feedEgg");
 const feedFx = document.getElementById("breederFeedFx");
 let feedEffectTimeout;
-feedButton.addEventListener("click", () => {
+feedButton.addEventListener("click", async () => {
     if (document.getElementById("eggDisplay").hidden) return;
+    if(!await recordEggAction("FEED"))return;
     clearTimeout(feedEffectTimeout);
     feedFx.classList.remove("is-feeding");
     void feedFx.getBoundingClientRect();
