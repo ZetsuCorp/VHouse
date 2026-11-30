@@ -375,6 +375,7 @@ body {
     border-color:#ff6949;
     box-shadow:0 0 .8cqw #ff402a,inset 0 0 .8cqw #ff402a55;
 }
+#warmPaymentReceipt {text-align:center;color:#86efac;font:800 .9cqw Arial,sans-serif}
 #eggWarmTimer {
     margin:0;
     text-align:center;
@@ -905,6 +906,7 @@ body {
                 <button type="button" class="breeder-action" id="upgradeBreeder" aria-expanded="false" aria-haspopup="dialog" disabled><span aria-hidden="true">🪹</span>UPGRADE BREEDER</button>
             </div>
             <p id="eggWarmTimer" hidden></p>
+            <a id="warmPaymentReceipt" target="_blank" rel="noopener noreferrer" hidden>VIEW PAYMENT ON SOLSCAN</a>
         </div>
     </section>
 
@@ -1066,6 +1068,7 @@ function refreshEggValuation(price) {
     if(mintedEggLamports!==null)updateEggTotalUsdValue(null,Number.isFinite(price)?mintedEggLamports/1e9*price:null);
 }
 async function showMintedEgg(record,lamports,loaded=false) {
+    document.getElementById("warmPaymentReceipt").hidden=true;
     activeEggRecord=record;
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
@@ -1538,13 +1541,26 @@ async function endpoint(body){
     if(data?.error)throw Error(data.error);
     return data;
 }
+let warmPayment=null;
+async function verifyWarmPayment(payment){
+    for(let attempt=0;attempt<20;attempt++){
+        const receipts=await Promise.allSettled(urls.map(url=>new Connection(url,"confirmed").getParsedTransaction(payment.signature,{commitment:"confirmed",maxSupportedTransactionVersion:0})));
+        const receipt=receipts.find(result=>result.status==="fulfilled"&&result.value?.meta)?.value;
+        if(receipt){
+            if(receipt.meta.err){warmPayment=null;throw Error("WARM payment failed on Solana.");}
+            return true;
+        }
+        if(attempt<19)await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    return false;
+}
 async function payWarm(){
     if(!activeEggRecord||warmButton.disabled)return;
     const egg=activeEggRecord;
     warmButton.disabled=true;
-    let signature=null;
-    warmTimer.hidden=false;
+    const link=document.getElementById("warmPaymentReceipt");
     try{
+        if(!warmPayment){
         const phantom=window.phantom?.solana||window.solana;
         if(!phantom?.isPhantom||typeof phantom.signAndSendTransaction!=="function")throw Error("Connect Phantom.");
         const connection=await phantom.connect();
@@ -1562,17 +1578,21 @@ async function payWarm(){
         const chain=await getRpc();
         const latest=await chain.getLatestBlockhash("confirmed");
         tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
-        warmTimer.textContent="Approve $0.10 WARM in Phantom.";
         const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
-        signature=typeof result==="string"?result:result?.signature;
+        const signature=typeof result==="string"?result:result?.signature;
         if(!signature)throw Error("Phantom returned no transaction signature.");
-        warmTimer.textContent="Payment submitted. Checking blockchain confirmation.";
-        const confirmation=await chain.confirmTransaction({...latest,signature},"confirmed");
-        if(confirmation.value.err){signature=null;throw Error("WARM payment failed on Solana.");}
-        if(activeEggRecord?.mintAddress===egg.mintAddress)startDemoWarm(false);
+        warmPayment={signature,mintAddress:egg.mintAddress};
+        }
+        const payment=warmPayment;
+        if(!await verifyWarmPayment(payment))return;
+        warmPayment=null;
+        if(activeEggRecord?.mintAddress===payment.mintAddress){
+            link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
+            link.hidden=false;
+            startDemoWarm(false);
+        }
     }catch(error){
         console.error("WARM payment:",error);
-        warmTimer.textContent=signature?"Payment submitted. Check confirmation on Solana.":error?.code===4001?"WARM payment cancelled.":error.message;
     }finally{warmButton.disabled=false;}
 }
 warmButton.addEventListener("click",payWarm);
