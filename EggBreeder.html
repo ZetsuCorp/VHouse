@@ -1072,7 +1072,10 @@ function refreshEggValuation(price) {
     document.getElementById("eggSolBalance").textContent=eggSolFormat(marketValue);
     document.getElementById("eggMarketValue").textContent=eggSolFormat(marketValue);
     document.getElementById("eggUsdValue").textContent=priced?eggUsdFormat.format(marketValue*price):"—";
-    document.getElementById("eggBurnReturn").textContent=priced?eggUsdFormat.format(marketValue*price-EGG_BURN_FEE_USD):"—";
+    const burnReturn=document.getElementById("eggBurnReturn");
+    const net=priced?marketValue*price-EGG_BURN_FEE_USD:null;
+    burnReturn.textContent=priced?eggUsdFormat.format(net):"—";
+    burnReturn.style.color=net===null||net===0?"#e1b8cb":net<0?"#ff00ff":"#86efac";
 }
 async function showMintedEgg(record,lamports,loaded=false) {
     document.getElementById("warmPaymentReceipt").hidden=true;
