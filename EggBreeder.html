@@ -547,6 +547,18 @@ body {
     border-color:#ffe9ac;box-shadow:0 0 1.2cqw #b46aff88;
 }
 .breeder-skill-branch span {font-size:3.2cqw}
+.nest-distribution {margin-top:1.15cqw;padding:.7cqw 1cqw;border:1px solid #d7ad61;border-radius:.4cqw;background:#21132e}
+.nest-distribution h3 {margin:0 0 .35cqw;text-align:center;font:800 1.05cqw Arial,sans-serif;color:#ffdb86}
+.nest-distribution table {width:100%;border-collapse:collapse;table-layout:fixed;font:700 .77cqw Arial,sans-serif;color:#e1b8cb}
+.nest-distribution th,.nest-distribution td {padding:.16cqw .25cqw;text-align:center;white-space:nowrap}
+.nest-distribution th {color:#ffdb86}
+.nest-distribution td:nth-child(2) {color:#86efac}
+.nest-distribution th:last-child {width:40%}
+.nest-distribution-bar {display:flex;height:.85cqw;overflow:hidden;border-radius:.16cqw;background:#160d23}
+.nest-distribution-bar span:nth-child(1) {background:#86efac}
+.nest-distribution-bar span:nth-child(2) {background:#d7ad61}
+.nest-distribution-bar span:nth-child(3) {background:#c45cf3}
+
 #breederSkillBranch {height:100%}
 .breeder-skill-branch-head {display:flex;align-items:center;gap:1.3cqw}
 .breeder-skill-branch-head h3 {margin:0;font-size:1.5cqw}
@@ -989,6 +1001,17 @@ body {
                         <button type="button" class="breeder-skill-branch" data-branch="wind"><span aria-hidden="true">🌪️</span>WIND</button>
                         <button type="button" class="breeder-skill-branch" data-branch="blade"><span aria-hidden="true">⚔️</span>BLADE</button>
                     </div>
+                    <section class="nest-distribution" aria-label="Nest upgrade payment distribution">
+                        <h3>UPGRADE PAYMENT DISTRIBUTION</h3>
+                        <table><thead><tr><th>LEVEL</th><th>PLAYER'S EGG</th><th>TREASURY</th><th>SERVICE</th><th>DISTRIBUTION</th></tr></thead><tbody>
+                            <tr><td>1–5</td><td>33⅓%</td><td>33⅓%</td><td>33⅓%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:33.333333333333336%"></span><span style="width:33.33333333333333%"></span><span style="width:33.33333333333333%"></span></div></td></tr>
+                            <tr><td>6</td><td>40%</td><td>30%</td><td>30%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:40%"></span><span style="width:30%"></span><span style="width:30%"></span></div></td></tr>
+                            <tr><td>7</td><td>50%</td><td>25%</td><td>25%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:50%"></span><span style="width:25%"></span><span style="width:25%"></span></div></td></tr>
+                            <tr><td>8</td><td>60%</td><td>20%</td><td>20%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:60%"></span><span style="width:20%"></span><span style="width:20%"></span></div></td></tr>
+                            <tr><td>9</td><td>70%</td><td>15%</td><td>15%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:70%"></span><span style="width:15%"></span><span style="width:15%"></span></div></td></tr>
+                            <tr><td>10</td><td>80%</td><td>10%</td><td>10%</td><td><div class="nest-distribution-bar" aria-hidden="true"><span style="width:80%"></span><span style="width:10%"></span><span style="width:10%"></span></div></td></tr>
+                        </tbody></table>
+                    </section>
                 </div>
                 <div id="breederSkillBranch" hidden>
                     <div class="breeder-skill-branch-head">
@@ -1797,8 +1820,9 @@ window.payNestUpgrade=async function(skillId){
         if(!walletNotice.hidden)return null;
         const price=currentEggSolPrice;
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
-        const total=Math.ceil(nestPrice(Number(skillId.split(":")[1]))/price*1e9);
-        const part=Math.floor(total/3);
+        const nodeIndex=Number(skillId.split(":")[1]);
+        const total=Math.ceil(nestPrice(nodeIndex)/price*1e9);
+        const part=nodeIndex<5?Math.floor(total/3):Math.floor(total*[30,25,20,15,10][nodeIndex-5]/100);
         const tx=new Transaction().add(
             SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
             SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:part}),
