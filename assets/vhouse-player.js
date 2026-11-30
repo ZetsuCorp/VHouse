@@ -3,6 +3,20 @@
 (function(){
 "use strict";
 const holderArt=new URL("PlayerHolder-removebg-preview.png",document.currentScript.src).href;
+const numberText=value=>value.toLocaleString(undefined,{maximumFractionDigits:2});
+
+function showGain(box,value,unit,format=numberText){
+  if(value<=0)return;
+  const pop=document.createElement("span");
+  pop.className="vhouse-player-gain";
+  pop.textContent="+"+format(value)+(unit?" "+unit:"");
+  box.querySelectorAll(".vhouse-player-gain").forEach(node=>node.remove());
+  box.append(pop);
+  pop.addEventListener("animationend",()=>pop.remove(),{once:true});
+  box.classList.remove("vhouse-gaining");
+  void box.offsetWidth;
+  box.classList.add("vhouse-gaining");
+}
 function mount(host){
   if(!host||host.dataset.placeholderReady==="yes")return;
   host.dataset.placeholderReady="yes";
@@ -82,20 +96,6 @@ function mount(host){
   let balancePlayerId=null;
   let lastCash=null;
   let lastRewards=null;
-  const numberText=value=>value.toLocaleString(undefined,{maximumFractionDigits:2});
-
-  function showGain(box,value,unit){
-    if(value<=0)return;
-    const pop=document.createElement("span");
-    pop.className="vhouse-player-gain";
-    pop.textContent="+"+numberText(value)+(unit?" "+unit:"");
-    box.querySelectorAll(".vhouse-player-gain").forEach(node=>node.remove());
-    box.append(pop);
-    pop.addEventListener("animationend",()=>pop.remove(),{once:true});
-    box.classList.remove("vhouse-gaining");
-    void box.offsetWidth;
-    box.classList.add("vhouse-gaining");
-  }
   async function refreshCash(){
     if(!showCash)return;
     const auth=window.VHouseAuth;
@@ -216,5 +216,5 @@ function init(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
 else init();
-window.VHousePlayer={mount};
+window.VHousePlayer={mount,showGain};
 })();
