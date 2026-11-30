@@ -1073,7 +1073,7 @@ async function showMintedEgg(record,lamports,loaded=false) {
     mintedEggLamports=Number.isFinite(lamports)?lamports:null;
     loadEgg("https://gateway.pinata.cloud/ipfs/"+record.imageUri.slice(7));
     const fields = {
-        eggWarmLevel:String(record.warmLevel??0),eggFeedLevel:"0",eggNestLevel:"0",
+        eggWarmLevel:String(record.warmLevel??0),eggFeedLevel:String(record.feedLevel??0),eggNestLevel:"0",
         eggCollection:"VHouse Eggs",eggMintAddress:record.mintAddress,
         eggOwner:record.ownerWallet,eggStatus:loaded?"Loaded":"Minted",
         eggSolBalance:mintedEggLamports===null?"—":(mintedEggLamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL",
@@ -1229,15 +1229,14 @@ function startDemoWarm(maxWarm) {
 const feedButton = document.getElementById("feedEgg");
 const feedFx = document.getElementById("breederFeedFx");
 let feedEffectTimeout;
-feedButton.addEventListener("click", () => {
+function startFeed(){
     if (document.getElementById("eggDisplay").hidden) return;
-    void recordEggAction("FEED");
     clearTimeout(feedEffectTimeout);
     feedFx.classList.remove("is-feeding");
     void feedFx.getBoundingClientRect();
     feedFx.classList.add("is-feeding");
     feedEffectTimeout = setTimeout(() => feedFx.classList.remove("is-feeding"), 3200);
-});
+}
 
 // Demo skill tree navigation and repeatable purchase previews.
 const upgradeBreeder = document.getElementById("upgradeBreeder");
@@ -1553,11 +1552,12 @@ async function verifyWarmPayment(payment){
     }
     return false;
 }
-async function payWarm(maxWarm=false){
-    if(!activeEggRecord||warmButton.disabled||maxWarmButton.disabled)return;
+async function payWarm(maxWarm=false,feed=false){
+    if(!activeEggRecord||warmButton.disabled||maxWarmButton.disabled||feedButton.disabled)return;
     const egg=activeEggRecord;
     warmButton.disabled=true;
     maxWarmButton.disabled=true;
+    feedButton.disabled=true;
     const link=document.getElementById("warmPaymentReceipt");
     try{
         if(!warmPayment){
@@ -1581,25 +1581,27 @@ async function payWarm(maxWarm=false){
         const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
         const signature=typeof result==="string"?result:result?.signature;
         if(!signature)throw Error("Phantom returned no transaction signature.");
-        warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,maxWarm};
+        warmPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,maxWarm,feed};
         }
         const payment=warmPayment;
         if(!await verifyWarmPayment(payment))return;
-        const saved=await endpoint({action:"confirm_warm",eggAction:payment.maxWarm?"MAX WARM":"WARM",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
+        const saved=await endpoint({action:"confirm_warm",eggAction:payment.feed?"FEED":payment.maxWarm?"MAX WARM":"WARM",signature:payment.signature,mintAddress:payment.mintAddress,ownerWallet:payment.ownerWallet});
         if(saved.status!=="confirmed")return;
         warmPayment=null;
         if(activeEggRecord?.mintAddress===payment.mintAddress){
             document.getElementById("eggWarmLevel").textContent=String(saved.warmLevel);
+            document.getElementById("eggFeedLevel").textContent=String(saved.feedLevel);
             link.href="https://solscan.io/tx/"+encodeURIComponent(payment.signature);
             link.hidden=false;
-            startDemoWarm(payment.maxWarm);
+            if(payment.feed)startFeed();else startDemoWarm(payment.maxWarm);
         }
     }catch(error){
         console.error("WARM payment:",error);
-    }finally{warmButton.disabled=false;maxWarmButton.disabled=false;}
+    }finally{warmButton.disabled=false;maxWarmButton.disabled=false;feedButton.disabled=false;}
 }
 warmButton.addEventListener("click",()=>payWarm(false));
 maxWarmButton.addEventListener("click",()=>payWarm(true));
+feedButton.addEventListener("click",()=>payWarm(false,true));
 async function check(job){
     status.textContent="Payment submitted. Checking blockchain confirmation.";
     const result=await endpoint({action:"verify",ownerWallet:job.row.ownerWallet,mintAddress:job.row.mintAddress,name:job.row.name,metadataUri:job.row.metadataUri,quote:job.row.quote,signature:job.signature});
