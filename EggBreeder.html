@@ -994,7 +994,7 @@ body {
                     <div class="breeder-skill-branch-head">
                         <button type="button" id="backBreederSkills" class="breeder-skill-control">BACK</button>
                         <h3 id="breederBranchTitle"></h3>
-                        <span class="breeder-skill-demo" id="breederSkillDemo" role="status">DEMO PURCHASES</span>
+                        <span class="breeder-skill-demo" id="breederSkillDemo" role="status">PURCHASES</span>
                     </div>
                     <div id="breederBranchNodes"></div>
                 </div>
@@ -1092,6 +1092,7 @@ async function showMintedEgg(record,lamports,loaded=false) {
     for(const [id,value] of Object.entries(fields)) document.getElementById(id).textContent=value;
     refreshEggValuation(currentEggSolPrice);
     resetEggGrowthChart();
+    void refreshNestHistory(record);
     document.getElementById("mintPreview").hidden=true;
     document.getElementById("mintPreview").classList.remove("is-switching");
     document.getElementById("eggSwitchButtons").hidden=false;
@@ -1381,7 +1382,7 @@ function startFeed(){
     feedEffectTimeout = setTimeout(() => feedFx.classList.remove("is-feeding"), 3200);
 }
 
-// Demo skill tree navigation and repeatable purchase previews.
+// Breeder skill tree purchases.
 const upgradeBreeder = document.getElementById("upgradeBreeder");
 const skillOverlay = document.getElementById("breederSkillOverlay");
 const skillOptions = document.getElementById("breederSkillOptions");
@@ -1390,7 +1391,26 @@ const skillClose = document.getElementById("closeBreederSkills");
 const skillBack = document.getElementById("backBreederSkills");
 const branchNodes = document.getElementById("breederBranchNodes");
 const skillDemo = document.getElementById("breederSkillDemo");
-const demoSkillPurchases = new Map();
+const nestPurchases = new Map();
+let nestPaymentBusy=false;
+let nestHistoryRequest=0;
+const nestPrice=index=>.75*2**index;
+function applyNestHistory(data){
+    nestPurchases.clear();
+    for(const row of data.skills||[])nestPurchases.set(row.skill_id,Number(row.purchase_count)||0);
+    document.getElementById("eggNestLevel").textContent=String(data.nestLevel??0);
+    if(!skillBranch.hidden&&branchNodes.dataset.branch)renderBreederTree(branchNodes.dataset.branch);
+}
+async function refreshNestHistory(record){
+    const request=++nestHistoryRequest;
+    nestPurchases.clear();
+    if(!skillBranch.hidden&&branchNodes.dataset.branch)renderBreederTree(branchNodes.dataset.branch);
+    try{
+        const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"nest_history",mintAddress:record.mintAddress,ownerWallet:record.ownerWallet}});
+        if(error||data?.error)throw Error(data?.error||error?.message);
+        if(request===nestHistoryRequest&&activeEggRecord?.mintAddress===record.mintAddress)applyNestHistory(data);
+    }catch(error){console.error("Nest history:",error);}
+}
 const breederTrees = {
     stone: {
         names:["Stone Foundation","Pebble Guard","Rock Lattice","Granite Ring","Quartz Inlay","Boulder Ward","Obsidian Shell","Basalt Pillar","Crystal Bastion","Stone Citadel"],
@@ -1439,10 +1459,10 @@ function renderBreederTree(branch) {
         addPath(d,"tree-edge");
     }
     branchNodes.append(lines);
-    const updateDemoStatus = () => {
+    const updatePurchaseStatus = () => {
         let count=0;
-        for(let i=0;i<10;i++) count += demoSkillPurchases.get(branch+":"+i)||0;
-        skillDemo.textContent="DEMO PURCHASES: "+count;
+        for(let i=0;i<10;i++) count += nestPurchases.get(branch+":"+i)||0;
+        skillDemo.textContent="PURCHASES: "+count;
     };
     tree.names.forEach((name,index)=>{
         const key=branch+":"+index;
@@ -1456,23 +1476,37 @@ function renderBreederTree(branch) {
         const title=document.createElement("span");title.className="tree-node-name";title.textContent=name;
         const buy=document.createElement("span");buy.className="tree-node-buy";
         const refresh=()=>{
-            const count=demoSkillPurchases.get(key)||0;
-            buy.textContent=count?"BUY AGAIN · ×"+count:"BUY (DEMO)";
+            const count=nestPurchases.get(key)||0;
+            buy.textContent=(count?"BUY AGAIN":"BUY")+" · $"+nestPrice(index).toFixed(2)+(count?" · ×"+count:"");
             node.classList.toggle("is-owned",count>0);
-            node.setAttribute("aria-label",name+", demo purchase"+(count?", purchased "+count+" times":""));
+            node.setAttribute("aria-label",name+", $"+nestPrice(index).toFixed(2)+(count?", purchased "+count+" times":""));
+            node.disabled=nestPaymentBusy;
         };
         node.append(num,title,buy);
         refresh();
-        node.addEventListener("click",()=>{
-            demoSkillPurchases.set(key,(demoSkillPurchases.get(key)||0)+1);
-            refresh();updateDemoStatus();
-            node.classList.remove("is-purchased");
-            void node.offsetWidth;
-            node.classList.add("is-purchased");
+        node.addEventListener("click",async()=>{
+            if(nestPaymentBusy||!activeEggRecord)return;
+            nestPaymentBusy=true;
+            for(const button of branchNodes.querySelectorAll("button"))button.disabled=true;
+            try{
+                const saved=await window.payNestUpgrade(key);
+                if(!saved)return;
+                applyNestHistory(saved);
+                const purchased=branchNodes.dataset.branch===branch?branchNodes.querySelectorAll(".breeder-tree-node")[index]:null;
+                if(purchased){
+                    purchased.classList.remove("is-purchased");
+                    void purchased.offsetWidth;
+                    purchased.classList.add("is-purchased");
+                }
+            }catch(error){console.error("Nest purchase:",error);}
+            finally{
+                nestPaymentBusy=false;
+                for(const button of branchNodes.querySelectorAll("button"))button.disabled=false;
+            }
         });
         branchNodes.append(node);
     });
-    updateDemoStatus();
+    updatePurchaseStatus();
 }
 function showSkillOptions() {
     skillOptions.hidden = false;
@@ -1623,7 +1657,7 @@ document.addEventListener("keydown",event => {
 </script>
 
 <script type="module">
-import {Connection,PublicKey,Keypair,Transaction,SystemProgram} from "@solana/web3.js";
+import {Connection,PublicKey,Keypair,Transaction,TransactionInstruction,SystemProgram} from "@solana/web3.js";
 import {TOKEN_2022_PROGRAM_ID,ExtensionType,AuthorityType,getMintLen,TYPE_SIZE,LENGTH_SIZE,createInitializeMetadataPointerInstruction,createInitializeMintCloseAuthorityInstruction,createInitializeMint2Instruction,createAssociatedTokenAccountIdempotentInstruction,getAssociatedTokenAddressSync,createMintToInstruction,createSetAuthorityInstruction} from "@solana/spl-token";
 import {pack,createInitializeInstruction} from "@solana/spl-token-metadata";
 
@@ -1746,6 +1780,59 @@ async function payWarm(maxWarm=false,feed=false){
         console.error("WARM payment:",error);
     }finally{warmButton.disabled=false;maxWarmButton.disabled=false;feedButton.disabled=false;}
 }
+let nestPayment=null;
+window.payNestUpgrade=async function(skillId){
+    if(!activeEggRecord||!/^(stone|wind|blade):[0-9]$/.test(skillId))return null;
+    const egg=activeEggRecord;
+    if(nestPayment&&(nestPayment.mintAddress!==egg.mintAddress||nestPayment.skillId!==skillId)){
+        throw Error("Confirm the previous Nest purchase first.");
+    }
+    if(!nestPayment){
+        const phantom=window.phantom?.solana||window.solana;
+        if(!phantom?.isPhantom||typeof phantom.signAndSendTransaction!=="function")throw Error("Connect Phantom.");
+        const connection=await phantom.connect();
+        const owner=connection.publicKey||phantom.publicKey;
+        const walletNotice=document.getElementById("breederWalletNotice");
+        walletNotice.hidden=owner.toBase58()===egg.ownerWallet;
+        if(!walletNotice.hidden)return null;
+        const price=currentEggSolPrice;
+        if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
+        const total=Math.ceil(nestPrice(Number(skillId.split(":")[1]))/price*1e9);
+        const part=Math.floor(total/3);
+        const tx=new Transaction().add(
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:part}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:total-2*part}),
+            new TransactionInstruction({keys:[],programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),data:new TextEncoder().encode("VHouse NEST "+egg.mintAddress+" "+skillId)})
+        );
+        const chain=await getRpc();
+        const latest=await chain.getLatestBlockhash("confirmed");
+        tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
+        const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+        const signature=typeof result==="string"?result:result?.signature;
+        if(!signature)throw Error("Phantom returned no transaction signature.");
+        nestPayment={signature,mintAddress:egg.mintAddress,ownerWallet:egg.ownerWallet,skillId};
+    }
+    const payment=nestPayment;
+    let confirmed=false;
+    for(let attempt=0;attempt<20;attempt++){
+        const receipts=await Promise.allSettled(urls.map(url=>new Connection(url,"confirmed").getParsedTransaction(payment.signature,{commitment:"confirmed",maxSupportedTransactionVersion:0})));
+        const receipt=receipts.find(result=>result.status==="fulfilled"&&result.value?.meta)?.value;
+        if(receipt){
+            if(receipt.meta.err){nestPayment=null;throw Error("Nest payment failed on Solana.");}
+            confirmed=true;break;
+        }
+        if(attempt<19)await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    if(!confirmed)return null;
+    const saved=await endpoint({action:"confirm_nest",...payment});
+    if(saved.status!=="confirmed")return null;
+    nestPayment=null;
+    if(activeEggRecord?.mintAddress!==payment.mintAddress)return null;
+    ++nestHistoryRequest;
+    void refreshEggGrowthChart(activeEggRecord);
+    return saved;
+};
 warmButton.addEventListener("click",()=>payWarm(false));
 maxWarmButton.addEventListener("click",()=>payWarm(true));
 feedButton.addEventListener("click",()=>payWarm(false,true));
