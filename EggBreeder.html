@@ -803,7 +803,7 @@ body {
     </div>
 
     <div class="breeder-mint-preview" id="mintPreview">
-        <button type="button" id="mintEgg" disabled>MINT EGG · $0.10</button>
+        <button type="button" id="mintEgg" disabled>MINT EGG · <span id="mintEggSol">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $0.75 USD</small></button>
         <button type="button" id="loadEggButton">LOAD EGG</button>
         <div id="eggLoadPanel" hidden>
             <input id="eggLoadAddress" placeholder="Egg mint address" aria-label="Egg mint address" autocomplete="off" spellcheck="false">
@@ -945,9 +945,9 @@ body {
         <h2>EGG ACTIONS</h2>
         <div class="breeder-panel-content">
             <div class="breeder-action-grid">
-                <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small>$0.10</small></button>
-                <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small>$0.10</small></button>
-                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED<small>$0.10</small></button>
+                <button type="button" class="breeder-action" id="warmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>WARM<small id="warmEggSol">— SOL</small><small style="font-size:.72em;font-weight:normal">≈ $0.75 USD</small></button>
+                <button type="button" class="breeder-action" id="maxWarmEgg" aria-pressed="false" disabled><span aria-hidden="true">🔥</span>MAX WARM<small id="maxWarmEggSol">— SOL</small><small style="font-size:.72em;font-weight:normal">≈ $1.50 USD</small></button>
+                <button type="button" class="breeder-action" id="feedEgg" disabled><span aria-hidden="true">💉</span>FEED<small id="feedEggSol">— SOL</small><small style="font-size:.72em;font-weight:normal">≈ $0.75 USD</small></button>
                 <button type="button" class="breeder-action" id="upgradeBreeder" aria-expanded="false" aria-haspopup="dialog" disabled><span aria-hidden="true">🪹</span>UPGRADE BREEDER</button>
             </div>
             <p id="eggWarmTimer" hidden></p>
@@ -1089,6 +1089,8 @@ body {
 <script src="assets/vhouse-market-data.js"></script>
 <script>
 const EGG_BURN_FEE_USD=3;
+const EGG_MINT_USD=.75, EGG_WARM_USD=.75, EGG_MAX_WARM_USD=1.50, EGG_FEED_USD=.75;
+const eggActionLamports=(usd,price)=>Math.ceil(usd/price*1e9);
 const eggSolFormat=value=>Number.isFinite(value)?value.toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"—";
 const eggUsdFormat=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 
@@ -1120,6 +1122,9 @@ function resetEggGains(){
 }
 function refreshEggValuation(price) {
     currentEggSolPrice=price;
+    for(const [id,usd] of [["mintEggSol",EGG_MINT_USD],["warmEggSol",EGG_WARM_USD],["maxWarmEggSol",EGG_MAX_WARM_USD],["feedEggSol",EGG_FEED_USD]]){
+        document.getElementById(id).textContent=Number.isFinite(price)&&price>0?eggSolFormat(eggActionLamports(usd,price)/1e9):"— SOL";
+    }
     const marketValue=mintedEggLamports===null?null:mintedEggLamports/1e9;
     const priced=Number.isFinite(marketValue)&&Number.isFinite(price)&&price>0;
     document.getElementById("eggSolBalance").textContent=eggSolFormat(marketValue);
@@ -1798,7 +1803,7 @@ async function payWarm(maxWarm=false,feed=false){
         const price=await window.VHouseMarketData.solPrice();
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
         refreshEggValuation(price);
-        const total=Math.ceil(.10/price*1e9);
+        const total=eggActionLamports(feed?EGG_FEED_USD:maxWarm?EGG_MAX_WARM_USD:EGG_WARM_USD,price);
         const part=Math.floor(total/3);
         const tx=new Transaction().add(
             SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
@@ -1936,7 +1941,8 @@ async function mint(){
         );
         const latest=await chain.getLatestBlockhash("confirmed");
         tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
-        status.textContent="Approve $0.10 mint fee plus Solana account rent and network fees in Phantom.";
+        document.getElementById("mintEggSol").textContent=eggSolFormat(quote.feeLamports/1e9);
+        status.textContent="Approve "+eggSolFormat(quote.feeLamports/1e9)+" mint fee plus Solana account rent and network fees in Phantom.";
         const signed=await phantom.signTransaction(tx);
         signed.partialSign(mint);
         const signature=await chain.sendRawTransaction(signed.serialize({requireAllSignatures:true,verifySignatures:true}),{skipPreflight:false,preflightCommitment:"confirmed"});
