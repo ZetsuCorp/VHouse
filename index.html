@@ -94,6 +94,57 @@ html, body {
   pointer-events: none;
 }
 
+/* Ambient glow over the existing town lights. */
+.town-light-glow {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  pointer-events:none;
+  user-select:none;
+  filter:brightness(1.38) saturate(1.08);
+  opacity:.2;
+  animation:town-light-breathe var(--glow-period) ease-in-out infinite;
+  animation-delay:var(--glow-delay);
+}
+.town-light-glow--lanterns {
+  --glow-period:6.8s;
+  --glow-delay:-1.2s;
+  mask-image:
+    radial-gradient(ellipse 3.6% 10% at 4.4% 82.8%,#000 22%,transparent 100%),
+    radial-gradient(ellipse 3.6% 10% at 95.8% 82.8%,#000 22%,transparent 100%),
+    radial-gradient(ellipse 5.5% 3% at 14.5% 95%,#000 28%,transparent 100%),
+    radial-gradient(ellipse 5.5% 3% at 85.2% 95%,#000 28%,transparent 100%);
+}
+.town-light-glow--path {
+  --glow-period:8.4s;
+  --glow-delay:-4.1s;
+  mask-image:
+    radial-gradient(ellipse 5% 4% at 28.5% 85.5%,#000 15%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 34% 86%,#000 15%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 67.8% 86%,#000 15%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 70.9% 85%,#000 15%,transparent 100%),
+    radial-gradient(ellipse 5% 2.5% at 14% 74.8%,#000 18%,transparent 100%),
+    radial-gradient(ellipse 5% 2.5% at 85.5% 74.8%,#000 18%,transparent 100%);
+}
+.town-light-glow--fountain {
+  --glow-period:7.6s;
+  --glow-delay:-2.9s;
+  mask-image:
+    radial-gradient(ellipse 5.5% 10% at 50.4% 77.5%,#000 35%,transparent 100%),
+    radial-gradient(ellipse 12% 3.8% at 50.4% 84%,#000 20%,transparent 100%),
+    radial-gradient(ellipse 3.8% 4.5% at 44.1% 89.2%,#000 18%,transparent 100%),
+    radial-gradient(ellipse 3.8% 4.5% at 57.1% 89.2%,#000 18%,transparent 100%);
+}
+@keyframes town-light-breathe {
+  0%,100% {opacity:.12}
+  50% {opacity:.84}
+}
+@media (prefers-reduced-motion:reduce) {
+  .town-light-glow {animation:none;opacity:.2}
+}
+
 /* Small white sparkles continuously travel right and reset. */
 .map-mist {
   position: absolute;
@@ -402,6 +453,10 @@ html, body {
       alt="VCrad Town Game Map"
       draggable="false"
     >
+
+    <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--lanterns" alt="" aria-hidden="true" draggable="false">
+    <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--path" alt="" aria-hidden="true" draggable="false">
+    <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--fountain" alt="" aria-hidden="true" draggable="false">
 
     <!-- FLOATING WHITE SPARKLES -->
     <div class="map-mist" aria-hidden="true"></div>
