@@ -278,7 +278,7 @@ footer{flex:none;border-top:1px solid #59462d;background:#0c0914;color:#cbb78c;t
 <script>
 "use strict";
 const {assets,num,money,percent,refreshMs}=window.VHouseMarketData;
-const marketData=window.VHouseMarketData.create();
+const marketData=window.VHouseMarketData.create({sessionCache:true});
 const {markets,pumpCoins,pairFor,displayPrice,displayCap,changeFor}=marketData;
 const $=id=>document.getElementById(id);
 const compact=v=>v===null||v===undefined?"—":new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(v);
@@ -286,6 +286,7 @@ const usd=v=>v===null||v===undefined?"—":"$"+compact(v);
 const integer=v=>v===null||v===undefined?"—":v.toLocaleString("en-US");
 const colorClass=v=>v===null||v===undefined?"muted":v>=0?"pos":"neg";
 const ranges={"1H":["minute",1,60],"24H":["minute",15,96],"7D":["hour",4,42],"30D":["day",1,30]};
+const chartRefreshMs={"1H":60000,"24H":900000,"7D":14400000,"30D":86400000};
 const filterOptions=[["all","All assets"],["gainers","Top gainers"],["losers","Top losers"],["volume","Highest volume"]];
 let selected=0,start=0,page=0,filter="all",query="",period="24H",lastUpdated=null,refreshing=false,marketError=false,chartRequest=0;
 const perPage=10,supplies=new Map(),chartCache=new Map(),supplyInflight=new Map();
@@ -768,7 +769,7 @@ async function refreshMarket(){
  if(refreshing)return;refreshing=true;$("refresh").disabled=true;
  $("status").textContent="Refreshing market data…";
  try{
-  ({pumpUnavailable}=await marketData.refresh());
+  ({pumpUnavailable}=await marketData.refresh({maxAge:0}));
   lastUpdated=new Date();marketError=false;
  }catch{marketError=true}
  finally{
@@ -790,7 +791,7 @@ document.querySelector(".market").addEventListener("click",e=>{
  if(coin)choose(Number(coin.dataset.i));
  if(dot)slide(Number(dot.dataset.slide));
  if(f){filter=f.dataset.filter;page=0;renderList()}
- if(t){period=t.dataset.period;renderDetail();void loadChart()}
+ if(t){period=t.dataset.period;scheduleMarketRefresh(chartRefreshMs[period]);renderDetail();void loadChart()}
 });
 $("rows").addEventListener("keydown",e=>{const row=e.target.closest("[data-i]");if(row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();choose(Number(row.dataset.i))}});
 let touchStart=0;
@@ -798,7 +799,14 @@ $("features").addEventListener("touchstart",e=>{touchStart=e.touches[0].clientX}
 $("features").addEventListener("touchend",e=>{const distance=e.changedTouches[0].clientX-touchStart;if(Math.abs(distance)>40)slide(start+(distance<0?1:-1))},{passive:true});
 renderSpotlight();renderList();renderDetail();void refreshMarket();
 for(const a of assets)if(!a.native)void loadTokenImage(a);
-setInterval(()=>{if(!document.hidden)void refreshMarket()},refreshMs);
+let marketRefreshTimer;
+function scheduleMarketRefresh(delay=refreshMs){
+ clearInterval(marketRefreshTimer);
+ marketRefreshTimer=setInterval(()=>{if(!document.hidden)void refreshMarket()},delay);
+}
+scheduleMarketRefresh();
+window.addEventListener("pagehide",()=>clearInterval(marketRefreshTimer));
+window.addEventListener("pageshow",event=>{if(event.persisted)scheduleMarketRefresh()});
 // Connected-wallet display follows Journey's existing account/Phantom checks.
 const marketWalletPanel=$("marketConnectedWallet"),marketWalletAddress=$("marketWalletAddress");
 async function updateMarketWallet(){
