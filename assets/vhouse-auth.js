@@ -9,7 +9,25 @@
   const LOGIN_PENDING_KEY="vhouse-login-pending-v1";
   // Discard the obsolete browser copy of player records. Supabase is authoritative.
   try{sessionStorage.removeItem("vhouse-player-preload-v1");}catch{}
-  let client=null, currentUser=null;
+  const STARTUP_DATA_KEY="vhouse-startup-data-v2";
+  let client=null, currentUser=null, startupData=null;
+  function getStartupData(){
+    return startupData?.playerId===currentUser?.id?startupData:null;
+  }
+  function saveStartupData(data){
+    if(data?.playerId!==currentUser?.id)return;
+    try{sessionStorage.setItem(STARTUP_DATA_KEY,JSON.stringify(data));}
+    catch(error){console.warn("VHouse startup handoff unavailable:",error);}
+  }
+  function readStartupData(){
+    if(!/\/index\.html$/i.test(location.pathname))return;
+    try{
+      const raw=sessionStorage.getItem(STARTUP_DATA_KEY);
+      sessionStorage.removeItem(STARTUP_DATA_KEY);
+      const data=JSON.parse(raw||"null");
+      if(currentUser&&data?.playerId===currentUser.id)startupData=data;
+    }catch(error){console.warn("VHouse startup handoff unavailable:",error);}
+  }
   function readLoginRecord(key) {
     try { return JSON.parse(localStorage.getItem(key) || "null"); }
     catch { return null; }
@@ -101,8 +119,9 @@
       persistSession:true,autoRefreshToken:true,detectSessionInUrl:true
     }});
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT"){clearLoginRecord();}
+      if(event==="SIGNED_OUT"){clearLoginRecord();startupData=null;try{sessionStorage.removeItem(STARTUP_DATA_KEY);}catch{}}
       currentUser=session?.user||null;
+      if(startupData&&startupData.playerId!==currentUser?.id)startupData=null;
       finishLogin(currentUser);
       notify();
       if(currentUser&&(event==="SIGNED_IN"||event==="USER_UPDATED")){
@@ -111,6 +130,7 @@
       }
     });
     await refresh();
+    readStartupData();
   })();
   ready.catch(e=>console.error("[VHouse Auth]",e.message));
   async function restoreSession(){
@@ -155,6 +175,43 @@
     }
     throw Error("Unsupported login provider");
   }
+  async function readAllRows(query){
+  const rows=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await query().range(offset,offset+499);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if((data||[]).length<500)return rows;
+  }
+}
+async function readLifetimeEarnings(client,playerId){
+  const [journeys,raids,results]=await Promise.all([
+    readAllRows(()=>client.from("vhouse_journey_records").select("mission_id,reward_bags:snapshot->rewardBatches").eq("player_id",playerId).eq("status","CONFIRMED").order("mission_id")),
+    readAllRows(()=>client.from("vhouse_raid_records").select("id").eq("player_id",playerId).eq("status","CONFIRMED").order("id")),
+    readAllRows(()=>client.from("vhouse_raid_results").select("raid_id,total_earned").eq("player_id",playerId).order("raid_id"))
+  ]);
+  const raidIds=new Set(raids.map(row=>row.id));
+  const journeyCents=journeys.reduce((sum,row)=>{
+    const bags=row.reward_bags;
+    return sum+25*Number(bags?.SCRAP||0)+10*Number(bags?.CRYPTO||0);
+  },0);
+  const raidCents=results.reduce((sum,row)=>raidIds.has(row.raid_id)?sum+Math.round(Number(row.total_earned||0)*100):sum,0);
+  return (journeyCents+raidCents)/100;
+}
+
+  async function readEggSummary(){
+    const user=currentUser;
+    if(!user)throw Error("SIGN_IN_REQUIRED");
+    const {data,error}=await client.functions.invoke("vhouse-egg-breed-mint",{body:{action:"summary"}});
+    if(error){
+      let detail;
+      try{detail=await error.context?.json();}catch{}
+      throw Error(detail?.error||error.message);
+    }
+    if(data?.error)throw Error(data.error);
+    if(currentUser?.id!==user.id)throw Error("Player changed.");
+    return data;
+  }
   // Load account-specific game data after Supabase restores the login session.
   // Read-only player data is accompanied by secondary, server-checked verification logs.
   async function loadPlayerData(options={}){
@@ -163,9 +220,10 @@
     if(!user)return null;
     const playerId=user.id;
     const includeRaid=options.includeRaid===true;
+    const preload=options.preload===true;
     const requests=[
       client.from("vhouse_accounts")
-        .select("id,username,display_name,igm_balance,active_vcard_id,active_vcard_snapshot")
+        .select("id,username,display_name,avatar_url,wallet_address,igm_balance,reward_bags_total,active_vcard_id,active_vcard_snapshot,egg_warm_minutes_total")
         .eq("id",playerId).maybeSingle(),
       client.from("vhouse_player_inventory")
         .select("thing,type,quantity,state,updated_at").eq("player_id",playerId)
@@ -177,11 +235,13 @@
           .eq("player_id",playerId),
         client.from("vhouse_raid_records")
           .select("id,card_id,status,started_at")
-          .eq("player_id",playerId).order("started_at",{ascending:false}),
-        client.from("vhouse_vcard_journey_states")
-          .select("card_id,status,mission_id,stage_id,activity").eq("player_id",playerId)
+          .eq("player_id",playerId).order("started_at",{ascending:false})
       );
     }
+    if(includeRaid||preload)requests.push(
+      client.from("vhouse_vcard_journey_states")
+        .select("card_id,status,mission_id,stage_id,activity").eq("player_id",playerId)
+    );
     const responses=await Promise.all(requests);
     for(const response of responses)if(response.error)throw response.error;
     // A sign-out or account change during the request must never expose the prior player.
@@ -194,7 +254,9 @@
     if(includeRaid){
       data.raidResults=responses[2].data||[];
       data.raidRecords=responses[3].data||[];
-      data.vcardStates=responses[4].data||[];
+    }
+    if(includeRaid||preload){
+      data.vcardStates=responses[includeRaid?4:2].data||[];
       const owned=[...new Set(data.inventory
         .filter(row=>row.type==="VCard"&&Number(row.quantity)>0)
         .map(row=>row.thing))];
@@ -213,10 +275,7 @@
       // separately requires the verified snapshot.
       let scrapStats=null;
       if(data.account?.id&&user.id===playerId){
-        const walletResult=await client.from("vhouse_accounts")
-          .select("wallet_address").eq("id",playerId).maybeSingle();
-        if(walletResult.error)throw walletResult.error;
-        if(walletResult.data?.wallet_address){
+        if(data.account.wallet_address){
           try{
             const {data:stats,error:statsError}=await client.functions
               .invoke("vhouse-scrap-stats",{body:{}});
@@ -230,6 +289,25 @@
       }
       if(currentUser?.id!==playerId)return null;
       data.scrapStats=scrapStats;
+    }
+    if(preload){
+      const optional=async(key,work)=>{
+        try{data[key]=await work();}
+        catch(error){console.warn("VHouse "+key+" preload unavailable:",error);}
+      };
+      await Promise.all([
+        optional("eggSummary",readEggSummary),
+        optional("lifetimeEarnings",()=>readLifetimeEarnings(client,playerId)),
+        optional("amalieStats",async()=>{
+          if(!data.account?.wallet_address)return null;
+          const {data:stats,error}=await client.functions.invoke("vhouse-amalie-stats",{body:{}});
+          if(error)throw error;
+          if(!stats?.snapshot||!Number.isFinite(Number(stats.snapshot.bonus_atk))||
+            !Number.isFinite(Number(stats.snapshot.bonus_def)))throw Error("AMALIE_SNAPSHOT_UNAVAILABLE");
+          return stats.snapshot;
+        })
+      ]);
+      if(data.account?.wallet_address&&!data.scrapStats)delete data.scrapStats;
     }
     // Record actual Supabase EX/OWN/USE observations. The log is secondary:
     // an audit failure never changes the result of an existing gameplay check.
@@ -279,7 +357,9 @@
   window.VHouseAuth={
     ready,restoreSession,signIn,signOut,syncActiveVCard,
     getUser:()=>currentUser,getLoginIdentity,loadPlayerData,
-    preloadPlayerData:()=>loadPlayerData({includeRaid:true}),
+    preloadPlayerData:()=>loadPlayerData({preload:true}),
+    getStartupData,saveStartupData,readEggSummary,
+    readLifetimeEarnings:()=>readLifetimeEarnings(client,currentUser.id),
     getClient:()=>client,
     subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)}
   };
