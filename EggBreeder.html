@@ -1795,8 +1795,9 @@ async function payWarm(maxWarm=false,feed=false){
         const walletNotice=document.getElementById("breederWalletNotice");
         walletNotice.hidden=owner.toBase58()===egg.ownerWallet;
         if(!walletNotice.hidden)return;
-        const price=currentEggSolPrice;
+        const price=await window.VHouseMarketData.solPrice();
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
+        refreshEggValuation(price);
         const total=Math.ceil(.10/price*1e9);
         const part=Math.floor(total/3);
         const tx=new Transaction().add(
@@ -1845,8 +1846,9 @@ window.payNestUpgrade=async function(skillId){
         const walletNotice=document.getElementById("breederWalletNotice");
         walletNotice.hidden=owner.toBase58()===egg.ownerWallet;
         if(!walletNotice.hidden)return null;
-        const price=currentEggSolPrice;
+        const price=await window.VHouseMarketData.solPrice();
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
+        refreshEggValuation(price);
         const nodeIndex=Number(skillId.split(":")[1]);
         const total=Math.ceil(nestPrice(nodeIndex)/price*1e9);
         const part=nodeIndex<5?Math.floor(total/3):Math.floor(total*[30,25,20,15,10][nodeIndex-5]/100);
