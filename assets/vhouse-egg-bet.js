@@ -14,7 +14,10 @@ function status(text,signature=""){
   host.append(document.createTextNode(" · "),a);
  }
 }
-function format(){el("eggStakeAmount").textContent="$"+(cents/100).toFixed(2);}
+function format(lamports=raidPreviewLamports(cents/100)){
+ paintRaidPrice("eggStakeAmount","",cents/100,lamports);
+ paintRaidPrice("eggStakeConfirm","STAKE WITH PHANTOM",cents/100,lamports);
+}
 function close(){
  el("raidEggOverlay").classList.remove("is-stake-choice");
  el("eggStakeOffer").hidden=true;
@@ -62,7 +65,8 @@ async function pay(cardId,level){
   tx.add(new TransactionInstruction({programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
     keys:[],data:new TextEncoder().encode("VHOUSE:EGG:"+quote.quoteId)}));
   tx.feePayer=from;tx.recentBlockhash=latest.blockhash;
-  status("APPROVE $"+(cents/100).toFixed(2)+" EGG STAKE IN PHANTOM");
+  format(Number(quote.lamports));
+  status("APPROVE "+raidPriceSolText(Number(quote.lamports))+" (≈ $"+(cents/100).toFixed(2)+" USD) EGG STAKE IN PHANTOM");
   const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
   sig=typeof result==="string"?result:result?.signature;
   if(!sig)throw Error("PHANTOM_SIGNATURE_MISSING");
@@ -98,6 +102,7 @@ function offer(cardId,level=1){
  el("raidEggOverlay").classList.add("is-stake-choice");
  el("eggStakeOffer").hidden=false;el("eggStakeProgress").hidden=true;
  el("raidEggOverlay").hidden=false;
+ void loadRaidDisplayPrice().then(()=>{if(!busy&&resolveOffer)format();});
  status("");
  return new Promise(resolve=>{resolveOffer=resolve;currentRun={cardId,level};});
 }
