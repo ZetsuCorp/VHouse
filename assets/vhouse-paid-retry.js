@@ -35,6 +35,8 @@
     const quote=await api({action:"quote",raidId:run.id});
     if(!quote?.quoteId || !Number.isSafeInteger(Number(quote.lamports)) ||
        Number(quote.lamports)<=0)throw Error(quote?.error||"RETRY_QUOTE_INVALID");
+    paintRaidPrice("paidRetryPrice","",.50,Number(quote.lamports));
+    paintRaidPrice("paidRetryContinue","CONTINUE",.50,Number(quote.lamports));
     const quoteId=quote.quoteId;
     let signature=quote.signature||"";
     if(quote.verified===true){
@@ -69,7 +71,7 @@
         keys:[],data:new TextEncoder().encode("VHOUSE:RAID:RETRY:"+quoteId)
       }));
       tx.feePayer=owner;tx.recentBlockhash=latest.blockhash;
-      status("APPROVE $0.50 ("+(Number(quote.lamports)/1e9).toFixed(9)+" SOL) IN PHANTOM");
+      status("APPROVE "+raidPriceSolText(Number(quote.lamports))+" (≈ $0.50 USD) IN PHANTOM");
       const result=await phantom.signAndSendTransaction(tx,{
         skipPreflight:false,preflightCommitment:"confirmed"
       });
@@ -112,6 +114,9 @@
     el("paidRetryBoss").textContent="BOSS "+run.boss;
     status("");
     el("paidRetryOffer").hidden=false;
+    paintRaidPrice("paidRetryPrice","",.50);
+    paintRaidPrice("paidRetryContinue","CONTINUE",.50);
+    void loadRaidDisplayPrice().then(()=>{if(!busy&&!el("paidRetryOffer").hidden){paintRaidPrice("paidRetryPrice","",.50);paintRaidPrice("paidRetryContinue","CONTINUE",.50);}});
   };
   el("paidRetryDecline").addEventListener("click",()=>{
     if(busy||!raid)return;
