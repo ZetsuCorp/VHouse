@@ -21,38 +21,9 @@ async function readEggSummary(){
   const auth=window.VHouseAuth;
   const user=auth?.getUser?.();
   if(!user)throw Error("SIGN_IN_REQUIRED");
-  const {data,error}=await auth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"summary"}});
-  if(error){
-    let detail;
-    try{detail=await error.context?.json();}catch{}
-    throw Error(detail?.error||error.message);
-  }
-  if(data?.error)throw Error(data.error);
+  const data=await auth.readEggSummary();
   if(auth.getUser()?.id===user.id)window.dispatchEvent(new CustomEvent("vhouse:egg-summary",{detail:{playerId:user.id,summary:data}}));
   return data;
-}
-async function readAllRows(query){
-  const rows=[];
-  for(let offset=0;;offset+=500){
-    const {data,error}=await query().range(offset,offset+499);
-    if(error)throw error;
-    rows.push(...(data||[]));
-    if((data||[]).length<500)return rows;
-  }
-}
-async function readLifetimeEarnings(client,playerId){
-  const [journeys,raids,results]=await Promise.all([
-    readAllRows(()=>client.from("vhouse_journey_records").select("mission_id,snapshot").eq("player_id",playerId).eq("status","CONFIRMED").order("mission_id")),
-    readAllRows(()=>client.from("vhouse_raid_records").select("id").eq("player_id",playerId).eq("status","CONFIRMED").order("id")),
-    readAllRows(()=>client.from("vhouse_raid_results").select("raid_id,total_earned").eq("player_id",playerId).order("raid_id"))
-  ]);
-  const raidIds=new Set(raids.map(row=>row.id));
-  const journeyCents=journeys.reduce((sum,row)=>{
-    const bags=row.snapshot?.rewardBatches;
-    return sum+25*Number(bags?.SCRAP||0)+10*Number(bags?.CRYPTO||0);
-  },0);
-  const raidCents=results.reduce((sum,row)=>raidIds.has(row.raid_id)?sum+Math.round(Number(row.total_earned||0)*100):sum,0);
-  return (journeyCents+raidCents)/100;
 }
 function mount(host){
   if(!host||host.dataset.placeholderReady==="yes")return;
@@ -162,9 +133,9 @@ function mount(host){
     const count=event.detail.summary?.eggCount;
     eggCountAmount.textContent=count==null?"—":Number(count).toLocaleString();
   });
-  async function refreshLifetime(user,ticket){
+  async function refreshLifetime(user,ticket,preloaded){
     try{
-      const total=await readLifetimeEarnings(window.VHouseAuth.getClient(),user.id);
+      const total=preloaded??await window.VHouseAuth.readLifetimeEarnings();
       if(ticket!==cashRequest||window.VHouseAuth.getUser()?.id!==user.id)return;
       if(!Number.isFinite(total))throw Error("Invalid lifetime earnings.");
       lifetimeAmount.textContent=lifetimeFormat(total)+" USD";
@@ -174,7 +145,7 @@ function mount(host){
       if(ticket===cashRequest)console.error("VHouse lifetime earnings:",error);
     }
   }
-  async function refreshCash(){
+  async function refreshCash({startup=false}={}){
     if(!showCash)return;
     const auth=window.VHouseAuth;
     const user=auth?.getUser?.();
@@ -191,13 +162,17 @@ function mount(host){
       resetFullHeader();
       cashAmount.textContent="— IGM";rewardsAmount.textContent="—";
     }
+    await auth.ready;
+    if(ticket!==cashRequest||auth.getUser()?.id!==user.id)return;
+    const preloaded=startup?auth.getStartupData():null;
     if(fullHeader){
-      void readEggSummary().catch(error=>console.error("Egg count:",error));
-      void refreshLifetime(user,ticket);
+      if(preloaded?.eggSummary)window.dispatchEvent(new CustomEvent("vhouse:egg-summary",{detail:{playerId:user.id,summary:preloaded.eggSummary}}));
+      else void readEggSummary().catch(error=>console.error("Egg count:",error));
+      void refreshLifetime(user,ticket,preloaded?.lifetimeEarnings);
     }
     try{
       const client=auth.getClient();
-      const account=await client.from("vhouse_accounts")
+      const account=preloaded?.account?{data:preloaded.account,error:null}:await client.from("vhouse_accounts")
         .select("igm_balance,reward_bags_total")
         .eq("id",user.id).maybeSingle();
       if(account.error)throw account.error;
@@ -215,11 +190,13 @@ function mount(host){
       console.error("VHouse player rewards:",error);
     }
   }
+  let lastLoginPlayerId;
   function updateLogin(){
     const identity=window.VHouseAuth?.getLoginIdentity?.()||"";
     loginLabel.textContent=identity?'Logged in as "'+identity+'"':"";
     loginLabel.hidden=!identity;
-    void refreshCash();
+    const id=window.VHouseAuth?.getUser?.()?.id||null;
+    if(id!==lastLoginPlayerId){lastLoginPlayerId=id;void refreshCash({startup:true});}
   }
   function update(){
     const card=store?.getActive?.()||null;
@@ -290,7 +267,7 @@ function mount(host){
   window.VHouseAuth?.subscribe(updateLogin);
   if(showCash){
     window.addEventListener("vhouse:cash-updated",()=>{void refreshCash();});
-    window.addEventListener("pageshow",()=>{void refreshCash();});
+    window.addEventListener("pageshow",event=>{if(event.persisted)void refreshCash();});
   }
   window.VHouseAuth?.ready.then(updateLogin).catch(e=>console.warn("Placeholder login unavailable:",e));
   updateLogin();update();
