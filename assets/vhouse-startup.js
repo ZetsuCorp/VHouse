@@ -8,7 +8,8 @@
   const FALLBACK_ASSETS = ["assets/VStart.png","assets/VCrad Town.png","assets/Vhome1.png"];
   const $ = id => document.getElementById(id);
   let config = null, configError = null, imageErrors = [];
-  let preloadedPlayerId = null;
+  let preloadedPlayerId = null, preloadedPlayerData = null;
+  try{sessionStorage.removeItem("vhouse-startup-data-v2");}catch{}
   let authAdapter = null, authMode = null;
   let legalRequired = false;
   let policyScrollReached = false;
@@ -125,14 +126,14 @@
     if (!discordLinked) $("discordLogin").textContent = "LINK DISCORD";
     if (!emailLinked) $("emailLogin").textContent = "LINK EMAIL";
   }
-  async function renderEmailProfile(user) {
+  async function renderEmailProfile(user,preloaded=null) {
     const panel = $("emailMiniProfile");
     panel.hidden = !user?.email || user.identities?.some(item => item.provider === "discord");
     if (panel.hidden) return;
     $("emailProfileName").textContent = "VHouse Player";
     $("emailProfileStatus").textContent = "Loading profile…";
     try {
-      const {data,error} = await authAdapter.getClient().from("vhouse_accounts")
+      const {data,error} = preloaded?{data:preloaded,error:null}:await authAdapter.getClient().from("vhouse_accounts")
         .select("username,display_name,avatar_url").eq("id",user.id).single();
       if (error) throw error;
       if (authAdapter.getUser()?.id !== user.id || panel.hidden) return;
@@ -173,6 +174,7 @@
       const url = bucket.getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
       const {error} = await client.from("vhouse_accounts").update({avatar_url:url}).eq("id",user.id).select("id").single();
       if (error) throw error;
+      if(preloadedPlayerData?.playerId===user.id&&preloadedPlayerData.account)preloadedPlayerData.account.avatar_url=url;
       await renderEmailProfile(user);
     } catch(error) {
       status.textContent = error.message || "Could not save profile image.";
@@ -184,17 +186,17 @@
   }
   async function preloadSignedInPlayer(user){
     if(!user?.id||typeof authAdapter?.preloadPlayerData!=="function")
-      throw Error("Player and Raid preload unavailable.");
-    $("authStatus").textContent="Loading player information and Raid records…";
-    preloadedPlayerId=null;
+      throw Error("Player preload unavailable.");
+    $("authStatus").textContent="Loading player information…";
+    preloadedPlayerId=null;preloadedPlayerData=null;
     const [data]=await Promise.all([
       authAdapter.preloadPlayerData(),
       Promise.resolve().then(()=>window.VHouseMarketData?.preload()).catch(error=>{
         console.warn("VHouse market preload unavailable:",error);
       })
     ]);
-    if(data?.playerId!==user.id)throw Error("Player and Raid preload failed.");
-    preloadedPlayerId=user.id;
+    if(data?.playerId!==user.id)throw Error("Player preload failed.");
+    preloadedPlayerId=user.id;preloadedPlayerData=data;
   }
   async function showAuth() {
     setStage("auth");
@@ -218,9 +220,9 @@
         if (session?.authenticated === true) {
           await preloadSignedInPlayer(session.user);
           authMode = "authenticated";
-          status.textContent = "Signed in. Player and Raid records loaded.";
+          status.textContent = "Signed in. Player information loaded.";
           renderAccount(session.user);
-          await renderEmailProfile(session.user);
+          await renderEmailProfile(session.user,preloadedPlayerData?.account);
           $("sessionContinue").hidden = false;
           return;
         }
@@ -244,9 +246,9 @@
         authMode = "authenticated";
         if (!session.user.identities?.some(item => item.provider === "discord") && session.user.email) {
           renderAccount(session.user);
-          await renderEmailProfile(session.user);
+          await renderEmailProfile(session.user,preloadedPlayerData?.account);
           $("sessionContinue").hidden = false;
-          $("authStatus").textContent = "Signed in. Player and Raid records loaded.";
+          $("authStatus").textContent = "Signed in. Player information loaded.";
         } else showLegal();
       } else if (session?.pending) {
         $("authStatus").textContent = session.message ||
@@ -345,6 +347,7 @@
     }
     let seen=false;
     try{seen=localStorage.getItem(TUTORIAL_KEY)==="yes";}catch{}
+    authAdapter.saveStartupData(preloadedPlayerData);
     window.location.assign(seen?"./index.html":"./tutorial.html");
   }
 
