@@ -218,7 +218,8 @@
 
   async function loadEmailProfile(user, player) {
     await auth.ready;
-    const {data,error} = await auth.getClient().from("vhouse_accounts")
+    const preloaded=auth.getStartupData()?.account;
+    const {data,error} = preloaded?.id===user.id?{data:preloaded,error:null}:await auth.getClient().from("vhouse_accounts")
       .select("username,display_name,avatar_url").eq("id",user.id).single();
     if (error) throw error;
     return {...player, username:data.display_name || data.username || "Player", avatar_url:data.avatar_url || ""};
