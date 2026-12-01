@@ -103,7 +103,7 @@ html, body {
   object-fit:contain;
   pointer-events:none;
   user-select:none;
-  filter:brightness(1.38) saturate(1.08);
+  filter:brightness(1.85) saturate(1.15);
   opacity:.2;
   animation:town-light-breathe var(--glow-period) ease-in-out infinite;
   animation-delay:var(--glow-delay);
@@ -137,12 +137,54 @@ html, body {
     radial-gradient(ellipse 3.8% 4.5% at 44.1% 89.2%,#000 18%,transparent 100%),
     radial-gradient(ellipse 3.8% 4.5% at 57.1% 89.2%,#000 18%,transparent 100%);
 }
+/* Soft luminous halos remain visible even where the artwork is already bright. */
+.town-light-halo {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  mix-blend-mode:screen;
+  animation:town-halo-breathe var(--glow-period) ease-in-out infinite;
+  animation-delay:var(--glow-delay);
+}
+.town-light-halo--lanterns {
+  --glow-period:6.8s;
+  --glow-delay:-1.2s;
+  background:
+    radial-gradient(ellipse 3.8% 10% at 4.4% 82.8%,#ffdb75b3 0%,#ff9c2859 40%,transparent 100%),
+    radial-gradient(ellipse 3.8% 10% at 95.8% 82.8%,#ffdb75b3 0%,#ff9c2859 40%,transparent 100%),
+    radial-gradient(ellipse 5.2% 3% at 14.8% 95%,#ffc44fa6 0%,#ff8a304d 35%,transparent 100%),
+    radial-gradient(ellipse 5.2% 3% at 85.2% 95%,#ffc44fa6 0%,#ff8a304d 35%,transparent 100%);
+}
+.town-light-halo--path {
+  --glow-period:8.4s;
+  --glow-delay:-4.1s;
+  background:
+    radial-gradient(ellipse 5% 4% at 28.5% 85.5%,#ffb83c85 0%,#ff912c40 40%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 34% 86%,#ffb83c85 0%,#ff912c40 40%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 67.8% 86%,#ffb83c85 0%,#ff912c40 40%,transparent 100%),
+    radial-gradient(ellipse 5% 4% at 70.9% 85%,#ffb83c85 0%,#ff912c40 40%,transparent 100%),
+    radial-gradient(ellipse 5% 2.5% at 14% 74.8%,#ffc44f99 0%,transparent 100%),
+    radial-gradient(ellipse 5% 2.5% at 85.5% 74.8%,#ffc44f99 0%,transparent 100%);
+}
+.town-light-halo--fountain {
+  --glow-period:7.6s;
+  --glow-delay:-2.9s;
+  background:
+    radial-gradient(ellipse 6.5% 10% at 50.4% 77.5%,#ec5affb3 0%,#ab29ff66 42%,transparent 100%),
+    radial-gradient(ellipse 12% 4.5% at 50.4% 84%,#d84cff99 0%,#9d24ff55 40%,transparent 100%),
+    radial-gradient(ellipse 3.8% 4.5% at 44.1% 89.2%,#ffb83c99 0%,transparent 100%),
+    radial-gradient(ellipse 3.8% 4.5% at 57.1% 89.2%,#ffb83c99 0%,transparent 100%);
+}
 @keyframes town-light-breathe {
-  0%,100% {opacity:.12}
-  50% {opacity:.84}
+  0%,100% {opacity:.2}
+  50% {opacity:1}
+}
+@keyframes town-halo-breathe {
+  0%,100% {opacity:.18}
+  50% {opacity:.9}
 }
 @media (prefers-reduced-motion:reduce) {
-  .town-light-glow {animation:none;opacity:.2}
+  .town-light-glow,.town-light-halo {animation:none;opacity:.35}
 }
 
 /* Small white sparkles continuously travel right and reset. */
@@ -457,6 +499,10 @@ html, body {
     <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--lanterns" alt="" aria-hidden="true" draggable="false">
     <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--path" alt="" aria-hidden="true" draggable="false">
     <img src="assets/VCrad Town.png" class="town-light-glow town-light-glow--fountain" alt="" aria-hidden="true" draggable="false">
+
+    <div class="town-light-halo town-light-halo--lanterns" aria-hidden="true"></div>
+    <div class="town-light-halo town-light-halo--path" aria-hidden="true"></div>
+    <div class="town-light-halo town-light-halo--fountain" aria-hidden="true"></div>
 
     <!-- FLOATING WHITE SPARKLES -->
     <div class="map-mist" aria-hidden="true"></div>
