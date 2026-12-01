@@ -17,6 +17,43 @@ function showGain(box,value,unit,format=numberText){
   void box.offsetWidth;
   box.classList.add("vhouse-gaining");
 }
+async function readEggSummary(){
+  const auth=window.VHouseAuth;
+  const user=auth?.getUser?.();
+  if(!user)throw Error("SIGN_IN_REQUIRED");
+  const {data,error}=await auth.getClient().functions.invoke("vhouse-egg-breed-mint",{body:{action:"summary"}});
+  if(error){
+    let detail;
+    try{detail=await error.context?.json();}catch{}
+    throw Error(detail?.error||error.message);
+  }
+  if(data?.error)throw Error(data.error);
+  if(auth.getUser()?.id===user.id)window.dispatchEvent(new CustomEvent("vhouse:egg-summary",{detail:{playerId:user.id,summary:data}}));
+  return data;
+}
+async function readAllRows(query){
+  const rows=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await query().range(offset,offset+499);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if((data||[]).length<500)return rows;
+  }
+}
+async function readLifetimeEarnings(client,playerId){
+  const [journeys,raids,results]=await Promise.all([
+    readAllRows(()=>client.from("vhouse_journey_records").select("mission_id,snapshot").eq("player_id",playerId).eq("status","CONFIRMED").order("mission_id")),
+    readAllRows(()=>client.from("vhouse_raid_records").select("id").eq("player_id",playerId).eq("status","CONFIRMED").order("id")),
+    readAllRows(()=>client.from("vhouse_raid_results").select("raid_id,total_earned").eq("player_id",playerId).order("raid_id"))
+  ]);
+  const raidIds=new Set(raids.map(row=>row.id));
+  const journeyCents=journeys.reduce((sum,row)=>{
+    const bags=row.snapshot?.rewardBatches;
+    return sum+25*Number(bags?.SCRAP||0)+10*Number(bags?.CRYPTO||0);
+  },0);
+  const raidCents=results.reduce((sum,row)=>raidIds.has(row.raid_id)?sum+Math.round(Number(row.total_earned||0)*100):sum,0);
+  return (journeyCents+raidCents)/100;
+}
 function mount(host){
   if(!host||host.dataset.placeholderReady==="yes")return;
   host.dataset.placeholderReady="yes";
@@ -31,6 +68,7 @@ function mount(host){
   loginLabel.className="vhouse-player-login";loginLabel.hidden=true;
   // Show the same player account HUD on the Town and Shop placeholders.
   const showCash=!!host.closest(".town-player-hud, .shop-player-hud");
+  const fullHeader=host.hasAttribute("data-full-header");
   const cashBox=document.createElement("div");
   cashBox.className="vhouse-player-cash";
   const cashTitle=document.createElement("strong");
@@ -51,6 +89,19 @@ function mount(host){
   rewardsAmount.textContent="—";
   rewardsBox.append(rewardsTitle,rewardsAmount);
   accountHud.append(accountBox,rewardsBox);
+  let eggCountAmount,lifetimeBox,lifetimeAmount;
+  if(fullHeader){
+    const eggBox=document.createElement("div");
+    eggBox.id="eggCountBox";eggBox.className="vhouse-player-rewards-box";
+    const eggTitle=document.createElement("strong");eggTitle.textContent="EGG COUNT";
+    eggCountAmount=document.createElement("span");eggCountAmount.textContent="—";
+    eggBox.append(eggTitle,eggCountAmount);
+    lifetimeBox=document.createElement("div");lifetimeBox.className="vhouse-player-rewards-box";
+    const lifetimeTitle=document.createElement("strong");lifetimeTitle.textContent="LIFETIME EARNINGS";
+    lifetimeAmount=document.createElement("span");lifetimeAmount.textContent="— USD";
+    lifetimeBox.append(lifetimeTitle,lifetimeAmount);
+    accountHud.append(eggBox,lifetimeBox);
+  }
   const status=document.createElement("span");
   status.className="vhouse-placeholder-status";status.hidden=true;
   const trigger=document.createElement("button");
@@ -96,6 +147,33 @@ function mount(host){
   let balancePlayerId=null;
   let lastCash=null;
   let lastRewards=null;
+  let lastLifetime=null;
+  const lifetimeFormat=value=>value.toLocaleString("en-US",{style:"currency",currency:"USD"});
+  function resetFullHeader(){
+    if(!fullHeader)return;
+    eggCountAmount.textContent="—";
+    lifetimeAmount.textContent="— USD";
+    lastLifetime=null;
+    lifetimeBox.querySelectorAll(".vhouse-player-gain").forEach(node=>node.remove());
+    lifetimeBox.classList.remove("vhouse-gaining");
+  }
+  if(fullHeader)window.addEventListener("vhouse:egg-summary",event=>{
+    if(event.detail?.playerId!==window.VHouseAuth?.getUser?.()?.id)return;
+    const count=event.detail.summary?.eggCount;
+    eggCountAmount.textContent=count==null?"—":Number(count).toLocaleString();
+  });
+  async function refreshLifetime(user,ticket){
+    try{
+      const total=await readLifetimeEarnings(window.VHouseAuth.getClient(),user.id);
+      if(ticket!==cashRequest||window.VHouseAuth.getUser()?.id!==user.id)return;
+      if(!Number.isFinite(total))throw Error("Invalid lifetime earnings.");
+      lifetimeAmount.textContent=lifetimeFormat(total)+" USD";
+      if(lastLifetime!==null&&total>lastLifetime)showGain(lifetimeBox,total-lastLifetime,"USD",lifetimeFormat);
+      lastLifetime=total;
+    }catch(error){
+      if(ticket===cashRequest)console.error("VHouse lifetime earnings:",error);
+    }
+  }
   async function refreshCash(){
     if(!showCash)return;
     const auth=window.VHouseAuth;
@@ -104,12 +182,18 @@ function mount(host){
     accountHud.hidden=!user;
     if(!user){
       balancePlayerId=null;lastCash=null;lastRewards=null;
+      resetFullHeader();
       cashAmount.textContent="— IGM";rewardsAmount.textContent="—";
       return;
     }
     if(balancePlayerId!==user.id){
       balancePlayerId=user.id;lastCash=null;lastRewards=null;
+      resetFullHeader();
       cashAmount.textContent="— IGM";rewardsAmount.textContent="—";
+    }
+    if(fullHeader){
+      void readEggSummary().catch(error=>console.error("Egg count:",error));
+      void refreshLifetime(user,ticket);
     }
     try{
       const client=auth.getClient();
@@ -216,5 +300,5 @@ function init(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
 else init();
-window.VHousePlayer={mount,showGain};
+window.VHousePlayer={mount,showGain,readEggSummary};
 })();
