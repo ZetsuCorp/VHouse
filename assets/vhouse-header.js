@@ -10,7 +10,7 @@
  const stage=menu.closest(".map-container"),toggle=menu.querySelector(".tn-toggle"),reveal=menu.querySelector(".tn-reveal"),drop=menu.querySelector(".tn-dropdown"),buttons=[...menu.querySelectorAll("[data-menu]")];
  const entries={
   how:[["Quick Overview",null,"how2Overview"],["What Is a VCard?",null,"how2VCard"],["What Is a Dragon Egg?",null,"how2DragonEgg"],["Growing an NFT",null,"how2Growth"],["Burn & Reclaim",null,"how2BurnReclaim"]],
-  earn:[["Mission Journeys",null,"journey"],["Raids","./TowerRaidInfo.html"],["Eggs","./TowerRaidInfo.html"]],
+  earn:[["Mission Journeys",null,"journey"],["Raids","./TowerRaidInfo.html"],["Eggs","./EggBreeder.html"]],
   vcard:[["Create",[["Mint VCard","./VCardCreator.html"],["Load NFT","./VCardCreator.html"],["Upgrade VCard","./VCardCreator.html"],["Burn VCard","./VCardCreator.html"]]],["Billboard",[["SOL","./Vhouse.html?billboard=1"],["Journey","./VCloset.html?stats=1"],["Raid","./RaidBoss.html"]]]],
   market:[["VMarket DEX",[["Coins","./VMarketDex.html"]]],["Shop",[["Items","./Vshop.html"]]]]
  };
