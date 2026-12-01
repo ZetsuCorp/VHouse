@@ -882,7 +882,7 @@ button:disabled{opacity:.5;cursor:default}
 
       <div class="actions" id="editorActions">
         <button class="action" id="mintButton">
-          MINT · <span class="tag-fee">0.001 SOL</span>
+          MINT · <span class="tag-fee">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $1.00 USD</small>
         </button>
         <div class="creator-mint-energy" aria-hidden="true">
           <div class="creator-mint-edge"></div>
@@ -913,7 +913,7 @@ button:disabled{opacity:.5;cursor:default}
                 </div>
                 <div class="receipt-row">
                   <span class="receipt-label">MINT LINK</span>
-                  <span class="receipt-pending" id="mintPending">Not minted (test)</span>
+                  <span class="receipt-pending" id="mintPending">Not minted</span>
                   <a id="receiptMint" href="#" target="_blank" rel="noopener noreferrer" hidden>VIEW MINT</a>
                   <span class="receipt-detail" id="mintDetail"></span>
                 </div>
@@ -961,7 +961,7 @@ button:disabled{opacity:.5;cursor:default}
         </div>
       </div>
       <div class="status" id="status">
-        Mint creation fee: <span class="tag-fee">0.001 SOL</span> paid to VHouse.
+        Mint creation fee: <span class="tag-fee">— SOL</span> paid to VHouse.
         Solana network fees and rent are separate.
       </div>
     </section>
@@ -1074,8 +1074,9 @@ import {
   createInitializeInstruction
 } from "@solana/spl-token-metadata";
 
-const NFT_PRICE_SOL = 0.001;
-const NFT_PRICE_LAMPORTS = 1_000_000;
+const NFT_PRICE_USD = 1.00;
+let mintFeePreview=null;
+const mintSolText=lamports=>Number.isSafeInteger(lamports)&&lamports>0?(lamports/1e9).toFixed(9).replace(/0+$/,'').replace(/\.$/,'')+' SOL':'— SOL';
 const EDIT_PRICE_USD = 0.75;
 const BURN_PRICE_USD = 3.00;
 const NFT_DEPOSIT_USD = 0.25; // Exact amount from each $0.75 paid edit.
@@ -1349,7 +1350,7 @@ function resetForMint() {
   $("descriptionInput").value = "";
   $("descriptionInput").hidden = true;
   $("defaultText").hidden = false;
-  paintMoney($("mintButton"),"MINT · 0.001 SOL",true);
+  paintMintPrice(mintFeePreview);
   $("editorActions").hidden = false;
   $("postMint").hidden = true;
   $("updateModeButton").classList.remove("active");
@@ -1357,7 +1358,7 @@ function resetForMint() {
   $("effectGrid").hidden = true;
   $("applyButton").hidden = true;
   $("mintPending").hidden = false;
-  $("mintPending").textContent = "Not minted (test)";
+  $("mintPending").textContent = "Not minted";
   $("imagePending").hidden = false;
   $("imagePending").textContent = "Awaiting IPFS upload";
   $("jsonPending").hidden = false;
@@ -1377,7 +1378,8 @@ function resetForMint() {
   cardFlip.setAttribute("aria-pressed","false");
   cardFlip.setAttribute("aria-label","Flip VCard to view receipt");
   $("flipHint").hidden = true;
-  message("Mint creation fee: 0.001 SOL paid to VHouse. Solana network fees and rent are separate.");
+  message("Mint creation fee: "+mintSolText(mintFeePreview)+" paid to VHouse. Solana network fees and rent are separate.");
+  void refreshMintPrice().catch(error=>console.warn("Mint price:",error));
   lock(false);
   refresh();
 }
@@ -1422,6 +1424,29 @@ function paintMoney(element,text,feeByDefault = false) {
     from = pattern.lastIndex;
   }
   element.append(document.createTextNode(message.slice(from)));
+}
+
+function paintMintPrice(lamports) {
+  paintMoney($("mintButton"),"MINT · "+mintSolText(lamports),true);
+  const usd=document.createElement("small");
+  usd.style.cssText="display:block;font-size:.72em;font-weight:normal";
+  usd.textContent="≈ $1.00 USD";
+  $("mintButton").append(usd);
+}
+async function quoteMintFee(){
+  const client=await vhouseClient();
+  const {data,error}=await client.functions.invoke("sol-price",{method:"GET"});
+  const price=Number(data?.usd);
+  if(error||!Number.isFinite(price)||price<=0)throw Error("SOL/USD quote unavailable.");
+  return Math.ceil(NFT_PRICE_USD/price*1e9);
+}
+async function refreshMintPrice(){
+  const lamports=await quoteMintFee();
+  mintFeePreview=lamports;
+  if(!job&&!busy&&!minted){
+    paintMintPrice(lamports);
+    message("Mint creation fee: "+mintSolText(lamports)+" paid to VHouse. Solana network fees and rent are separate.");
+  }
 }
 
 function message(text) {
@@ -1580,7 +1605,8 @@ function cardData() {
     level:minted && job?.data ? job.data.level : 1,
     atk:upgrading && job?.data ? job.data.atk : 100,
     def:upgrading && job?.data ? job.data.def : 100,
-    price:NFT_PRICE_SOL,
+    price:job?.data?.price??null,
+    mintFeeLamports:job?.data?.mintFeeLamports??null,
     effect:state.effect || "none",
     imageMode:state.image ? "custom" : "preset",
     artIndex:state.art,
@@ -2325,14 +2351,10 @@ async function uploadMetadata(data,imageBlob = null,options = {}) {
         trait_type:"DEF",
         value:data.def
       },
-      {
-        trait_type:"Mint Price (SOL)",
-        value:NFT_PRICE_SOL
-      },
-      {
-        trait_type:"Mint Price (Lamports)",
-        value:NFT_PRICE_LAMPORTS
-      }
+      ...(Number.isSafeInteger(data.mintFeeLamports)&&data.mintFeeLamports>0?[
+        {trait_type:"Mint Price (SOL)",value:data.mintFeeLamports/1e9},
+        {trait_type:"Mint Price (Lamports)",value:data.mintFeeLamports}
+      ]:[])
     ],
     properties:{
       category:"image",
@@ -2486,11 +2508,11 @@ async function verifyVHousePayment(signature,owner) {
     const transfer = ix.parsed.info;
     return transfer?.source === owner.toBase58() &&
       transfer?.destination === VHOUSE_WALLET.toBase58() &&
-      transfer?.lamports === NFT_PRICE_LAMPORTS;
+      transfer?.lamports === job.data.mintFeeLamports;
   });
 
   if (!paid) {
-    throw Error("Verified mint transaction is missing the 0.001 SOL VHouse fee.");
+    throw Error("Verified mint transaction is missing the "+mintSolText(job.data.mintFeeLamports)+" VHouse fee.");
   }
 
   return true;
@@ -2699,12 +2721,12 @@ async function buildMintTransaction(owner) {
 
   const tx = new Transaction().add(
 
-    // The 0.001 SOL VHouse creation fee is paid atomically with minting.
+    // The VHouse creation fee in SOL is paid atomically with minting.
     // If any mint instruction fails, the transfer is rolled back too.
     SystemProgram.transfer({
       fromPubkey:owner,
       toPubkey:VHOUSE_WALLET,
-      lamports:NFT_PRICE_LAMPORTS
+      lamports:job.data.mintFeeLamports
     }),
 
     // 1. Create mint account
@@ -2902,13 +2924,13 @@ async function phantomMintFailure(error,owner,tx,mintRent) {
     );
     const estimatedFee = await chain.getFeeForMessage(tx.compileMessage(),"confirmed");
     if (estimatedFee.value !== null) {
-      const required = NFT_PRICE_LAMPORTS + mintRent + ataRent + estimatedFee.value;
+      const required = job.data.mintFeeLamports + mintRent + ataRent + estimatedFee.value;
       if (balance < required) {
         return "Insufficient SOL. Wallet has " + (balance/1e9).toFixed(6) +
           " SOL; mint requires approximately " + (required/1e9).toFixed(6) +
           " SOL including the VHouse fee, mint/token-account rent and network fee.";
       }
-    } else if (balance < NFT_PRICE_LAMPORTS + mintRent + ataRent) {
+    } else if (balance < job.data.mintFeeLamports + mintRent + ataRent) {
       return "Insufficient SOL for VCard mint, account rent and network fees.";
     }
   } catch (diagnosticError) {
@@ -3241,6 +3263,10 @@ $("mintButton").onclick = async () => {
         throw Error("Enter a VCard name.");
       }
 
+      data.mintFeeLamports=await quoteMintFee();
+      data.price=data.mintFeeLamports/1e9;
+      mintFeePreview=data.mintFeeLamports;
+      paintMintPrice(data.mintFeeLamports);
       const png = await makePNG(data);
       const {uri,imageURI,sourceImageURI,publishedMetadata} = await uploadMetadata(data,png);
 
@@ -3288,7 +3314,8 @@ $("mintButton").onclick = async () => {
   } catch (error) {
     console.error("VCard mint:",error);
 
-    paintMoney($("mintButton"),job?.signature ? "CHECK MINT" : "MINT · 0.001 SOL",true);
+    if(job?.signature)paintMoney($("mintButton"),"CHECK MINT",true);
+    else paintMintPrice(job?.data?.mintFeeLamports??mintFeePreview);
 
     message(
       "Mint error: " + shortError(error),
