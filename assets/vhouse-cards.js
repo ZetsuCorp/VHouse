@@ -39,7 +39,7 @@ async function loadForPlayer(options={}){
   await service.ready;
   const id=playerId();
   if(!id){if(ticket===request)clear();return;}
-  const data=await service.loadPlayerData(options);
+  const data=(options.startup?service.getStartupData():null)||await service.loadPlayerData(options);
   const statusResponse=data?.vcardStates?null:await service.getClient()
     .from("vhouse_vcard_journey_states")
     .select("card_id,status,mission_id,stage_id,activity").eq("player_id",id);
@@ -243,10 +243,13 @@ if(service){
     }
     if(next===previousUserId)return;
     previousUserId=next;
-    void refresh();
+    void refresh({startup:true});
   });
   void service.ready.then(()=>{
-    if(playerId()&&loadedPlayerId!==playerId())return refresh();
+    if(playerId()&&previousUserId!==playerId()){
+      previousUserId=playerId();
+      return refresh({startup:true});
+    }
   }).catch(e=>console.error("VHouse login unavailable:",e));
 }else{
   console.error("VHouse Auth must load before VCard store.");
