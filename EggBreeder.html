@@ -979,7 +979,7 @@ body {
     </div>
     </div>
     <aside class="vhouse-player-hud shop-player-hud breeder-player-hud" aria-label="Player information">
-      <div data-vhouse-player role="img" aria-label="Active VCard"></div>
+      <div data-vhouse-player data-full-header role="img" aria-label="Active VCard"></div>
       <div data-vhouse-info aria-live="polite"></div>
     </aside>
 
@@ -1726,22 +1726,10 @@ const button=document.getElementById("mintEgg"),status=document.getElementById("
 const urls=["https://solana-rpc.publicnode.com","https://rpc.solanatracker.io/public","https://api.mainnet-beta.solana.com"];
 let busy=false,submitted=null,rpc=null;
 const preview=document.getElementById("mintPreview"),switchButtons=document.getElementById("eggSwitchButtons"),switchCancel=document.getElementById("eggSwitchCancel");
-let eggCountValue=null;
-function paintEggCount(){
-    const hud=document.querySelector(".breeder-player-hud .vhouse-player-account");
-    if(!hud)return;
-    let box=document.getElementById("eggCountBox");
-    if(!box){
-        box=document.createElement("div");box.id="eggCountBox";box.className="vhouse-player-rewards-box";
-        const title=document.createElement("strong");title.textContent="EGG COUNT";
-        const amount=document.createElement("span");box.append(title,amount);hud.append(box);
-    }
-    box.lastElementChild.textContent=eggCountValue===null?"—":eggCountValue.toLocaleString();
-}
 async function refreshEggSummary(){
-    const summary=await endpoint({action:"summary"});
+    const summary=await window.VHousePlayer.readEggSummary();
     document.getElementById("breederWalletAddress").textContent=summary.ownerWallet||"NO WALLET LINKED";
-    eggCountValue=summary.eggCount;paintEggCount();return summary;
+    return summary;
 }
 function refreshEggCount(){void refreshEggSummary().catch(error=>console.error("Egg count:",error));}
 function finishEggSelection(){
@@ -2009,9 +1997,7 @@ async function restoreActiveEgg(){
     }catch(error){console.error("Active Egg:",error);status.textContent="Unable to load Active Egg. Use LOAD EGG to select your Egg.";}
     finally{busy=false;button.disabled=false;loadButton.disabled=false;}
 }
-const eggHud=document.querySelector(".breeder-player-hud");
-new MutationObserver(()=>{if(!document.getElementById("eggCountBox"))paintEggCount();}).observe(eggHud,{childList:true,subtree:true});
-paintEggCount();status.textContent="";void restoreActiveEgg();
+status.textContent="";void restoreActiveEgg();
 </script>
 
 
