@@ -1125,6 +1125,12 @@ function refreshEggValuation(price) {
     for(const [id,usd] of [["mintEggSol",EGG_MINT_USD],["warmEggSol",EGG_WARM_USD],["maxWarmEggSol",EGG_MAX_WARM_USD],["feedEggSol",EGG_FEED_USD]]){
         document.getElementById(id).textContent=Number.isFinite(price)&&price>0?eggSolFormat(eggActionLamports(usd,price)/1e9):"— SOL";
     }
+    document.querySelectorAll("[data-nest-price-index]").forEach(node=>{
+        const usd=nestPrice(Number(node.dataset.nestPriceIndex));
+        node.textContent=Number.isFinite(price)&&price>0?eggSolFormat(eggActionLamports(usd,price)/1e9):"— SOL";
+        const button=node.closest("button");
+        if(button)button.setAttribute("aria-label",button.querySelector(".tree-node-name").textContent+", "+node.textContent+", approximately "+eggUsdFormat.format(usd)+" USD");
+    });
     const marketValue=mintedEggLamports===null?null:mintedEggLamports/1e9;
     const priced=Number.isFinite(marketValue)&&Number.isFinite(price)&&price>0;
     document.getElementById("eggSolBalance").textContent=eggSolFormat(marketValue);
@@ -1601,9 +1607,18 @@ function renderBreederTree(branch) {
         const buy=document.createElement("span");buy.className="tree-node-buy";
         const refresh=()=>{
             const count=nestPurchases.get(key)||0;
-            buy.textContent=(count?"BUY AGAIN":"BUY")+" · $"+nestPrice(index).toFixed(2)+(count?" · ×"+count:"");
+            const usd=nestPrice(index),price=currentEggSolPrice;
+            const sol=Number.isFinite(price)&&price>0?eggSolFormat(eggActionLamports(usd,price)/1e9):"— SOL";
+            buy.replaceChildren(document.createTextNode((count?"BUY AGAIN":"BUY")+(count?" · ×"+count:"")+" · "));
+            const solLabel=document.createElement("span");
+            solLabel.dataset.nestPriceIndex=String(index);
+            solLabel.textContent=sol;
+            const usdLabel=document.createElement("small");
+            usdLabel.style.cssText="display:block;font-size:.72em;font-weight:normal";
+            usdLabel.textContent="≈ "+eggUsdFormat.format(usd)+" USD";
+            buy.append(solLabel,usdLabel);
             node.classList.toggle("is-owned",count>0);
-            node.setAttribute("aria-label",name+", $"+nestPrice(index).toFixed(2)+(count?", purchased "+count+" times":""));
+            node.setAttribute("aria-label",name+", "+sol+", approximately "+eggUsdFormat.format(usd)+" USD"+(count?", purchased "+count+" times":""));
             node.disabled=nestPaymentBusy;
         };
         node.append(num,title,buy);
