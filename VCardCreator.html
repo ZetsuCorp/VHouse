@@ -704,14 +704,14 @@ button:disabled{opacity:.5;cursor:default}
     <div class="mint-intro-copy">
       <h2>UPGRADE YOUR VCARD</h2>
       <p><strong>Your VCard is already alive! Now let's make it your own.</strong></p>
-      <h3>UPGRADE — <span class="tag-fee">$0.75</span></h3>
+      <h3>UPGRADE — <span class="tag-fee" data-creator-price="0.75">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $0.75 USD</small></h3>
       <p>Change your VCard's name, team, artwork, or character description.</p>
-      <h3>CUSTOMIZE — <span class="tag-fee">$0.75</span></h3>
+      <h3>CUSTOMIZE — <span class="tag-fee" data-creator-price="0.75">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $0.75 USD</small></h3>
       <p>Enhance your VCard's appearance with special visual effects and artwork positioning.</p>
       <h3>LEVEL UP — +1 LEVEL</h3>
       <p>Every successful UPGRADE or CUSTOMIZE adds one permanent level to your NFT, displayed directly on your VCard. Leveling up is included in the operation at no additional charge.</p>
       <h3>GROW YOUR VCARD'S VALUE</h3>
-      <p>Every UPGRADE or CUSTOMIZE costs <span class="tag-fee">$0.75</span>, which includes a <span class="tag-fee">$0.50</span> VHouse service fee and a <span class="tag-balance">$0.25</span> SOL deposit directly into your NFT, increasing its recoverable SOL balance through <strong>VHouse BURN</strong>.</p>
+      <p>Every UPGRADE or CUSTOMIZE costs <span class="tag-fee" data-creator-price="0.75">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $0.75 USD)</small>, which includes a <span class="tag-fee" data-creator-price="0.5">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $0.50 USD)</small> VHouse service fee and a <span class="tag-balance" data-creator-price="0.25">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $0.25 USD)</small> deposit directly into your NFT, increasing its recoverable SOL balance through <strong>VHouse BURN</strong>.</p>
       <p>Your VCard retains its original mint address and ownership.</p>
       <div class="mint-intro-actions">
         <button class="nav-back" id="upgradeIntroBackButton" type="button">BACK</button>
@@ -758,7 +758,7 @@ button:disabled{opacity:.5;cursor:default}
       <div class="burn-instructions">
       <h3>HOW IT WORKS</h3>
       <ol class="burn-steps">
-        <li><strong>PAY SERVICE FEE</strong> — $3 worth of SOL transfers from your Phantom wallet to the VHouse treasury.</li>
+        <li><strong>PAY SERVICE FEE</strong> — <span class="tag-fee" data-creator-price="3">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $3.00 USD)</small> transfers from your Phantom wallet to the VHouse treasury.</li>
         <li><strong>BURN NFT</strong> — BURN only destroys the new Token-2022 VCard created by VHouse.</li>
         <li><strong>CLOSE TOKEN ACCOUNT</strong> — The SOL remaining in the NFT's token account returns to your Phantom wallet.</li>
         <li><strong>CLOSE MINT ACCOUNT</strong> — The SOL stored in the NFT's mint account, including recoverable deposits from UPGRADE/CUSTOMIZE, returns to your Phantom wallet.</li>
@@ -784,7 +784,7 @@ button:disabled{opacity:.5;cursor:default}
         </div>
         <div class="status" id="burnPrice"></div>
         <div class="creator-mint-control creator-purchase-control" id="creatorBurnControl">
-          <button class="action" id="burnSubmitButton" type="button" style="width:100%;margin-top:12px">BURN VCARD</button>
+          <button class="action" id="burnSubmitButton" type="button" style="width:100%;margin-top:12px">BURN VCARD · <span class="tag-fee" data-creator-price="3">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $3.00 USD</small></button>
           <div class="creator-mint-energy" aria-hidden="true">
           <div class="creator-mint-edge"></div>
           <svg class="creator-mint-zaps" viewBox="0 0 300 180" preserveAspectRatio="none"><path d="M260.0 90.0 L276.0 85.0 L281.0 93.0 L300.0 90.0" stroke="#45dfff" style="color:#45dfff"/><path d="M255.5 99.6 L271.1 98.0 L275.6 109.3 L293.9 110.8" stroke="#ff54d5" style="color:#ff54d5"/><path d="M242.5 108.4 L256.6 109.9 L259.7 124.4 L276.2 130.0" stroke="#39ff88" style="color:#39ff88"/><path d="M222.0 115.7 L233.9 119.8 L234.8 136.8 L248.2 145.9" stroke="#ffb52e" style="color:#ffb52e"/><path d="M195.7 120.9 L204.7 126.8 L202.7 145.8 L212.3 157.3" stroke="#b46aff" style="color:#b46aff"/><path d="M165.7 123.7 L171.4 130.5 L166.1 150.4 L171.3 163.2" stroke="#ff446f" style="color:#ff446f"/><path d="M134.3 123.7 L136.6 130.5 L127.9 150.4 L128.7 163.2" stroke="#ffffff" style="color:#ffffff"/><path d="M104.3 120.9 L103.3 126.8 L91.3 145.8 L87.7 157.3" stroke="#45dfff" style="color:#45dfff"/><path d="M78.0 115.7 L74.1 119.8 L59.2 136.8 L51.8 145.9" stroke="#ff54d5" style="color:#ff54d5"/><path d="M57.5 108.4 L51.4 109.9 L34.3 124.4 L23.8 130.0" stroke="#39ff88" style="color:#39ff88"/><path d="M44.5 99.6 L36.9 98.0 L18.4 109.3 L6.1 110.8" stroke="#ffb52e" style="color:#ffb52e"/><path d="M40.0 90.0 L32.0 85.0 L13.0 93.0 L0.0 90.0" stroke="#b46aff" style="color:#b46aff"/><path d="M44.5 80.4 L36.9 72.0 L18.4 76.7 L6.1 69.2" stroke="#ff446f" style="color:#ff446f"/><path d="M57.5 71.6 L51.4 60.1 L34.3 61.6 L23.8 50.0" stroke="#ffffff" style="color:#ffffff"/><path d="M78.0 64.3 L74.1 50.2 L59.2 49.2 L51.8 34.1" stroke="#45dfff" style="color:#45dfff"/><path d="M104.3 59.1 L103.3 43.2 L91.3 40.2 L87.7 22.7" stroke="#ff54d5" style="color:#ff54d5"/><path d="M134.3 56.3 L136.6 39.5 L127.9 35.6 L128.7 16.8" stroke="#39ff88" style="color:#39ff88"/><path d="M165.7 56.3 L171.4 39.5 L166.1 35.6 L171.3 16.8" stroke="#ffb52e" style="color:#ffb52e"/><path d="M195.7 59.1 L204.7 43.2 L202.7 40.2 L212.3 22.7" stroke="#b46aff" style="color:#b46aff"/><path d="M222.0 64.3 L233.9 50.2 L234.8 49.2 L248.2 34.1" stroke="#ff446f" style="color:#ff446f"/><path d="M242.5 71.6 L256.6 60.1 L259.7 61.6 L276.2 50.0" stroke="#ffffff" style="color:#ffffff"/><path d="M255.5 80.4 L271.1 72.0 L275.6 76.7 L293.9 69.2" stroke="#45dfff" style="color:#45dfff"/></svg>
@@ -938,8 +938,8 @@ button:disabled{opacity:.5;cursor:default}
       <div class="post-mint" id="postMint" hidden>
         <h2>EXISTING VCARD — UPGRADE / CUSTOMIZE</h2>
         <div class="mode-row">
-          <button class="mode-button" id="updateModeButton">UPGRADE · <span class="tag-fee">$0.75</span></button>
-          <button class="mode-button" id="customModeButton">CUSTOMIZE · <span class="tag-fee">$0.75</span></button>
+          <button class="mode-button" id="updateModeButton">UPGRADE · <span class="tag-fee" data-creator-price="0.75">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $0.75 USD</small></button>
+          <button class="mode-button" id="customModeButton">CUSTOMIZE · <span class="tag-fee" data-creator-price="0.75">— SOL</span><small style="display:block;font-size:.72em;font-weight:normal">≈ $0.75 USD</small></button>
         </div>
         <div class="effect-grid" id="effectGrid" hidden>
           <button class="effect-button active" data-effect="none">NONE</button>
@@ -951,7 +951,7 @@ button:disabled{opacity:.5;cursor:default}
           <button class="effect-button" data-effect="frost">FROST</button>
           <button class="effect-button" data-effect="prism">PRISM</button>
         </div>
-        <div class="post-mint-note" id="operationNote">Select UPGRADE to edit name and description, or CUSTOMIZE to apply a card effect. USD price is converted to SOL when submitted; <span class="tag-fee">$0.50</span> goes to VHouse and <span class="tag-balance">$0.25</span> to this NFT.</div>
+        <div class="post-mint-note" id="operationNote">Select UPGRADE to edit name and description, or CUSTOMIZE to apply a card effect. SOL amounts are quoted when submitted; <span class="tag-fee" data-creator-price="0.5">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $0.50 USD)</small> goes to VHouse and <span class="tag-balance" data-creator-price="0.25">— SOL</span> <small style="font-size:.8em;font-weight:normal">(≈ $0.25 USD)</small> to this NFT.</div>
         <div class="creator-mint-control creator-purchase-control" id="creatorApplyControl">
           <button class="action" id="applyButton" hidden>CONFIRM UPGRADE</button>
           <div class="creator-mint-energy" aria-hidden="true">
@@ -1076,6 +1076,7 @@ import {
 
 const NFT_PRICE_USD = 1.00;
 let mintFeePreview=null;
+let creatorDisplayRate=null,creatorPricePending=null;
 const mintSolText=lamports=>Number.isSafeInteger(lamports)&&lamports>0?(lamports/1e9).toFixed(9).replace(/0+$/,'').replace(/\.$/,'')+' SOL':'— SOL';
 const EDIT_PRICE_USD = 0.75;
 const BURN_PRICE_USD = 3.00;
@@ -1317,6 +1318,7 @@ function showScreen(screen) {
   placeUpgradeControls(screen === "workspace" && upgrading);
   $("editorTitle").textContent = loadingVCard ? "LOAD NFT — CHOOSE TEAM" : upgrading && screen === "workspace" ? "UPGRADE VCARD" : "VCARD CREATION";
   $("editorLevel").textContent = "LEVEL " + String(upgrading && job?.data ? job.data.level : 1).padStart(2,"0");
+  if(screen==="upgrade-intro"||screen==="burn")void loadCreatorPriceDisplay();
 }
 
 function placeUpgradeControls(enabled) {
@@ -1433,11 +1435,35 @@ function paintMintPrice(lamports) {
   usd.textContent="≈ $1.00 USD";
   $("mintButton").append(usd);
 }
+function paintCreatorPrice(element,label,lamports,usd){
+  paintMoney(element,label+" · "+mintSolText(lamports),true);
+  const small=document.createElement("small");
+  small.style.cssText="display:block;font-size:.72em;font-weight:normal";
+  small.textContent="≈ $"+usd.toFixed(2)+" USD";
+  element.append(small);
+}
+function creatorPreviewLamports(usd){
+  return creatorDisplayRate?Math.ceil(usd/creatorDisplayRate*1e9):null;
+}
+function renderCreatorPriceDisplay(price){
+  if(Number.isFinite(price)&&price>0)creatorDisplayRate=price;
+  document.querySelectorAll("[data-creator-price]").forEach(node=>{
+    node.textContent=mintSolText(creatorPreviewLamports(Number(node.dataset.creatorPrice)));
+  });
+  if(minted&&editMode&&!pendingOperation&&!$("applyButton").hidden)
+    paintCreatorPrice($("applyButton"),"CONFIRM "+editLabel(editMode),creatorPreviewLamports(EDIT_PRICE_USD),EDIT_PRICE_USD);
+}
+async function loadCreatorPriceDisplay(){
+  if(creatorDisplayRate){renderCreatorPriceDisplay();return;}
+  if(!creatorPricePending)creatorPricePending=quoteMintFee().catch(error=>console.warn("Price display:",error)).finally(()=>{creatorPricePending=null;});
+  await creatorPricePending;
+}
 async function quoteMintFee(){
   const client=await vhouseClient();
   const {data,error}=await client.functions.invoke("sol-price",{method:"GET"});
   const price=Number(data?.usd);
   if(error||!Number.isFinite(price)||price<=0)throw Error("SOL/USD quote unavailable.");
+  renderCreatorPriceDisplay(price);
   return Math.ceil(NFT_PRICE_USD/price*1e9);
 }
 async function refreshMintPrice(){
@@ -3335,6 +3361,7 @@ function showPostMintUI() {
   $("postMint").hidden = false;
   $("editorActions").hidden = true;
   $("mintAddressInput").value = job.mint.publicKey.toBase58();
+  void loadCreatorPriceDisplay();
   lock(false);
 }
 
@@ -3382,7 +3409,7 @@ function setEditMode(mode) {
   $("customModeButton").classList.toggle("active",mode === "customize");
   $("effectGrid").hidden = mode !== "customize";
   $("applyButton").hidden = false;
-  paintMoney($("applyButton"),mode === "update" ? "CONFIRM UPGRADE · $0.75" : "CONFIRM CUSTOMIZE · $0.75",true);
+  paintCreatorPrice($("applyButton"),"CONFIRM "+editLabel(mode),creatorPreviewLamports(EDIT_PRICE_USD),EDIT_PRICE_USD);
   $("operationNote").textContent = mode === "update"
     ? (upgrading ? "Edit team, name, image or description below, then confirm the paid UPGRADE." : "Edit team, name, image or description above, then confirm the paid UPGRADE.")
     : (upgrading ? "Select a visual effect, then confirm the paid CUSTOMIZE at the bottom of the editor." : "Select a visual effect below, then confirm the paid CUSTOMIZE.");
@@ -3677,6 +3704,8 @@ $("applyButton").onclick = async () => {
     }
     data.level = Number(job.data.level || 1) + 1;
     const quote = await getEditQuote();
+    renderCreatorPriceDisplay(quote.solUSD);
+    paintCreatorPrice($("applyButton"),"CONFIRM "+editLabel(editMode),quote.total,EDIT_PRICE_USD);
     // Upload current full card so visible changes match the on-chain JSON.
     const png = await makePNG(data);
     const sourceChanged = data.image !== job.data.image ||
@@ -3714,8 +3743,7 @@ $("applyButton").onclick = async () => {
         const failure = await getFailure(pendingOperation.signature);
         if (failure) {
           pendingOperation = null;
-          paintMoney($("applyButton"),editMode === "update"
-            ? "CONFIRM UPGRADE · $0.75" : "CONFIRM CUSTOMIZE · $0.75",true);
+          paintCreatorPrice($("applyButton"),"CONFIRM "+editLabel(editMode),creatorPreviewLamports(EDIT_PRICE_USD),EDIT_PRICE_USD);
         }
       } catch (_) {}
     }
@@ -4020,7 +4048,7 @@ $("upgradeIntroContinueButton").onclick = async () => {
     minted = true;
     receiptLink("receiptMint","mintPending","mintDetail",mintURL(),mint.toBase58());
     showIPFSResult(job.imageURI,job.uri);
-    $("operationNote").textContent = "Select UPGRADE to edit team, name, image or description, or CUSTOMIZE to apply a card effect. Each costs $0.75: a $0.50 VHouse service fee and a $0.25 SOL deposit into this NFT, recoverable through VHouse BURN.";
+    $("operationNote").textContent = "Select UPGRADE to edit team, name, image or description, or CUSTOMIZE to apply a card effect. The SOL fee includes the VHouse service fee and a deposit into this NFT, recoverable through VHouse BURN.";
     showPostMintUI();
     showScreen("workspace");
     renderCard($("vcardHost"),cardData());
@@ -4070,12 +4098,13 @@ function burnPriceText(selection,networkLamports) {
   const netLamports = totalLamports - selection.recoveredLamports;
   const target = $("burnPrice");
   target.replaceChildren();
-  burnLine(target,"VHouse burn fee","$3.00 (" + burnSOL(feeLamports) + ")","tag-fee");
+  renderCreatorPriceDisplay(selection.solUSD);
+  paintCreatorPrice($("burnSubmitButton"),"BURN VCARD",feeLamports,BURN_PRICE_USD);
+  burnLine(target,"VHouse burn fee",burnSOL(feeLamports) + " (≈ $3.00 USD)","tag-fee");
   burnLine(target,"Solana network fee",burnSOL(networkLamports),"tag-fee");
-  burnLine(target,"TOTAL TO PAY","$" + totalUSD.toFixed(4) + " (" + burnSOL(totalLamports) + ")","tag-fee");
+  burnLine(target,"TOTAL TO PAY",burnSOL(totalLamports)+" (≈ $"+totalUSD.toFixed(4)+" USD)","tag-fee");
   burnLine(target,"SOL RETURNED FROM NFT",burnSOL(selection.recoveredLamports),"tag-balance");
-  burnLine(target,"NET WALLET COST","$" + (netLamports / 1e9 * selection.solUSD).toFixed(4) +
-    " (" + burnSOL(netLamports) + ")","tag-balance");
+  burnLine(target,"NET WALLET COST",burnSOL(netLamports)+" (≈ $"+(netLamports / 1e9 * selection.solUSD).toFixed(4)+" USD)","tag-balance");
 }
 
 async function burnExchangeRate() {
@@ -4242,7 +4271,7 @@ $("burnSubmitButton").onclick = async () => {
           status?.confirmationStatus === "finalized") {
         burnNotice("VCARD SUCCESSFULLY BURNED. Recovered " +
           burnSOL(burnSelection.recoveredLamports) +
-          ". VHouse received the $3.00 service fee.");
+          ". VHouse received "+burnSOL(burnSelection.feeLamports)+" (≈ $3.00 USD) as the service fee.");
         $("burnReview").hidden = true;
         window.dispatchEvent(new CustomEvent("vhouse:vcard-updated",{
           detail:{mintAddress:burnSelection.mint.toBase58()}
