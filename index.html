@@ -688,7 +688,7 @@ const journeyWindow = journeyOverlay.querySelector(".journey-window");
 const journeyWalletPanel = document.getElementById("journeyConnectedWallet");
 const journeyWalletAddress = document.getElementById("journeyWalletAddress");
 
-async function updateJourneyWallet(){
+async function updateJourneyWallet(startup=false){
   const auth=window.VHouseAuth;
   if(!auth){journeyWalletPanel.hidden=true;return;}
   try{
@@ -696,7 +696,8 @@ async function updateJourneyWallet(){
     const user=auth.getUser?.();
     if(!user){journeyWalletPanel.hidden=true;return;}
     // The wallet linked to this VHouse account persists across page navigation.
-    const {data,error}=await auth.getClient().from("vhouse_accounts")
+    const preloaded=startup?auth.getStartupData()?.account:null;
+    const {data,error}=preloaded?{data:preloaded,error:null}:await auth.getClient().from("vhouse_accounts")
       .select("wallet_address").eq("id",user.id).maybeSingle();
     if(error)throw error;
     if(auth.getUser?.()?.id!==user.id)return;
@@ -714,7 +715,7 @@ async function updateJourneyWallet(){
 }
 
 window.addEventListener("load",()=>{
-  void updateJourneyWallet();
+  void updateJourneyWallet(true);
   window.VHouseAuth?.subscribe?.(()=>void updateJourneyWallet());
   const phantom=window.phantom?.solana||window.solana;
   if(phantom?.isPhantom && typeof phantom.on==="function"){
