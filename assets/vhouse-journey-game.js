@@ -307,6 +307,31 @@ function journeyPaymentStatus(message){
 }
 const JOURNEY_STAGE_CENTS=[15,15,25,45,55,65,75,75,95,100];
 const journeyStagePrice=id=>"$"+(JOURNEY_STAGE_CENTS[Number(id)-1]/100).toFixed(2);
+let journeyDisplaySolPrice=null,journeyDisplayPricePending=null;
+const journeySolText=lamports=>Number.isSafeInteger(lamports)&&lamports>0?(lamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"— SOL";
+function paintJourneyEntryPrice(stageId,lamports){
+  const button=$("startButton");
+  button.textContent="START JOURNEY · "+journeySolText(lamports);
+  const usd=document.createElement("small");
+  usd.style.cssText="display:block;font-size:.72em;font-weight:normal";
+  usd.textContent="≈ "+journeyStagePrice(stageId)+" USD";
+  button.append(usd);
+}
+function refreshJourneyPriceLabel(){
+  const mission=state.mission,stage=stageById(selectedStage);
+  if(currentScreen!=="setup"||startingJourney||mission&&["running","ready"].includes(mission.status)||itemControl("useStageTicket")?.checked||!validStage(stage))return;
+  paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?Math.ceil(JOURNEY_STAGE_CENTS[stage.id-1]/100/journeyDisplaySolPrice*1e9):null);
+}
+function loadJourneyDisplayPrice(){
+  if(journeyDisplaySolPrice||journeyDisplayPricePending)return;
+  const api=window.VHouseMarketData;
+  if(!api)return;
+  const cached=api.create({sessionCache:true}).displayPrice(api.assets.find(a=>a.native));
+  if(Number.isFinite(cached)&&cached>0){journeyDisplaySolPrice=cached;refreshJourneyPriceLabel();return;}
+  journeyDisplayPricePending=api.solPrice().then(price=>{
+    if(Number.isFinite(price)&&price>0){journeyDisplaySolPrice=price;refreshJourneyPriceLabel();}
+  }).catch(error=>console.warn("Journey price display:",error)).finally(()=>{journeyDisplayPricePending=null;});
+}
 const JOURNEY_TREASURY="CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK";
 const JOURNEY_MEMO_PROGRAM="MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const managedPending=new Set();
@@ -761,11 +786,12 @@ function renderStageInfo(){
       :(!assigned&&store)
         ?"Assign a VCard before starting."
         :"";
-  $("startButton").textContent=pending
-    ?(mission.status==="ready"?"VIEW RESULTS":"VIEW JOURNEY")
-    :(itemControl("useStageTicket")?.checked
-      ?"START JOURNEY · STAGE TICKET"
-      :"START JOURNEY · "+(validStage(stage)?journeyStagePrice(stage.id):""));
+  if(pending)$("startButton").textContent=mission.status==="ready"?"VIEW RESULTS":"VIEW JOURNEY";
+  else if(itemControl("useStageTicket")?.checked)$("startButton").textContent="START JOURNEY · STAGE TICKET";
+  else if(validStage(stage)){
+    paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?Math.ceil(JOURNEY_STAGE_CENTS[stage.id-1]/100/journeyDisplaySolPrice*1e9):null);
+    loadJourneyDisplayPrice();
+  }else $("startButton").textContent="START JOURNEY";
   $("startButton").disabled=!pending&&(!validStage(stage)||!!locked||
     (!!store&&!assigned));
 }
@@ -972,7 +998,8 @@ async function payJourneyEntry(mission){
     }));
     tx.feePayer=owner;
     tx.recentBlockhash=latest.blockhash;
-    $("setupStatus").textContent="Approve "+journeyStagePrice(mission.stageId)+" Journey entry ("+(quote.lamports/1e9).toFixed(9)+" SOL) in Phantom.";
+    paintJourneyEntryPrice(mission.stageId,quote.lamports);
+    $("setupStatus").textContent="Approve "+journeySolText(quote.lamports)+" Journey entry (≈ "+journeyStagePrice(mission.stageId)+" USD) in Phantom.";
     const receipt=await phantom.signAndSendTransaction(tx,{
       skipPreflight:false,preflightCommitment:"confirmed"
     });
