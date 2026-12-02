@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Mirror — VHouse</title>
+<script src="assets/vhouse-entry.js"></script>
+<link rel="stylesheet" href="assets/vhouse-layout.css">
+<link rel="stylesheet" href="assets/vhouse-buttons.css">
+<link rel="stylesheet" href="assets/vhouse-player.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+[hidden]{display:none!important}
+.mirror-stage{overflow:hidden;border:1px solid #bc9357;background:radial-gradient(ellipse at top,#30143f,#10091d 65%,#08060d);color:#ffe6b0;user-select:none}
+.mirror-body{position:absolute;inset:1.5% 3%;display:flex;flex-direction:column;gap:.65cqw;min-height:0}
+.mirror-title{position:relative;flex:0 0 3cqw;display:flex;justify-content:center;align-items:center}
+.mirror-title h1{font:900 2.1cqw Georgia,serif;letter-spacing:.22em;color:#f4d18a}
+.mirror-title .back-button{position:absolute;left:0;top:50%;transform:translateY(-50%);padding:.45cqw .9cqw}
+.mirror-header{position:relative;flex:0 0 10.4cqw;border:1px solid #a67a43;border-radius:.5cqw;background:#100b19}
+.mirror-header .vhouse-player-hud{inset:0;width:100%;height:100%;align-items:flex-start;justify-content:center;container-type:inline-size;padding:0 1.2cqw}
+.mirror-header .vhouse-player-hud .vhouse-player{width:10%;max-height:100%}
+.mirror-header .vhouse-player[data-full-header] .vhouse-player-account{left:112%;top:50%;transform:translateY(-50%);width:760%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55cqw;font:800 1.1cqw/1.2 Arial,sans-serif}
+.mirror-header .vhouse-player[data-full-header] .vhouse-player-account[hidden]{display:none}
+.mirror-header .vhouse-player[data-full-header] :is(.vhouse-player-account-box,.vhouse-player-rewards-box){padding:.65cqw .85cqw;border-width:1px;border-radius:.4cqw;box-shadow:0 0 .6cqw #0009,inset 0 0 .65cqw #9b5ccc18}
+.mirror-header .vhouse-player[data-full-header] .vhouse-player-login{font:700 1.12cqw/1.2 Arial,sans-serif;margin-bottom:.3cqw}
+.mirror-header .vhouse-player[data-full-header] :is(.vhouse-player-cash,.vhouse-player-rewards-box){gap:.6cqw}
+.mirror-header .vhouse-player[data-full-header] .vhouse-player-gain{right:.6cqw;font-size:1cqw}
+.mirror-header .vhouse-player-status,.mirror-header .vhouse-placeholder-status{font-size:.85cqw}
+.mirror-header .vhouse-placeholder-panel{font-size:1.05cqw;width:27cqw;max-width:none}
+.mirror-links{display:flex;align-items:center;justify-content:center;gap:.7cqw;flex:0 0 3.1cqw}
+.mirror-button{display:flex;align-items:center;justify-content:center;border:1px solid #bc9357;border-radius:.45cqw;background:linear-gradient(#50334a,#1c102a);color:#ffe5b0;padding:.55cqw 1.2cqw;text-decoration:none;white-space:nowrap;font:800 1.06cqw Arial,sans-serif;letter-spacing:.06em;cursor:pointer}
+.mirror-button:hover:not(:disabled),.mirror-button:focus-visible{border-color:#ffe4a2;box-shadow:0 0 .65cqw #bc7bff88}
+.mirror-button:disabled{opacity:.48;cursor:default}
+.mirror-deck{flex:1;min-height:0;display:flex;flex-direction:column;gap:.4cqw;padding:.5cqw .85cqw;border:1px solid #9b7540;border-radius:.5cqw;background:linear-gradient(145deg,#241134,#100b18)}
+.mirror-deck-label{display:flex;align-items:center;justify-content:space-between;flex:none;color:#ffe6b0;font:900 1.18cqw/1.1 Arial,sans-serif;letter-spacing:.1em}
+.mirror-deck-label span{font-size:1cqw;color:#c3a16b}
+.mirror-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.4cqw;align-items:center;justify-items:center;flex:1;min-height:0;width:66%;margin:auto}
+.mirror-slot{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.4cqw;height:100%;min-height:0;max-width:100%;aspect-ratio:415/601;overflow:hidden;padding:0;border:1px solid #997446;border-radius:.4cqw;background:radial-gradient(ellipse,#29183d,#100b18);color:#ffe5b0;cursor:pointer}
+.mirror-slot:hover:not(:disabled),.mirror-slot:focus-visible{border-color:#ffe4a2;box-shadow:0 0 .8cqw #bc7bff88}
+.mirror-slot:disabled{cursor:default}
+.mirror-slot .slot-number{position:absolute;top:.35cqw;left:.4cqw;z-index:2;color:#e3c289;font:700 .8cqw Arial,sans-serif;text-shadow:0 1px 3px #000}
+.mirror-slot .slot-plus{font:400 2.1cqw Arial,sans-serif;color:#c7a067}
+.mirror-slot .slot-empty{font:700 .72cqw Arial,sans-serif;letter-spacing:.1em;color:#b7a3b9}
+.mirror-slot img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.mirror-slot .slot-name{font:800 .95cqw Arial,sans-serif;overflow-wrap:anywhere;text-align:center;padding:.3cqw}
+.mirror-picker{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:#000b}
+.mirror-picker-panel{width:78%;height:76%;display:flex;flex-direction:column;gap:1cqw;padding:1.2cqw;border:1px solid #c29a5d;border-radius:.6cqw;background:#1a1028}
+.mirror-picker-head,.mirror-picker-controls{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
+.mirror-picker-head h2{font:900 1.5cqw Arial,sans-serif;letter-spacing:.1em}
+.mirror-choices{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8cqw;align-items:center;justify-items:center}
+.mirror-choice{height:100%;max-height:24cqw;min-height:0;max-width:100%;display:flex;flex-direction:column;gap:.4cqw;align-items:center;justify-content:center;padding:.4cqw;border:1px solid #bc9357;border-radius:.4cqw;background:#241334;color:#ffe6b0;cursor:pointer}
+.mirror-choice:hover,.mirror-choice:focus-visible{border-color:#ffe4a2;box-shadow:0 0 .7cqw #bc7bff88}
+.mirror-choice img{width:100%;min-height:0;flex:1;object-fit:contain}
+.mirror-choice span{font:800 .95cqw Arial,sans-serif;overflow-wrap:anywhere;text-align:center}
+.mirror-picker-controls{font:700 1cqw Arial,sans-serif}
+.mirror-message{font:700 1.05cqw Arial,sans-serif;text-align:center;flex:none;color:#cdb8d6}
+</style>
+</head>
+<body>
+<div class="rotate-screen">
+  <div class="rotate-icon">↻</div>
+  <h2>Rotate Your Phone</h2>
+  <p>Please turn your device sideways to play.</p>
+</div>
+<main class="game-container">
+  <div class="map-container mirror-stage">
+    <div class="mirror-body">
+      <header class="mirror-title">
+        <a class="vhouse-btn back-button" href="./VCloset.html">← BACK</a>
+        <h1>PLAYER MIRROR</h1>
+      </header>
+      <section class="mirror-header" aria-label="Player information">
+        <aside class="vhouse-player-hud shop-player-hud">
+          <div data-vhouse-player data-full-header role="img" aria-label="Active VCard"></div>
+        </aside>
+      </section>
+      <nav class="mirror-links" aria-label="Player Mirror shortcuts">
+        <a class="vhouse-btn mirror-button" href="./VCloset.html">CLOSET</a>
+        <button class="vhouse-btn mirror-button" type="button" disabled>BATTLE ROAD SHOP</button>
+        <button class="vhouse-btn mirror-button" type="button" disabled>BATTLE ROAD</button>
+        <a class="vhouse-btn mirror-button" href="./index.html">GO OUTSIDE</a>
+      </nav>
+      <section class="mirror-deck" aria-labelledby="offensiveTitle">
+        <h2 class="mirror-deck-label" id="offensiveTitle">OFFENSIVE DECK <span id="offensiveCount">0/5</span></h2>
+        <div class="mirror-slots" id="offensiveSlots"></div>
+      </section>
+      <section class="mirror-deck" aria-labelledby="defensiveTitle">
+        <h2 class="mirror-deck-label" id="defensiveTitle">DEFENSIVE DECK <span id="defensiveCount">0/5</span></h2>
+        <div class="mirror-slots" id="defensiveSlots"></div>
+      </section>
+      <p id="mirrorMessage" class="mirror-message" role="status" hidden></p>
+    </div>
+    <div id="mirrorPicker" class="mirror-picker" hidden>
+      <section class="mirror-picker-panel" role="dialog" aria-modal="true" aria-labelledby="mirrorPickerTitle">
+        <header class="mirror-picker-head">
+          <h2 id="mirrorPickerTitle">SELECT VCARD</h2>
+          <button class="mirror-button" id="mirrorClose" type="button" aria-label="Close">✕</button>
+        </header>
+        <div class="mirror-choices" id="mirrorChoices"></div>
+        <p id="mirrorEmpty" class="mirror-message" hidden>NO VCARDS IN YOUR CLOSET</p>
+        <div class="mirror-picker-controls">
+          <button class="mirror-button" id="mirrorPrev" type="button">‹ PREV</button>
+          <span id="mirrorPages"></span>
+          <button class="mirror-button" id="mirrorNext" type="button">NEXT ›</button>
+          <button class="mirror-button" id="mirrorClear" type="button">CLEAR SLOT</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="assets/vhouse-public-config.js"></script>
+<script src="assets/vhouse-auth.js"></script>
+<script src="assets/vhouse-scrap-stats.js"></script>
+<script src="assets/vhouse-amalie-stats.js"></script>
+<script src="assets/vhouse-cards.js"></script>
+<script src="assets/vhouse-vcard.js"></script>
+<script src="assets/vhouse-player.js"></script>
+<script>
+(()=>{
+  "use strict";
+  const auth=window.VHouseAuth,store=window.VHouseCardStore;
+  const $=id=>document.getElementById(id);
+  const decks={offensive:Array(5).fill(null),defensive:Array(5).fill(null)};
+  let playerId=null,selected=null,page=0;
+  const collection=()=>playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId?store.getCards():[];
+  const available=()=>Boolean(playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId);
+  function paintCard(host,card){
+    if(typeof card.image==="string"&&/^(https?:\/\/|blob:|data:image\/(?:svg\+xml|jpeg|png|webp|gif))/i.test(card.image)){
+      const img=document.createElement("img");
+      img.src=card.image;img.alt=card.name||"VCard";img.draggable=false;
+      host.append(img);
+    }else{
+      const label=document.createElement("span");label.className="slot-name";
+      label.textContent=card.name||"VCard";host.append(label);
+    }
+  }
+  function render(){
+    const cards=collection();
+    for(const [kind,deck] of Object.entries(decks)){
+      const row=$(kind+"Slots");row.replaceChildren();
+      $(kind+"Count").textContent=deck.filter(id=>cards.some(card=>String(card.id)===id)).length+"/5";
+      deck.forEach((id,index)=>{
+        const card=cards.find(c=>String(c.id)===id);
+        const slot=document.createElement("button");slot.type="button";slot.className="mirror-slot";
+        slot.disabled=!available();
+        slot.setAttribute("aria-label",kind+" slot "+(index+1)+": "+(card?.name||"empty"));
+        const number=document.createElement("span");number.className="slot-number";number.textContent=String(index+1).padStart(2,"0");
+        slot.append(number);
+        if(card)paintCard(slot,card);
+        else{
+          const plus=document.createElement("span");plus.className="slot-plus";plus.textContent="+";
+          const empty=document.createElement("span");empty.className="slot-empty";empty.textContent="EMPTY";
+          slot.append(plus,empty);
+        }
+        slot.addEventListener("click",()=>openPicker(kind,index));row.append(slot);
+      });
+    }
+  }
+  function closePicker(){
+    selected=null;$("mirrorPicker").hidden=true;
+  }
+  function openPicker(kind,index){
+    if(!available())return;
+    selected={kind,index};page=0;
+    $("mirrorPickerTitle").textContent=kind.toUpperCase()+" DECK · SLOT "+(index+1);
+    $("mirrorPicker").hidden=false;renderChoices();
+    $("mirrorClose").focus();
+  }
+  function renderChoices(){
+    if(!selected||!available()){closePicker();return;}
+    const cards=collection(),pages=Math.max(1,Math.ceil(cards.length/5));
+    page=Math.min(page,pages-1);
+    $("mirrorChoices").replaceChildren();
+    $("mirrorEmpty").hidden=cards.length!==0;
+    $("mirrorPrev").disabled=page===0;$("mirrorNext").disabled=page===pages-1;
+    $("mirrorPages").textContent=(page+1)+" / "+pages;
+    $("mirrorClear").disabled=!decks[selected.kind][selected.index];
+    for(const card of cards.slice(page*5,page*5+5)){
+      const button=document.createElement("button");button.type="button";button.className="mirror-choice";
+      button.setAttribute("aria-label","Assign "+(card.name||"VCard"));
+      paintCard(button,card);
+      button.addEventListener("click",()=>{
+        if(!selected||!available()||!collection().some(c=>String(c.id)===String(card.id)))return;
+        decks[selected.kind][selected.index]=String(card.id);
+        closePicker();render();
+      });
+      $("mirrorChoices").append(button);
+    }
+  }
+  $("mirrorClose").onclick=closePicker;
+  $("mirrorPrev").onclick=()=>{if(page>0){page--;renderChoices();}};
+  $("mirrorNext").onclick=()=>{page++;renderChoices();};
+  $("mirrorClear").onclick=()=>{
+    if(!selected||!available())return;
+    decks[selected.kind][selected.index]=null;
+    closePicker();render();
+  };
+  $("mirrorPicker").addEventListener("click",event=>{if(event.target===$("mirrorPicker"))closePicker();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("mirrorPicker").hidden)closePicker();});
+  function accountChanged(user){
+    const id=user?.id||null;
+    if(id!==playerId){
+      playerId=id;decks.offensive.fill(null);decks.defensive.fill(null);closePicker();
+    }
+    render();
+  }
+  auth.subscribe(accountChanged);
+  store.subscribe(()=>{render();if(selected)renderChoices();});
+  render();
+  auth.ready.then(()=>accountChanged(auth.getUser())).catch(error=>{
+    $("mirrorMessage").hidden=false;$("mirrorMessage").textContent="PLAYER DATA UNAVAILABLE";
+    console.error("Player Mirror:",error);
+  });
+})();
+</script>
+</body>
+</html>
