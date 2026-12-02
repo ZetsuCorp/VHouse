@@ -55,6 +55,7 @@
   function getLoginIdentity() {
     const user=currentUser;
     if (!user) return "";
+    if (user.app_metadata?.zetsu_infinity_id) return user.app_metadata.zetsu_display_name || "Zetsu Auth";
     const stored=readLoginRecord(LOGIN_METHOD_KEY);
     const providers=(user.identities||[]).map(identity=>identity.provider);
     const provider=stored?.userId===user.id ? stored.provider :
@@ -92,7 +93,7 @@
     const name=user.user_metadata?.global_name||user.user_metadata?.preferred_username||
       user.user_metadata?.user_name||user.user_metadata?.name||null;
     const updates={
-      ...(user.email?{email:user.email}:{}),
+      ...(user.email&&!user.app_metadata?.zetsu_infinity_id?{email:user.email}:{}),
       ...(getDiscordId(user)?{discord_id:getDiscordId(user)}:{}),
       ...(!existing?.username?{username:name||user.email?.split("@")[0]||"VHouse Player"}:{}),
       ...(!existing?.display_name&&name?{display_name:name}:{})
@@ -138,7 +139,50 @@
     const u=await refresh();
     return u?{authenticated:true,user:u}:null;
   }
+  function signInZetsu(){
+    const connector=window.ZInfinityAuth;
+    if(!connector)return Promise.reject(Error("Zetsu Auth unavailable."));
+    return new Promise((resolve,reject)=>{
+      let timer=null, accepting=false, settled=false;
+      const finish=(error,value)=>{
+        if(settled)return;
+        settled=true;clearInterval(timer);
+        if(error)reject(error);else resolve(value);
+      };
+      try{
+        connector.init({client_id:"VHouse",callback:async event=>{
+          if(settled||accepting)return;
+          if(event.type==="ZAUTH_ERROR"){finish(Error(event.error||"Zetsu authentication failed."));return;}
+          if(event.type!=="ZAUTH_SUCCESS")return;
+          accepting=true;clearInterval(timer);
+          try{
+            await ready;
+            const response=await fetch(SUPABASE_URL+"/functions/v1/vhouse-zetsu-auth",{
+              method:"POST",headers:{"Content-Type":"application/json",apikey:KEY},
+              body:JSON.stringify({token:event.token})
+            });
+            const data=await response.json();
+            if(!response.ok||!data.access_token||!data.refresh_token)throw Error(data.error||"VHouse session exchange failed.");
+            const result=await client.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+            if(result.error||!result.data.user)throw result.error||Error("VHouse session unavailable.");
+            currentUser=result.data.user;
+            await syncProfile(currentUser);
+            notify();
+            finish(null,{authenticated:true,user:currentUser});
+          }catch(error){finish(error);}
+        }});
+        if(!connector.open()){finish(Error("Allow popups to open Zetsu Auth."));return;}
+        timer=setInterval(()=>{
+          if(connector.popup?.closed&&!accepting){
+            // The connector closes the popup only after verification and before invoking its callback.
+            finish(Error("Zetsu sign-in was closed."));
+          }
+        },500);
+      }catch(error){finish(error);}
+    });
+  }
   async function signIn(provider,options={}){
+    if(provider==="zetsu")return signInZetsu();
     await ready;
     const existing=await refresh();
     if(provider==="discord"){

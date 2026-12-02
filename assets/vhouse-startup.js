@@ -121,8 +121,14 @@
     $("authConnected").hidden = false;
     $("authConnected").textContent = [discordLinked ? "Discord connected" : "",
       emailLinked ? "Email connected" : ""].filter(Boolean).join(" • ") || "Account connected";
+    $("zetsuLogin").hidden = true;
     $("discordLogin").hidden = Boolean(discordLinked);
     $("emailLogin").hidden = Boolean(emailLinked);
+    if (user?.app_metadata?.zetsu_infinity_id) {
+      $("authConnected").textContent = "Zetsu Auth connected";
+      $("discordLogin").hidden = true;
+      $("emailLogin").hidden = true;
+    }
     if (!discordLinked) $("discordLogin").textContent = "LINK DISCORD";
     if (!emailLinked) $("emailLogin").textContent = "LINK EMAIL";
   }
@@ -207,6 +213,8 @@
     $("authConnected").hidden = true;
     $("discordLogin").hidden = false;
     $("emailLogin").hidden = false;
+    $("zetsuLogin").hidden = false;
+    $("zetsuLogin").disabled = !authAdapter?.signIn || !window.ZInfinityAuth;
     $("startupEmailForm").hidden = true;
     for (const [provider,id] of [["discord","discordLogin"],["email","emailLogin"]]) {
       const button = $(id);
@@ -234,7 +242,7 @@
         }
       }
     }
-    status.textContent = "Sign in with Discord or Email to continue.";
+    status.textContent = "Sign in with Discord, Email or Zetsu Auth to continue.";
   }
   async function signIn(provider, options={}) {
     if (!authAdapter?.signIn) return;
@@ -353,6 +361,10 @@
 
   $("versionRetry").addEventListener("click", () => window.location.reload());
   $("discordLogin").addEventListener("click", () => signIn("discord"));
+  $("zetsuLogin").addEventListener("click", () => {
+    $("startupEmailForm").hidden = true;
+    void signIn("zetsu");
+  });
   $("emailLogin").addEventListener("click", () => {
     $("startupEmailForm").hidden = !$("startupEmailForm").hidden;
     if (!$("startupEmailForm").hidden) $("startupEmail").focus();
