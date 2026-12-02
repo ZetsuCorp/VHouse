@@ -71,6 +71,7 @@ html, body {
   pointer-events: none;
 }
 .back-button { position:absolute; left:1.5%; top:50%; transform:translateY(-50%); z-index:10; }
+.back-button.player-mirror-button { left:auto; top:auto; right:1.5%; bottom:1.5%; transform:none; white-space:nowrap; }
 /* Three centered VCard frames, independent of the background sizing. */
 .closet-showcase {
   position: absolute;
@@ -246,6 +247,7 @@ html, body {
     <div id="closetMessage" class="vhouse-message--game" aria-live="polite" data-vhouse-message
       data-header="VCARD CLOSET" data-title="VCard Closet" data-info="Finished VCards and outfits are displayed here."></div>
     <a class="vhouse-btn back-button" href="./Vhouse.html">← BACK</a>
+    <a class="vhouse-btn back-button player-mirror-button" href="./PlayerMirror.html">PLAYER MIRROR</a>
   </div>
 </main>
 
