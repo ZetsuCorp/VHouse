@@ -123,3 +123,61 @@ html, body { margin:0; padding:0; }
   .startup-status { margin:.3cqw 0; }
 }
 @media (prefers-reduced-motion:reduce) { .startup-spinner { animation:none; } }
+
+/* Signature Infinity Auth button — other startup actions remain unchanged. */
+.startup-screen[data-stage="auth"] .startup-zetsu-auth {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 82%;
+  gap:1cqw;
+  margin-top:.65cqw;
+  padding:.85cqw 1.25cqw;
+  min-height:4.8cqw;
+  overflow:hidden;
+  border:1px solid #ffe3a2;
+  border-radius:.65cqw;
+  background:linear-gradient(110deg,#1b102e,#39125a 45%,#160d29);
+  color:#fff0c8;
+  font-size:clamp(9px,1.4cqw,20px);
+  letter-spacing:.16em;
+  text-shadow:0 0 .65cqw #cf9bff;
+  box-shadow:0 0 1cqw #e8ac5055,inset 0 0 1cqw #7f37bd55;
+}
+.startup-zetsu-auth::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(110deg,transparent 20%,#b14cff38 40%,#e0b5ff66 49%,#7925cf44 57%,transparent 75%);
+  background-size:260% 100%;
+  animation:zetsu-auth-energy 5s linear infinite;
+}
+.startup-zetsu-auth:not(:disabled) {
+  animation:zetsu-auth-gold 3.6s ease-in-out infinite;
+}
+.startup-zetsu-auth img {
+  width:3.2cqw;
+  height:3.2cqw;
+  object-fit:contain;
+  flex-shrink:0;
+  filter:drop-shadow(0 0 .5cqw #ffe0a0);
+}
+.startup-screen[data-stage="auth"] .startup-zetsu-auth:hover:not(:disabled) {
+  background:linear-gradient(110deg,#28123e,#512077 45%,#27133d);
+}
+.startup-zetsu-auth:disabled::before { animation:none; opacity:0; }
+@keyframes zetsu-auth-energy {
+  from { background-position:150% 0; }
+  to { background-position:-150% 0; }
+}
+@keyframes zetsu-auth-gold {
+  0%,100% { border-color:#b88742; box-shadow:0 0 .65cqw #e8ac5044,inset 0 0 .8cqw #8d41d04d; }
+  50% { border-color:#fff0bc; box-shadow:0 0 1.3cqw #ffd37d88,inset 0 0 1.25cqw #ad55ef77; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .startup-zetsu-auth:not(:disabled),.startup-zetsu-auth::before { animation:none; }
+}
