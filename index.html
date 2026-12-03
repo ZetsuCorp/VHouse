@@ -76,6 +76,8 @@ html, body {
   overflow: hidden;
 }
 
+.back-button.battle-road-button { position:absolute; left:1.5%; top:50%; transform:translateY(-50%); z-index:10; white-space:nowrap; }
+
 /* RESPONSIVE MAP */
 .map-container {
   position: relative;
@@ -603,6 +605,8 @@ html, body {
       <div data-vhouse-player data-full-header role="img" aria-label="Active VCard"></div>
       <div data-vhouse-info aria-live="polite"></div>
     </aside>
+
+    <a class="vhouse-btn back-button battle-road-button" href="./BattleRoad.html">BATTLE ROAD</a>
 
     <a id="townMarketTicker" href="./VMarketDex.html" aria-label="VHouse Market DEX live ticker" hidden>
       <span class="ticker-track"><span class="ticker-group"></span><span class="ticker-group" aria-hidden="true"></span></span>
