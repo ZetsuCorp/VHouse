@@ -4,8 +4,12 @@
   const auth = window.VHouseAuth;
   if (!map || !auth) return;
 
-  // Pick one of the two sidewalk paths once per page load.
-  const zones = [
+  // Keep the town's paths unchanged; the shop has its own floor paths.
+  const shop = map.dataset.npcLocation === "battle-road-shop";
+  const zones = shop ? [
+    { min: 16.7, max: 82.9, y: 77 },
+    { min: 16.7, max: 82.9, y: 86 }
+  ] : [
     { min: 12, max: 37, y: 80.5 },
     { min: 64, max: 89, y: 81 }
   ];
@@ -261,7 +265,7 @@
     reconcile();
     client = auth.getClient();
     if (!client) return;
-    const room = client.channel("vhouse_population", {
+    const room = client.channel(shop ? "vhouse_population_battle_road_shop" : "vhouse_population", {
       config: { presence: { key: player.player_id } }
     });
     channel = room;
