@@ -59,6 +59,7 @@
 .mirror-choice.is-center{height:100%;opacity:1;border-color:#f3cf85;box-shadow:0 0 1.6cqw #c28aff66}
 .mirror-choice:hover,.mirror-choice:focus-visible{opacity:1;border-color:#ffe4a2;box-shadow:0 0 .7cqw #bc7bff88}
 .mirror-choice[hidden]{display:none!important}
+.mirror-assignment{position:absolute;z-index:2;top:.35cqw;left:50%;transform:translateX(-50%);padding:.22cqw .45cqw;border:1px solid #bc9357;border-radius:.25cqw;background:#100b19;color:#ffe5b0;white-space:nowrap;font:800 .85cqw Arial,sans-serif;pointer-events:none}
 .mirror-carousel .carousel-arrow{top:50%;transform:translateY(-50%);width:4cqw;height:4cqw;font-size:2.7cqw}
 .mirror-carousel .carousel-arrow:disabled{opacity:.3;cursor:default}
 .mirror-carousel #mirrorPrev{left:1%}
@@ -113,9 +114,9 @@
         <div class="mirror-carousel" id="mirrorCarousel" aria-label="VCard carousel">
           <button class="vhouse-btn carousel-arrow" id="mirrorPrev" type="button" aria-label="Previous VCard">‹</button>
           <div class="mirror-choices" id="mirrorChoices">
-            <button type="button" class="mirror-choice" data-offset="-1" hidden><div class="mirror-card-host"></div></button>
-            <button type="button" class="mirror-choice is-center" data-offset="0" hidden><div class="mirror-card-host"></div></button>
-            <button type="button" class="mirror-choice" data-offset="1" hidden><div class="mirror-card-host"></div></button>
+            <button type="button" class="mirror-choice" data-offset="-1" hidden><div class="mirror-card-host"></div><span class="mirror-assignment" hidden></span></button>
+            <button type="button" class="mirror-choice is-center" data-offset="0" hidden><div class="mirror-card-host"></div><span class="mirror-assignment" hidden></span></button>
+            <button type="button" class="mirror-choice" data-offset="1" hidden><div class="mirror-card-host"></div><span class="mirror-assignment" hidden></span></button>
           </div>
           <button class="vhouse-btn carousel-arrow" id="mirrorNext" type="button" aria-label="Next VCard">›</button>
         </div>
@@ -143,10 +144,79 @@
   const $=id=>document.getElementById(id);
   const decks={offensive:Array(5).fill(null),defensive:Array(5).fill(null)};
   let playerId=null,selected=null,cursor=0,focusedId=null,firstLoaded=false;
+  let username=null,mirrorLoaded=false,saving=false,accountVersion=0;
   const deckSlots={offensive:[],defensive:[]};
   const choiceButtons=[...$("mirrorChoices").querySelectorAll(".mirror-choice")];
   const collection=()=>playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId?store.getCards():[];
   const available=()=>Boolean(playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId);
+  const editable=()=>available()&&mirrorLoaded&&!saving;
+  const normalizeDeck=values=>Array.from({length:5},(_,i)=>typeof values?.[i]==="string"&&values[i]?values[i]:null);
+  function applyDecks(row){
+    decks.offensive=normalizeDeck(row?.offensive_deck);
+    decks.defensive=normalizeDeck(row?.defensive_deck);
+  }
+  function reportError(message,error){
+    $("mirrorMessage").textContent=message;
+    $("mirrorMessage").hidden=false;
+    console.error("Player Mirror:",error);
+  }
+  async function loadMirror(id,version){
+    try{
+      await auth.ready;
+      if(version!==accountVersion||auth.getUser()?.id!==id)return;
+      const client=auth.getClient();
+      const [account,mirror]=await Promise.all([
+        client.from("vhouse_accounts").select("username").eq("id",id).maybeSingle(),
+        client.from("vhouse_mirror").select("offensive_deck,defensive_deck").eq("player_id",id).maybeSingle()
+      ]);
+      if(version!==accountVersion||auth.getUser()?.id!==id)return;
+      if(account.error)throw account.error;
+      if(mirror.error)throw mirror.error;
+      if(!account.data)throw Error("VHouse account unavailable.");
+      username=account.data.username;
+      applyDecks(mirror.data);
+      mirrorLoaded=true;
+      $("mirrorMessage").hidden=true;
+      render();
+    }catch(error){
+      if(version===accountVersion&&auth.getUser()?.id===id)reportError("DECK DATA UNAVAILABLE",error);
+    }
+  }
+  async function saveDecks(next){
+    if(!editable())return;
+    const id=playerId,version=accountVersion;
+    saving=true;
+    $("mirrorMessage").hidden=true;
+    render();
+    try{
+      const {data,error}=await auth.getClient().from("vhouse_mirror").upsert({
+        player_id:id,username,
+        offensive_deck:next.offensive,defensive_deck:next.defensive,
+        updated_at:new Date().toISOString()
+      },{onConflict:"player_id"}).select("player_id,offensive_deck,defensive_deck").single();
+      if(version!==accountVersion||auth.getUser()?.id!==id)return;
+      if(error)throw error;
+      if(data?.player_id!==id)throw Error("Deck assignment was not saved.");
+      applyDecks(data);
+      closePicker();
+    }catch(error){
+      if(version!==accountVersion||auth.getUser()?.id!==id)return;
+      closePicker();
+      reportError("DECK CHANGE NOT SAVED",error);
+    }finally{
+      if(version===accountVersion&&auth.getUser()?.id===id){
+        saving=false;
+        render();
+      }
+    }
+  }
+  function nextDecks(){
+    const ids=new Set(collection().map(card=>String(card.id)));
+    return {
+      offensive:decks.offensive.map(id=>ids.has(id)?id:null),
+      defensive:decks.defensive.map(id=>ids.has(id)?id:null)
+    };
+  }
   // As in the Closet, retain each card host and render into it on store updates.
   function initializeSlots(){
     for(const [kind,deck] of Object.entries(decks)){
@@ -170,7 +240,7 @@
       deck.forEach((id,index)=>{
         const card=cards.find(c=>String(c.id)===id)||null;
         const {slot,host,plus,empty}=deckSlots[kind][index];
-        slot.disabled=!available();
+        slot.disabled=!editable();
         slot.setAttribute("aria-label",kind+" slot "+(index+1)+": "+(card?.name||"empty"));
         host.hidden=!card;
         plus.hidden=empty.hidden=Boolean(card);
@@ -190,7 +260,7 @@
     selected=null;$("mirrorPicker").hidden=true;
   }
   function openPicker(kind,index){
-    if(!available())return;
+    if(!editable())return;
     selected={kind,index};
     const cards=collection(),existing=decks[kind][index];
     const assigned=cards.findIndex(card=>String(card.id)===existing);
@@ -207,9 +277,9 @@
     focusedId=n?String(cards[cursor].id):null;
     $("mirrorEmpty").hidden=n!==0;
     $("mirrorPrev").disabled=$("mirrorNext").disabled=n<2;
-    $("mirrorAssign").disabled=n===0;
+    $("mirrorAssign").disabled=n===0||!selected||!editable();
     $("mirrorPages").textContent=n?(cursor+1)+" / "+n:"0 / 0";
-    $("mirrorClear").disabled=!selected||!decks[selected.kind][selected.index];
+    $("mirrorClear").disabled=!selected||!editable()||!decks[selected.kind][selected.index];
     for(const button of choiceButtons){
       const offset=Number(button.dataset.offset);
       // With two cards, show the other card once rather than duplicate it.
@@ -217,8 +287,13 @@
       const card=visible?cards[(cursor+offset+n)%n]:null;
       button.hidden=!card;
       VHouseVCard.render(button.querySelector(".mirror-card-host"),card);
+      const badge=button.querySelector(".mirror-assignment");
+      const id=card?String(card.id):null;
+      const assignment=id?(decks.offensive.includes(id)?"OFFENSIVE":decks.defensive.includes(id)?"DEFENSIVE":""):"";
+      badge.textContent=assignment;
+      badge.hidden=!assignment;
       if(card){
-        button.setAttribute("aria-label",(card.name||"VCard")+(offset===0?", selected":", browse"));
+        button.setAttribute("aria-label",(card.name||"VCard")+(assignment?", "+assignment:"")+(offset===0?", selected":", browse"));
         if(offset===0)button.setAttribute("aria-current","true");else button.removeAttribute("aria-current");
       }else button.removeAttribute("aria-current");
     }
@@ -232,11 +307,13 @@
     renderChoices();
   }
   function assign(){
-    if(!selected||!available())return;
+    if(!selected||!editable())return;
     const card=collection().find(c=>String(c.id)===focusedId);
     if(!card)return;
-    decks[selected.kind][selected.index]=String(card.id);
-    closePicker();render();
+    const id=String(card.id),next=nextDecks();
+    for(const kind of Object.keys(next))next[kind]=next[kind].map(value=>value===id?null:value);
+    next[selected.kind][selected.index]=id;
+    void saveDecks(next);
   }
   $("mirrorClose").onclick=closePicker;
   $("mirrorPrev").onclick=()=>move(-1);
@@ -266,9 +343,10 @@
     if(suppressClick){event.stopPropagation();event.preventDefault();suppressClick=false;}
   },true);
   $("mirrorClear").onclick=()=>{
-    if(!selected||!available())return;
-    decks[selected.kind][selected.index]=null;
-    closePicker();render();
+    if(!selected||!editable())return;
+    const next=nextDecks();
+    next[selected.kind][selected.index]=null;
+    void saveDecks(next);
   };
   $("mirrorPicker").addEventListener("click",event=>{if(event.target===$("mirrorPicker"))closePicker();});
   document.addEventListener("keydown",event=>{
@@ -281,8 +359,12 @@
   function accountChanged(user){
     const id=user?.id||null;
     if(id!==playerId){
-      playerId=id;decks.offensive.fill(null);decks.defensive.fill(null);
+      playerId=id;accountVersion++;
+      username=null;mirrorLoaded=false;saving=false;
+      applyDecks(null);
       cursor=0;focusedId=null;firstLoaded=false;closePicker();
+      $("mirrorMessage").hidden=true;
+      if(id)void loadMirror(id,accountVersion);
     }
     render();
   }
