@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="assets/vhouse-layout.css">
 <link rel="stylesheet" href="assets/vhouse-buttons.css">
 <link rel="stylesheet" href="assets/vhouse-player.css">
+<link rel="stylesheet" href="assets/vhouse-vcard.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 [hidden]{display:none!important}
@@ -41,18 +42,31 @@
 .mirror-slot .slot-number{position:absolute;top:.35cqw;left:.4cqw;z-index:2;color:#e3c289;font:700 .8cqw Arial,sans-serif;text-shadow:0 1px 3px #000}
 .mirror-slot .slot-plus{font:400 2.1cqw Arial,sans-serif;color:#c7a067}
 .mirror-slot .slot-empty{font:700 .72cqw Arial,sans-serif;letter-spacing:.1em;color:#b7a3b9}
-.mirror-slot img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
-.mirror-slot .slot-name{font:800 .95cqw Arial,sans-serif;overflow-wrap:anywhere;text-align:center;padding:.3cqw}
+.mirror-card-host{width:100%;height:100%;min-width:0;min-height:0;pointer-events:none}
+.mirror-card-host .vcard,.mirror-card-host .vcard-inner{height:100%;min-height:0}
+.mirror-card-host .vcard-inner{display:flex;flex-direction:column}
+.mirror-card-host .card-art{flex:1 1 auto;aspect-ratio:auto;min-height:0}
+.mirror-card-host .card-description{min-height:0}
+.mirror-card-host :is(.card-header,.card-info,.card-description,.card-stats,.meta-bottom){flex:none}
+.mirror-slot:has(.mirror-card-host) .slot-number{top:auto;bottom:.2cqw;left:.25cqw;opacity:.85}
 .mirror-picker{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:#000b}
-.mirror-picker-panel{width:78%;height:76%;display:flex;flex-direction:column;gap:1cqw;padding:1.2cqw;border:1px solid #c29a5d;border-radius:.6cqw;background:#1a1028}
+.mirror-picker-panel{width:86%;height:90%;display:flex;flex-direction:column;gap:.65cqw;padding:1.2cqw;border:1px solid #c29a5d;border-radius:.6cqw;background:radial-gradient(ellipse at center,#38204f,#1a1028 70%)}
 .mirror-picker-head,.mirror-picker-controls{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
 .mirror-picker-head h2{font:900 1.5cqw Arial,sans-serif;letter-spacing:.1em}
-.mirror-choices{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8cqw;align-items:center;justify-items:center}
-.mirror-choice{height:100%;max-height:24cqw;min-height:0;max-width:100%;display:flex;flex-direction:column;gap:.4cqw;align-items:center;justify-content:center;padding:.4cqw;border:1px solid #bc9357;border-radius:.4cqw;background:#241334;color:#ffe6b0;cursor:pointer}
-.mirror-choice:hover,.mirror-choice:focus-visible{border-color:#ffe4a2;box-shadow:0 0 .7cqw #bc7bff88}
-.mirror-choice img{width:100%;min-height:0;flex:1;object-fit:contain}
-.mirror-choice span{font:800 .95cqw Arial,sans-serif;overflow-wrap:anywhere;text-align:center}
-.mirror-picker-controls{font:700 1cqw Arial,sans-serif}
+.mirror-carousel{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.mirror-choices{height:100%;width:80%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:1.4cqw;align-items:center;justify-items:center}
+.mirror-choice{position:relative;height:80%;min-height:0;max-width:100%;aspect-ratio:415/601;display:block;padding:.2cqw;border:1px solid #9b7540;border-radius:.5cqw;background:#150d23;color:#ffe6b0;cursor:pointer;opacity:.65;transition:opacity .18s ease,border-color .18s ease,box-shadow .18s ease;touch-action:pan-y}
+.mirror-choice.is-center{height:100%;opacity:1;border-color:#f3cf85;box-shadow:0 0 1.6cqw #c28aff66}
+.mirror-choice:hover,.mirror-choice:focus-visible{opacity:1;border-color:#ffe4a2;box-shadow:0 0 .7cqw #bc7bff88}
+.mirror-choice[hidden]{display:none!important}
+.mirror-carousel .carousel-arrow{top:50%;transform:translateY(-50%);width:4cqw;height:4cqw;font-size:2.7cqw}
+.mirror-carousel .carousel-arrow:disabled{opacity:.3;cursor:default}
+.mirror-carousel #mirrorPrev{left:1%}
+.mirror-carousel #mirrorNext{right:1%}
+.mirror-picker-controls{font:700 1.05cqw Arial,sans-serif;justify-content:center;gap:1.1cqw}
+#mirrorPages{min-width:5cqw;text-align:center}
+#mirrorAssign{min-width:18%;background:linear-gradient(#784f31,#341a46);border-color:#f4cd83}
+@media(prefers-reduced-motion:reduce){.mirror-choice{transition:none}}
 .mirror-message{font:700 1.05cqw Arial,sans-serif;text-align:center;flex:none;color:#cdb8d6}
 </style>
 </head>
@@ -96,12 +110,19 @@
           <h2 id="mirrorPickerTitle">SELECT VCARD</h2>
           <button class="mirror-button" id="mirrorClose" type="button" aria-label="Close">✕</button>
         </header>
-        <div class="mirror-choices" id="mirrorChoices"></div>
+        <div class="mirror-carousel" id="mirrorCarousel" aria-label="VCard carousel">
+          <button class="vhouse-btn carousel-arrow" id="mirrorPrev" type="button" aria-label="Previous VCard">‹</button>
+          <div class="mirror-choices" id="mirrorChoices">
+            <button type="button" class="mirror-choice" data-offset="-1" hidden><div class="mirror-card-host"></div></button>
+            <button type="button" class="mirror-choice is-center" data-offset="0" hidden><div class="mirror-card-host"></div></button>
+            <button type="button" class="mirror-choice" data-offset="1" hidden><div class="mirror-card-host"></div></button>
+          </div>
+          <button class="vhouse-btn carousel-arrow" id="mirrorNext" type="button" aria-label="Next VCard">›</button>
+        </div>
         <p id="mirrorEmpty" class="mirror-message" hidden>NO VCARDS IN YOUR CLOSET</p>
         <div class="mirror-picker-controls">
-          <button class="mirror-button" id="mirrorPrev" type="button">‹ PREV</button>
-          <span id="mirrorPages"></span>
-          <button class="mirror-button" id="mirrorNext" type="button">NEXT ›</button>
+          <span id="mirrorPages" aria-live="polite"></span>
+          <button class="mirror-button" id="mirrorAssign" type="button">ASSIGN VCARD</button>
           <button class="mirror-button" id="mirrorClear" type="button">CLEAR SLOT</button>
         </div>
       </section>
@@ -121,18 +142,15 @@
   const auth=window.VHouseAuth,store=window.VHouseCardStore;
   const $=id=>document.getElementById(id);
   const decks={offensive:Array(5).fill(null),defensive:Array(5).fill(null)};
-  let playerId=null,selected=null,page=0;
+  let playerId=null,selected=null,cursor=0,focusedId=null;
+  const choiceButtons=[...$("mirrorChoices").querySelectorAll(".mirror-choice")];
   const collection=()=>playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId?store.getCards():[];
   const available=()=>Boolean(playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId);
   function paintCard(host,card){
-    if(typeof card.image==="string"&&/^(https?:\/\/|blob:|data:image\/(?:svg\+xml|jpeg|png|webp|gif))/i.test(card.image)){
-      const img=document.createElement("img");
-      img.src=card.image;img.alt=card.name||"VCard";img.draggable=false;
-      host.append(img);
-    }else{
-      const label=document.createElement("span");label.className="slot-name";
-      label.textContent=card.name||"VCard";host.append(label);
-    }
+    const mount=document.createElement("div");
+    mount.className="mirror-card-host";
+    host.append(mount);
+    window.VHouseVCard.render(mount,card);
   }
   function render(){
     const cards=collection();
@@ -157,46 +175,97 @@
     }
   }
   function closePicker(){
-    selected=null;$("mirrorPicker").hidden=true;
+    selected=null;focusedId=null;$("mirrorPicker").hidden=true;
   }
   function openPicker(kind,index){
     if(!available())return;
-    selected={kind,index};page=0;
+    selected={kind,index};
+    const cards=collection(),existing=decks[kind][index];
+    cursor=Math.max(0,cards.findIndex(card=>String(card.id)===existing));
+    focusedId=cards[cursor]?String(cards[cursor].id):null;
     $("mirrorPickerTitle").textContent=kind.toUpperCase()+" DECK · SLOT "+(index+1);
     $("mirrorPicker").hidden=false;renderChoices();
     $("mirrorClose").focus();
   }
   function renderChoices(){
     if(!selected||!available()){closePicker();return;}
-    const cards=collection(),pages=Math.max(1,Math.ceil(cards.length/5));
-    page=Math.min(page,pages-1);
-    $("mirrorChoices").replaceChildren();
-    $("mirrorEmpty").hidden=cards.length!==0;
-    $("mirrorPrev").disabled=page===0;$("mirrorNext").disabled=page===pages-1;
-    $("mirrorPages").textContent=(page+1)+" / "+pages;
+    const cards=collection(),n=cards.length;
+    const remembered=cards.findIndex(card=>String(card.id)===focusedId);
+    cursor=remembered>=0?remembered:Math.min(cursor,Math.max(0,n-1));
+    focusedId=n?String(cards[cursor].id):null;
+    $("mirrorEmpty").hidden=n!==0;
+    $("mirrorPrev").disabled=$("mirrorNext").disabled=n<2;
+    $("mirrorAssign").disabled=n===0;
+    $("mirrorPages").textContent=n?(cursor+1)+" / "+n:"0 / 0";
     $("mirrorClear").disabled=!decks[selected.kind][selected.index];
-    for(const card of cards.slice(page*5,page*5+5)){
-      const button=document.createElement("button");button.type="button";button.className="mirror-choice";
-      button.setAttribute("aria-label","Assign "+(card.name||"VCard"));
-      paintCard(button,card);
-      button.addEventListener("click",()=>{
-        if(!selected||!available()||!collection().some(c=>String(c.id)===String(card.id)))return;
-        decks[selected.kind][selected.index]=String(card.id);
-        closePicker();render();
-      });
-      $("mirrorChoices").append(button);
+    for(const button of choiceButtons){
+      const offset=Number(button.dataset.offset);
+      // With two cards, show the other card once rather than duplicate it.
+      const visible=n>0&&(offset===0||n>2||(n===2&&offset===1));
+      const card=visible?cards[(cursor+offset+n)%n]:null;
+      button.hidden=!card;
+      window.VHouseVCard.render(button.querySelector(".mirror-card-host"),card);
+      if(card){
+        button.setAttribute("aria-label",(card.name||"VCard")+(offset===0?", selected":", browse"));
+        if(offset===0)button.setAttribute("aria-current","true");else button.removeAttribute("aria-current");
+      }else button.removeAttribute("aria-current");
     }
   }
+  function move(direction){
+    if(!selected||!available())return;
+    const cards=collection();
+    if(cards.length<2)return;
+    cursor=(cursor+direction+cards.length)%cards.length;
+    focusedId=String(cards[cursor].id);
+    renderChoices();
+  }
+  function assign(){
+    if(!selected||!available())return;
+    const card=collection().find(c=>String(c.id)===focusedId);
+    if(!card)return;
+    decks[selected.kind][selected.index]=String(card.id);
+    closePicker();render();
+  }
   $("mirrorClose").onclick=closePicker;
-  $("mirrorPrev").onclick=()=>{if(page>0){page--;renderChoices();}};
-  $("mirrorNext").onclick=()=>{page++;renderChoices();};
+  $("mirrorPrev").onclick=()=>move(-1);
+  $("mirrorNext").onclick=()=>move(1);
+  $("mirrorAssign").onclick=assign;
+  for(const button of choiceButtons){
+    button.addEventListener("click",()=>{
+      if(suppressClick)return;
+      const offset=Number(button.dataset.offset);
+      if(offset)move(offset);
+    });
+  }
+  let swipeStart=null,suppressClick=false;
+  $("mirrorChoices").addEventListener("pointerdown",event=>{
+    swipeStart={x:event.clientX,y:event.clientY,id:event.pointerId};suppressClick=false;
+  });
+  $("mirrorChoices").addEventListener("pointerup",event=>{
+    if(!swipeStart||swipeStart.id!==event.pointerId)return;
+    const dx=event.clientX-swipeStart.x,dy=event.clientY-swipeStart.y;
+    swipeStart=null;
+    if(Math.abs(dx)>Math.max(25,$("mirrorChoices").clientWidth*.055)&&Math.abs(dx)>Math.abs(dy)){
+      suppressClick=true;move(dx<0?1:-1);
+    }
+  });
+  $("mirrorChoices").addEventListener("pointercancel",()=>{swipeStart=null;});
+  $("mirrorChoices").addEventListener("click",event=>{
+    if(suppressClick){event.stopPropagation();event.preventDefault();suppressClick=false;}
+  },true);
   $("mirrorClear").onclick=()=>{
     if(!selected||!available())return;
     decks[selected.kind][selected.index]=null;
     closePicker();render();
   };
   $("mirrorPicker").addEventListener("click",event=>{if(event.target===$("mirrorPicker"))closePicker();});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("mirrorPicker").hidden)closePicker();});
+  document.addEventListener("keydown",event=>{
+    if($("mirrorPicker").hidden)return;
+    if(event.key==="Escape")closePicker();
+    if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
+      event.preventDefault();move(event.key==="ArrowLeft"?-1:1);
+    }
+  });
   function accountChanged(user){
     const id=user?.id||null;
     if(id!==playerId){
