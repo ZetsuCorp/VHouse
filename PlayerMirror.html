@@ -48,7 +48,7 @@
 .mirror-card-host .card-art{flex:1 1 auto;aspect-ratio:auto;min-height:0}
 .mirror-card-host .card-description{min-height:0}
 .mirror-card-host :is(.card-header,.card-info,.card-description,.card-stats,.meta-bottom){flex:none}
-.mirror-slot:has(.mirror-card-host) .slot-number{top:auto;bottom:.2cqw;left:.25cqw;opacity:.85}
+.mirror-slot:has(.mirror-card-host:not([hidden])) .slot-number{top:auto;bottom:.2cqw;left:.25cqw;opacity:.85}
 .mirror-picker{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:#000b}
 .mirror-picker-panel{width:86%;height:90%;display:flex;flex-direction:column;gap:.65cqw;padding:1.2cqw;border:1px solid #c29a5d;border-radius:.6cqw;background:radial-gradient(ellipse at center,#38204f,#1a1028 70%)}
 .mirror-picker-head,.mirror-picker-controls{display:flex;align-items:center;justify-content:space-between;gap:.6cqw}
@@ -142,53 +142,65 @@
   const auth=window.VHouseAuth,store=window.VHouseCardStore;
   const $=id=>document.getElementById(id);
   const decks={offensive:Array(5).fill(null),defensive:Array(5).fill(null)};
-  let playerId=null,selected=null,cursor=0,focusedId=null;
+  let playerId=null,selected=null,cursor=0,focusedId=null,firstLoaded=false;
+  const deckSlots={offensive:[],defensive:[]};
   const choiceButtons=[...$("mirrorChoices").querySelectorAll(".mirror-choice")];
   const collection=()=>playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId?store.getCards():[];
   const available=()=>Boolean(playerId&&auth.getUser()?.id===playerId&&store.getLoadedPlayerId()===playerId);
-  function paintCard(host,card){
-    const mount=document.createElement("div");
-    mount.className="mirror-card-host";
-    host.append(mount);
-    window.VHouseVCard.render(mount,card);
+  // As in the Closet, retain each card host and render into it on store updates.
+  function initializeSlots(){
+    for(const [kind,deck] of Object.entries(decks)){
+      const row=$(kind+"Slots");
+      deck.forEach((_,index)=>{
+        const slot=document.createElement("button");slot.type="button";slot.className="mirror-slot";
+        const number=document.createElement("span");number.className="slot-number";number.textContent=String(index+1).padStart(2,"0");
+        const host=document.createElement("div");host.className="mirror-card-host";host.hidden=true;
+        const plus=document.createElement("span");plus.className="slot-plus";plus.textContent="+";
+        const empty=document.createElement("span");empty.className="slot-empty";empty.textContent="EMPTY";
+        slot.append(number,host,plus,empty);
+        slot.addEventListener("click",()=>openPicker(kind,index));row.append(slot);
+        deckSlots[kind].push({slot,host,plus,empty});
+      });
+    }
   }
   function render(){
     const cards=collection();
     for(const [kind,deck] of Object.entries(decks)){
-      const row=$(kind+"Slots");row.replaceChildren();
       $(kind+"Count").textContent=deck.filter(id=>cards.some(card=>String(card.id)===id)).length+"/5";
       deck.forEach((id,index)=>{
-        const card=cards.find(c=>String(c.id)===id);
-        const slot=document.createElement("button");slot.type="button";slot.className="mirror-slot";
+        const card=cards.find(c=>String(c.id)===id)||null;
+        const {slot,host,plus,empty}=deckSlots[kind][index];
         slot.disabled=!available();
         slot.setAttribute("aria-label",kind+" slot "+(index+1)+": "+(card?.name||"empty"));
-        const number=document.createElement("span");number.className="slot-number";number.textContent=String(index+1).padStart(2,"0");
-        slot.append(number);
-        if(card)paintCard(slot,card);
-        else{
-          const plus=document.createElement("span");plus.className="slot-plus";plus.textContent="+";
-          const empty=document.createElement("span");empty.className="slot-empty";empty.textContent="EMPTY";
-          slot.append(plus,empty);
-        }
-        slot.addEventListener("click",()=>openPicker(kind,index));row.append(slot);
+        host.hidden=!card;
+        plus.hidden=empty.hidden=Boolean(card);
+        VHouseVCard.render(host,card);
       });
     }
+    // Match the Closet: render the collection as soon as the store has it.
+    if(!firstLoaded&&cards.length){
+      const index=cards.findIndex(card=>card.id===store.getActiveId());
+      cursor=index>=0?index:0;
+      focusedId=String(cards[cursor].id);
+      firstLoaded=true;
+    }
+    renderChoices();
   }
   function closePicker(){
-    selected=null;focusedId=null;$("mirrorPicker").hidden=true;
+    selected=null;$("mirrorPicker").hidden=true;
   }
   function openPicker(kind,index){
     if(!available())return;
     selected={kind,index};
     const cards=collection(),existing=decks[kind][index];
-    cursor=Math.max(0,cards.findIndex(card=>String(card.id)===existing));
-    focusedId=cards[cursor]?String(cards[cursor].id):null;
+    const assigned=cards.findIndex(card=>String(card.id)===existing);
+    if(assigned>=0){cursor=assigned;focusedId=String(cards[cursor].id);}
     $("mirrorPickerTitle").textContent=kind.toUpperCase()+" DECK · SLOT "+(index+1);
-    $("mirrorPicker").hidden=false;renderChoices();
+    renderChoices();$("mirrorPicker").hidden=false;
     $("mirrorClose").focus();
   }
   function renderChoices(){
-    if(!selected||!available()){closePicker();return;}
+    if(!available())closePicker();
     const cards=collection(),n=cards.length;
     const remembered=cards.findIndex(card=>String(card.id)===focusedId);
     cursor=remembered>=0?remembered:Math.min(cursor,Math.max(0,n-1));
@@ -197,14 +209,14 @@
     $("mirrorPrev").disabled=$("mirrorNext").disabled=n<2;
     $("mirrorAssign").disabled=n===0;
     $("mirrorPages").textContent=n?(cursor+1)+" / "+n:"0 / 0";
-    $("mirrorClear").disabled=!decks[selected.kind][selected.index];
+    $("mirrorClear").disabled=!selected||!decks[selected.kind][selected.index];
     for(const button of choiceButtons){
       const offset=Number(button.dataset.offset);
       // With two cards, show the other card once rather than duplicate it.
       const visible=n>0&&(offset===0||n>2||(n===2&&offset===1));
       const card=visible?cards[(cursor+offset+n)%n]:null;
       button.hidden=!card;
-      window.VHouseVCard.render(button.querySelector(".mirror-card-host"),card);
+      VHouseVCard.render(button.querySelector(".mirror-card-host"),card);
       if(card){
         button.setAttribute("aria-label",(card.name||"VCard")+(offset===0?", selected":", browse"));
         if(offset===0)button.setAttribute("aria-current","true");else button.removeAttribute("aria-current");
@@ -269,12 +281,14 @@
   function accountChanged(user){
     const id=user?.id||null;
     if(id!==playerId){
-      playerId=id;decks.offensive.fill(null);decks.defensive.fill(null);closePicker();
+      playerId=id;decks.offensive.fill(null);decks.defensive.fill(null);
+      cursor=0;focusedId=null;firstLoaded=false;closePicker();
     }
     render();
   }
+  initializeSlots();
   auth.subscribe(accountChanged);
-  store.subscribe(()=>{render();if(selected)renderChoices();});
+  store.subscribe(render);
   render();
   auth.ready.then(()=>accountChanged(auth.getUser())).catch(error=>{
     $("mirrorMessage").hidden=false;$("mirrorMessage").textContent="PLAYER DATA UNAVAILABLE";
