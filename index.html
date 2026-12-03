@@ -76,7 +76,8 @@ html, body {
   overflow: hidden;
 }
 
-.back-button.battle-road-button { position:absolute; left:0; top:56%; transform:translate(-50%, -50%); z-index:30; white-space:nowrap; min-width:0; font-size:.85cqw; padding:.4cqw .65cqw; line-height:1.2; }
+.map-hotspot.battle-road-button { position:absolute; left:0; top:56%; transform:translate(-50%, -50%); z-index:30; white-space:nowrap; min-width:0; font-size:.85cqw; padding:.4cqw .65cqw; line-height:1.2; font-weight:900; letter-spacing:.07em; color:transparent; text-decoration:none; border:var(--vhouse-btn-outline, 2px) solid transparent; }
+.map-hotspot.battle-road-button::after { font-size:inherit; padding:inherit; line-height:inherit; font-weight:inherit; white-space:nowrap; border-width:var(--vhouse-btn-outline, 2px); }
 
 /* RESPONSIVE MAP */
 .map-container {
@@ -606,7 +607,7 @@ html, body {
       <div data-vhouse-info aria-live="polite"></div>
     </aside>
 
-    <a class="vhouse-btn back-button battle-road-button" href="./BattleRoad.html">BATTLE ROAD</a>
+    <a class="vhouse-btn map-hotspot battle-road-button" href="./BattleRoad.html" data-label="BATTLE ROAD" aria-label="Enter Battle Road">BATTLE ROAD</a>
 
     <a id="townMarketTicker" href="./VMarketDex.html" aria-label="VHouse Market DEX live ticker" hidden>
       <span class="ticker-track"><span class="ticker-group"></span><span class="ticker-group" aria-hidden="true"></span></span>
