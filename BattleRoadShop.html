@@ -46,7 +46,7 @@
 #battleRoadItemDemo button{font:inherit;cursor:pointer;color:inherit}
 #battleRoadItemDemo button:focus-visible{outline:2px solid #fff;outline-offset:4px}
 #battleRoadItemDemo .shop-container{width:100%;padding:.65cqw;border:2px solid #bc9357;border-radius:1cqw;background:#160c25;box-shadow:inset 0 0 0 2px #512a14,0 0 14px #d2a04744;height:100%;overflow:hidden}
-#battleRoadItemDemo .demo{width:100%;margin-inline:auto;container-type:inline-size;height:100%;display:grid;grid-template-rows:minmax(0,1fr) 21% auto;gap:.55cqw;min-height:0}
+#battleRoadItemDemo .demo{width:100%;margin-inline:auto;container-type:inline-size;height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:.55cqw;min-height:0}
 #battleRoadItemDemo .reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.15cqw;min-height:0}
 #battleRoadItemDemo .category{position:relative;min-width:0;padding:.55cqw .7cqw;border:2px solid #bc9357;border-radius:1cqw 1cqw .45cqw .45cqw;background:radial-gradient(ellipse at 50% 15%,#4c176d,#1b0b2a 60%,#120919);box-shadow:inset 0 0 0 2px #512a14,inset 0 0 2cqw #a12dcb40,0 0 1cqw #d2a04744;display:grid;grid-template-rows:15% minmax(0,1fr) auto;gap:.4cqw;min-height:0}
 #battleRoadItemDemo .category-label{display:block;width:100%;margin:0 auto;aspect-ratio:auto;object-fit:contain;height:100%;min-height:0}
@@ -61,15 +61,7 @@
 #battleRoadItemDemo .step{width:42%;padding:.2cqw 0;border:1px solid #bd9655;border-radius:.5cqw;background:#231333;color:#ffd781;font-weight:900;font-size:1.25cqw}
 #battleRoadItemDemo .step:hover{background:#4d235e}
 #battleRoadItemDemo .count{font-size:1.05cqw;color:#cbb8d3;white-space:nowrap}
-#battleRoadItemDemo .details{margin-top:0;display:flex;align-items:center;gap:1cqw;min-height:0;border:2px solid #d4a958;border-radius:1cqw;background:linear-gradient(110deg,#2f1542,#160c25);padding:.45cqw .8cqw;box-shadow:inset 0 0 1cqw #df9c5133}
-#battleRoadItemDemo .detail-art{width:auto;height:100%;object-fit:contain;border:1px solid #e9b955;border-radius:.7cqw;background:#180d28;aspect-ratio:1;flex-shrink:0}
-#battleRoadItemDemo .detail-copy{flex:1;min-width:0}
-#battleRoadItemDemo .detail-copy h2{margin:0 0 .15cqw;color:#ffe6a1;text-transform:uppercase;font-size:1.45cqw}
-#battleRoadItemDemo .detail-copy p{margin:0;font-size:1.05cqw;line-height:1.35}
-#battleRoadItemDemo .detail-stat{font-size:1.12cqw;font-weight:900;color:#ffda70;margin-top:.1cqw}
-#battleRoadItemDemo .buy{padding:.65cqw 2cqw;border:2px solid #ffdc7e;border-radius:.7cqw;background:linear-gradient(#ffd567,#ac6514);color:#211002;font-size:1.65cqw;font-weight:900;box-shadow:0 0 .7cqw #ffca6655;flex-shrink:0}
 #battleRoadItemDemo .hint{text-align:center;color:#c8b4d4;font-size:.95cqw;margin:0}
-#battleRoadItemDemo .demo-status{color:#f9da93;font-size:.95cqw;margin-top:.1cqw;min-height:0}
 @media(prefers-reduced-motion:reduce){#battleRoadItemDemo .belt{transition:none!important}}
 </style>
 </head>
@@ -91,7 +83,6 @@
 <div class="shop-container">
 <div class="demo" aria-label="Battle Road Shop item reel demo">
 <div class="reels" id="reels"></div>
-<section class="details" aria-label="Selected item"><img class="detail-art" id="detailArt" alt=""><div class="detail-copy"><h2 id="detailName"></h2><p id="detailDescription"></p><div id="detailStat" class="detail-stat"></div><div id="status" class="demo-status" aria-live="polite"></div></div><button class="buy" type="button" id="buy">BUY</button></section>
 <p class="hint">Scroll, swipe or use the arrows to cycle items. Click an item to select it. Demo only.</p>
 </div>
 </div>
@@ -172,10 +163,10 @@ const states=categories.map(()=>({index:0,busy:false}));let selected=0;
 const reels=root.querySelector('#reels');
 function element(tag,className,text){const el=document.createElement(tag);el.className=className;if(text!==undefined)el.textContent=text;return el;}
 function card(item,i){const button=element('button','item');button.type='button';button.setAttribute('aria-label','Select '+item.name);const art=element('img','');art.src=item.art;art.alt='';button.append(art,element('div','item-name',item.name),element('div','price',item.price+' VCASH'));button.addEventListener('click',()=>{if(!states[i].busy)select(i)});return button;}
-function select(i){selected=i;states.forEach((s,j)=>s.panel.classList.toggle('selected',j===i));const item=categories[i].items[states[i].index];root.querySelector('#detailArt').src=item.art;root.querySelector('#detailName').textContent=item.name;root.querySelector('#detailDescription').textContent=item.description||item.price+' VCASH';root.querySelector('#detailStat').textContent=item.stat;root.querySelector('#status').textContent='';}
+function select(i){selected=i;states.forEach((s,j)=>s.panel.classList.toggle('selected',j===i));}
 function advance(i,direction=1){const s=states[i],items=categories[i].items;if(s.busy||items.length<2)return;s.busy=true;const next=(s.index+direction+items.length)%items.length;const oldCard=card(items[s.index],i),newCard=card(items[next],i);const h=s.viewport.clientHeight;s.belt.style.transition='none';s.belt.replaceChildren(...(direction>0?[oldCard,newCard]:[newCard,oldCard]));s.belt.style.transform=`translateY(${direction>0?0:-h}px)`;s.belt.getBoundingClientRect();s.belt.style.transition='transform 320ms cubic-bezier(.22,.61,.36,1)';s.belt.style.transform=`translateY(${direction>0?-h:0}px)`;setTimeout(()=>{s.index=next;s.belt.style.transition='none';s.belt.style.transform='none';s.belt.replaceChildren(newCard);s.count.textContent=`${next+1}/${items.length}`;s.busy=false;select(i);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:340);}
 categories.forEach((cat,i)=>{const s=states[i];s.panel=element('section','category');s.panel.setAttribute('aria-label',cat.category);const head=element('img','category-label');head.src=cat.header;head.alt=cat.category;s.viewport=element('div','reel');s.belt=element('div','belt');s.belt.append(card(cat.items[0],i));s.viewport.append(s.belt);const controls=element('div','controls');const prev=element('button','step','▲');prev.type='button';prev.setAttribute('aria-label','Previous '+cat.category+' item');const next=element('button','step','▼');next.type='button';next.setAttribute('aria-label','Next '+cat.category+' item');s.count=element('span','count',`1/${cat.items.length}`);prev.onclick=()=>advance(i,-1);next.onclick=()=>advance(i,1);controls.append(prev,s.count,next);s.panel.append(head,s.viewport,controls);reels.append(s.panel);s.viewport.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaY)>2)advance(i,e.deltaY>0?1:-1)},{passive:false});s.panel.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();advance(i,e.key==='ArrowDown'?1:-1)}});let start=null;s.viewport.addEventListener('touchstart',e=>{start=e.touches[0].clientY},{passive:true});s.viewport.addEventListener('touchend',e=>{if(start===null)return;const dy=e.changedTouches[0].clientY-start;if(Math.abs(dy)>25)advance(i,dy<0?1:-1);start=null},{passive:true});});
-root.querySelector('#buy').addEventListener('click',()=>{root.querySelector('#status').textContent='Demo only — no purchase made.'});select(0);
+select(0);
 })();
 </script>
 </body>
