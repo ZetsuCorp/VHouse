@@ -10,6 +10,8 @@
 <style>
 .minimap-interface{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76%;height:90%;container-type:inline-size;display:flex;flex-direction:column;padding:1cqw;gap:.65cqw;border:1px solid #bc9357;border-radius:.65cqw;background:radial-gradient(ellipse at top,#30143f,#10091d 65%,#08060d);color:#ffe6b0;user-select:none}
 
+.minimap-header{position:relative;flex:0 0 11.5cqw;min-height:0}
+.minimap-header .town-player-hud{top:1%;left:1%}
 .minimap-image{display:block;width:100%;flex:1;min-height:0;object-fit:contain;border:1px solid #9b7540;border-radius:.5cqw}
 </style>
 </head>
@@ -33,7 +35,7 @@
     >
     <section class="minimap-interface" aria-label="Battle Road minimap">
       <section class="minimap-header" aria-label="Player information">
-        <aside class="vhouse-player-hud shop-player-hud">
+        <aside class="vhouse-player-hud town-player-hud">
           <div data-vhouse-player data-full-header role="img" aria-label="Active VCard"></div>
         </aside>
       </section>
@@ -46,7 +48,6 @@
 <script src="assets/vhouse-scrap-stats.js"></script>
 <script src="assets/vhouse-amalie-stats.js"></script>
 <script src="assets/vhouse-cards.js"></script>
-<script src="assets/vhouse-vcard.js"></script>
 <script src="assets/vhouse-player.js"></script>
 </body>
 </html>
