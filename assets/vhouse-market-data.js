@@ -93,3 +93,39 @@ async function preload(){
 }
 window.VHouseMarketData={assets,num,money,percent,create,preload,solPrice,refreshMs};
 })();
+
+
+/* Append the live player box to both copies of the existing scrolling ticker. */
+(()=>{
+ "use strict";
+ function init(){
+  const ticker=document.getElementById("townMarketTicker");
+  if(!ticker)return;
+  const groups=[...ticker.querySelectorAll(".ticker-group")];
+  if(!groups.length)return;
+  const style=document.createElement("style");
+  style.textContent=`
+   #townMarketTicker .ticker-active-players{display:inline-flex;align-items:center;flex:none;gap:.35em;padding:.15em .55em;border:1px solid #f0ca72;border-radius:3px;background:linear-gradient(135deg,#3f225a,#241336);color:#ffe2a1;line-height:1;white-space:nowrap;box-shadow:0 0 5px #c891ff, inset 0 0 4px #d7ad6155;text-shadow:0 0 4px #e8bd75;animation:vhouse-player-ticker-glow 2.8s ease-in-out infinite}
+   @keyframes vhouse-player-ticker-glow{0%,100%{box-shadow:0 0 3px #c891ff88,inset 0 0 3px #d7ad6155}50%{box-shadow:0 0 8px #e1b2ffcc,inset 0 0 5px #f0ca7299}}
+   @media(prefers-reduced-motion:reduce){#townMarketTicker .ticker-active-players{animation:none}}
+  `;
+  document.head.append(style);
+  function appendPlayers(){
+   const players=window.VHousePresence?.getPlayers()??null;
+   const label="ACTIVE PLAYERS: "+(players===null?"—":players.length);
+   const names=players?.map(p=>p.username).join(" · ")||"";
+   for(const group of groups){
+    let box=group.querySelector(":scope > .ticker-active-players");
+    if(!box){box=document.createElement("span");box.className="ticker-active-players";group.append(box);}
+    if(box!==group.lastElementChild)group.append(box);
+    const value=label+(names?" · "+names:"");
+    if(box.textContent!==value)box.textContent=value;
+   }
+  }
+  const observer=new MutationObserver(appendPlayers);
+  for(const group of groups)observer.observe(group,{childList:true});
+  window.addEventListener("vhouse:presence-updated",appendPlayers);
+  appendPlayers();
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
