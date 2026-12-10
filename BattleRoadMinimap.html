@@ -41,6 +41,10 @@
 .minimap-npc-face{position:absolute;inset:0;clip-path:polygon(70.5% 26%,79% 29%,84% 33%,88% 40%,89% 46%,87% 50%,81% 54%,73% 59%,64% 60%,53% 55%,46% 51%,42.5% 47%,44% 43%,49% 37%,57% 32%,63% 28%)}
 .minimap-npc-avatar{position:absolute;left:42%;top:26%;width:47%;height:34%;object-fit:cover}
 .minimap-npc-body{position:absolute;inset:0;width:100%;height:100%}
+.minimap-hotspot{position:absolute;z-index:3;width:4.4cqw;height:4.4cqw;transform:translate(-50%,-50%);background:transparent;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+.minimap-hotspot:focus-visible{outline:1px solid #ffe6b0;border-radius:50%}
+.battle-overlay{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:4;background:#160c25}
+.battle-overlay[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -77,6 +81,7 @@
           <img class="minimap-npc-body" src="assets/The%20NPC.png" alt="" draggable="false">
         </div>
       </div>
+      <iframe id="battleOverlay" class="battle-overlay" src="BattleRoadBattleInterface.html" title="Battle Road battle interface" hidden></iframe>
     </section>
   </div>
 </main>
@@ -146,29 +151,40 @@
  // Coordinates measured on the annotated 1648 × 928 map, in path order.
  const hotspots=[[175,507],[241,551],[333,588],[472,554],[529,479],[641,477],[695,397],[744,326],[824,307],[923,325],[945,406],[1009,421],[1093,390],[1213,432],[1248,383],[1287,320],[1367,309],[1456,311],[1457,236]];
  let current=0;
+ const overlay=document.getElementById("battleOverlay");
+ const targets=hotspots.map((_,index)=>{
+  const target=document.createElement("button");
+  target.type="button";
+  target.className="minimap-hotspot";
+  target.setAttribute("aria-label","Battle Road stage "+(index+1));
+  target.addEventListener("click",()=>{
+   if(!overlay.hidden)return;
+   if(index!==current)sprite.style.transform="scaleX("+(index>current?1:-1)+")";
+   current=index;
+   place();
+   overlay.hidden=false;
+  });
+  panel.append(target);
+  return target;
+ });
  function place(){
   const w=map.clientWidth,h=map.clientHeight;
   if(!w||!h)return;
   const iw=map.naturalWidth||1648,ih=map.naturalHeight||928;
   const scale=Math.max(w/iw,h/ih);
-  const [x,y]=hotspots[current];
-  npc.style.left=((w-iw*scale)/2+x/1648*iw*scale)+"px";
-  npc.style.top=((h-ih*scale)/2+y/928*ih*scale)+"px";
+  const point=([x,y])=>[(w-iw*scale)/2+x/1648*iw*scale,(h-ih*scale)/2+y/928*ih*scale];
+  targets.forEach((target,i)=>{
+   const [x,y]=point(hotspots[i]);
+   target.style.left=x+"px";
+   target.style.top=y+"px";
+  });
+  const [x,y]=point(hotspots[current]);
+  npc.style.left=x+"px";
+  npc.style.top=y+"px";
  }
  map.addEventListener("load",place);
  new ResizeObserver(place).observe(panel);
  place();
- document.addEventListener("keydown",event=>{
-  if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
-  if(event.target.closest?.("input,textarea,select,[contenteditable=true]"))return;
-  event.preventDefault();
-  const step=event.key==="ArrowRight"?1:-1;
-  const next=Math.max(0,Math.min(hotspots.length-1,current+step));
-  if(next===current)return;
-  current=next;
-  sprite.style.transform="scaleX("+step+")";
-  place();
- });
  const auth=window.VHouseAuth;
  if(auth){
   async function sync(user){
