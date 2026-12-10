@@ -104,6 +104,15 @@ button:disabled{opacity:.4;cursor:default}
 #leaderboardContainer .player-vcard img{display:block;width:100%;height:100%;object-fit:contain}
 
 </style>
+<link rel="stylesheet" href="assets/vhouse-vcard.css">
+<style>
+#leaderboardContainer .leaderboard-card-host{width:100%;height:100%;min-height:0;container-type:inline-size}
+#leaderboardContainer .leaderboard-card-host .vcard,#leaderboardContainer .leaderboard-card-host .vcard-inner{height:100%;min-height:0}
+#leaderboardContainer .leaderboard-card-host .vcard-inner{display:flex;flex-direction:column}
+#leaderboardContainer .leaderboard-card-host .card-art{flex:1 1 auto;aspect-ratio:auto;min-height:0}
+#leaderboardContainer .leaderboard-card-host .card-description{min-height:0}
+#leaderboardContainer .leaderboard-card-host :is(.card-header,.card-info,.card-description,.card-stats,.meta-bottom){flex:none}
+</style>
 </head>
 <body>
 <div class="rotate-screen"><div class="rotate-icon">↻</div><h2>Rotate your device</h2><p>VHouse is played in landscape mode.</p></div>
@@ -217,27 +226,34 @@ button:disabled{opacity:.4;cursor:default}
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});
 })();
 </script>
+<script src="assets/vhouse-vcard.js"></script>
 <script>
 (()=>{
 const root=document.getElementById('leaderboardContainer');
-const cards=Array.from({length:12},(_,i)=>({name:'VCard '+(12-i),owner:'Player '+(1+i%6),created:new Date(Date.UTC(2026,11,10-i)),image:null}));
-const players=[2400,1860,1320,950,400,0].map((score,i)=>({name:'Player '+(i+1),score,avatar_url:null,active_vcard_id:null,active_vcard_snapshot:null}));
 const list=root.querySelector('#leaderboardList');
-function show(tab){
+let cards=[],players=[],tab='players',loaded=false;
+function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;}
+function cardHost(cls,card){const box=element('div',cls);if(card){const host=element('div','leaderboard-card-host');box.append(host);window.VHouseVCard.render(host,card);}return box;}
+function show(next){
+tab=next;
 root.querySelectorAll('[data-leaderboard-tab]').forEach(b=>{const on=b.dataset.leaderboardTab===tab;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
-let headers,rows;
+const table=element('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+const headers=tab==='vcard'?['VCARD','OWNER','CREATED']:['RANK','PLAYER','BATTLE ROAD SCORE'];
+headers.forEach(h=>{const th=element('th',null,h);th.scope='col';head.append(th);});
 if(tab==='vcard'){
-headers=['VCARD','OWNER','CREATED'];
-rows=[...cards].sort((a,b)=>b.created-a.created).map(c=>['<div class="card-cell"><div class="card-image"></div>'+c.name+'</div>',c.owner,c.created.toISOString().slice(0,10)]);
+for(const c of cards){const row=body.insertRow(),cell=element('div','card-cell');cell.append(cardHost('card-image',c),element('span',null,c.name));row.insertCell().append(cell);row.insertCell().textContent=c.owner||'—';row.insertCell().textContent=c.created_at?new Date(c.created_at).toISOString().slice(0,10):'—';}
 }else{
-headers=['RANK','PLAYER','BATTLE ROAD SCORE'];
-rows=[...players].sort((a,b)=>b.score-a.score).map((p,i)=>[i+1,'<div class="player-cell"><div class="player-image" aria-label="Player image"></div><div class="player-vcard" aria-label="Last active VCard"></div><span>'+p.name+'</span></div>',p.score.toLocaleString()]);
+players.forEach((p,i)=>{const row=body.insertRow();row.insertCell().textContent=i+1;const cell=element('div','player-cell'),portrait=element('div','player-image');if(p.avatar_url){const img=element('img');img.alt='';img.loading='lazy';img.src=p.avatar_url;portrait.append(img);}cell.append(portrait,cardHost('player-vcard',p.active_vcard),element('span',null,p.name));row.insertCell().append(cell);row.insertCell().textContent='0';});
 }
-list.innerHTML='<table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-list.scrollTop=0;
+list.replaceChildren(table);list.scrollTop=0;
 }
 root.querySelectorAll('[data-leaderboard-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.leaderboardTab)));
-show('players');
+show(tab);
+async function load(){
+try{await window.VHouseAuth.ready;const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-leaderboard',{body:{}});if(error||!Array.isArray(data?.cards)||!Array.isArray(data?.players))throw error||Error('Invalid leaderboard data');cards=data.cards;players=data.players;loaded=true;show(tab);}
+catch(e){console.error('Leaderboard unavailable',e);if(!loaded){const row=list.querySelector('tbody').insertRow();const cell=row.insertCell();cell.colSpan=3;cell.textContent='Leaderboard unavailable';}}
+}
+void load();
 })();
 </script>
 </body>
