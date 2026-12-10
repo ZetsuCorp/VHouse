@@ -70,6 +70,39 @@ button:disabled{opacity:.4;cursor:default}
 @keyframes town-market-scroll{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#townMarketTicker .ticker-track{animation:none}}
 
+
+/* Leaderboard interface: contained within the existing DEX-sized panel. */
+#leaderboardContainer{padding:.8cqw;color:#fff0d7}
+#leaderboardNav{position:relative;container-type:inline-size;color:#ffe6b7;flex:none}
+#leaderboardNav .tn-bar{position:relative;height:8cqw;min-height:29px;display:flex;align-items:center;background:#160b23;border:1px solid #bd9959;border-radius:5px}
+#leaderboardNav .tn-categories{display:flex;width:65%;gap:.8cqw;padding:0 .7cqw;z-index:3}
+#leaderboardNav .tn-categories button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:.55cqw;height:4.8cqw;min-height:20px;border:1px solid #b08a50;border-radius:99px;background:linear-gradient(#2c1939,#150a22);color:#fff0d7;font:700 clamp(8px,1.65cqw,16px) Arial;white-space:nowrap;cursor:pointer;padding:0 .7cqw}
+#leaderboardNav .tn-categories svg{flex:none;width:2.5cqw;height:2.5cqw;stroke:#ffcd65;fill:none;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+#leaderboardNav .tn-categories button:hover,#leaderboardNav .tn-categories button.active{background:#48235c;border-color:#ffdc8a;box-shadow:0 0 1cqw #ffb72d70}
+#leaderboardNav .tn-crest{position:absolute;right:3%;width:28%;height:94%;filter:drop-shadow(0 0 .4cqw #ffad4590)}
+#leaderboardNav .tn-frame,#leaderboardNav .tn-inner{clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
+#leaderboardNav .tn-frame{height:100%;padding:.35cqw;background:linear-gradient(155deg,#81461f,#ffdc86 20%,#a15a2a 36%,#ffd368 48%,#fff1b3 52%,#ad6428 67%,#ffd16b 90%)}
+#leaderboardNav .tn-inner{height:100%;display:flex;align-items:center;justify-content:center;color:#ffdb79;background:radial-gradient(ellipse,#401c50,#15091c 80%);font:900 3.2cqw Arial;letter-spacing:.05em}
+#leaderboardNav .tn-gem{position:absolute;top:50%;width:1.8cqw;height:1.8cqw;transform:translateY(-50%) rotate(45deg);background:linear-gradient(135deg,#fff1a9,#b26b1b);border:1px solid #ffd473}
+#leaderboardNav .tn-gem:after{content:"";position:absolute;inset:20%;background:linear-gradient(135deg,#fff,#ed72ff 40%,#8800c7 80%)}
+#leaderboardNav .tn-gem-left{left:-.6cqw}
+#leaderboardNav .tn-gem-right{right:-.6cqw}
+#leaderboardContainer .leaderboard-list{flex:1;min-height:0;overflow:auto;scrollbar-width:none;margin-top:.8cqw;border:1px solid #43354f;background:#1b1628}
+#leaderboardContainer .leaderboard-list::-webkit-scrollbar{display:none}
+#leaderboardContainer table{width:100%;border-collapse:collapse;font-size:1.6cqw;text-align:left}
+#leaderboardContainer th,#leaderboardContainer td{padding:1.4cqw 2cqw;border-bottom:1px solid #43354f}
+#leaderboardContainer th{position:sticky;top:0;background:#241c32;color:#e5cb93;font-size:1.25cqw;z-index:1}
+#leaderboardContainer td:last-child,#leaderboardContainer th:last-child{text-align:right}
+#leaderboardContainer tr:nth-child(even){background:#221a30}
+#leaderboardContainer .card-cell{display:flex;align-items:center;gap:1.8cqw}
+#leaderboardContainer .card-image{width:14cqw;aspect-ratio:415/601;flex:none;border:1px solid #b59551;background:#100d1b;display:grid;place-items:center;overflow:hidden}
+#leaderboardContainer .card-image img,#leaderboardContainer .card-image .card-object{width:100%;height:100%;object-fit:contain}
+#leaderboardContainer .player-cell{display:flex;align-items:center;gap:1.8cqw}
+#leaderboardContainer .player-image{width:15cqw;aspect-ratio:1;border-radius:50%;flex:none;border:1px solid #b59551;background:#100d1b;overflow:hidden}
+#leaderboardContainer .player-image img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#leaderboardContainer .player-vcard{width:8cqw;aspect-ratio:415/601;flex:none;border:1px solid #b59551;background:#100d1b;overflow:hidden}
+#leaderboardContainer .player-vcard img{display:block;width:100%;height:100%;object-fit:contain}
+
 </style>
 </head>
 <body>
@@ -87,7 +120,17 @@ button:disabled{opacity:.4;cursor:default}
 
 
     <script src="assets/vhouse-header.js"></script>
-<div class="market" id="leaderboardContainer" aria-label="VCard Leaderboard"></div>
+<div class="market" id="leaderboardContainer" aria-label="VCard Leaderboard">
+<nav id="leaderboardNav" aria-label="Leaderboard navigation">
+<div class="tn-row"><div class="tn-reveal"><div class="tn-bar">
+<div class="tn-categories">
+<button type="button" data-leaderboard-tab="vcard" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="26" height="21" rx="3"/><path d="M6 12h20M8 21h7M22 17v7M19 20h6"/></svg>VCARDS</button>
+<button type="button" data-leaderboard-tab="players" class="active" aria-pressed="true"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="10" r="5"/><path d="M3 27v-3a9 9 0 0 1 18 0v3M22 5a5 5 0 0 1 0 10M24 18a8 8 0 0 1 5 9"/></svg>PLAYERS</button>
+</div><div class="tn-crest" aria-hidden="true"><div class="tn-frame"><div class="tn-inner">VHOUSE</div></div><i class="tn-gem tn-gem-left"></i><i class="tn-gem tn-gem-right"></i></div>
+</div></div></div>
+</nav>
+<div class="leaderboard-list" id="leaderboardList"></div>
+</div>
 <a class="vhouse-btn back-button market-back-button" href="./Vhouse.html">← BACK</a>
     <div id="pageIntroOverlay" class="page-intro-overlay">
       <section class="page-intro-window" role="dialog" aria-modal="true" aria-labelledby="pageIntroTitle">
@@ -172,6 +215,29 @@ button:disabled{opacity:.4;cursor:default}
  render();place();void refresh();
  setInterval(()=>{if(!document.hidden)void refresh()},api.refreshMs);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});
+})();
+</script>
+<script>
+(()=>{
+const root=document.getElementById('leaderboardContainer');
+const cards=Array.from({length:12},(_,i)=>({name:'VCard '+(12-i),owner:'Player '+(1+i%6),created:new Date(Date.UTC(2026,11,10-i)),image:null}));
+const players=[2400,1860,1320,950,400,0].map((score,i)=>({name:'Player '+(i+1),score,avatar_url:null,active_vcard_id:null,active_vcard_snapshot:null}));
+const list=root.querySelector('#leaderboardList');
+function show(tab){
+root.querySelectorAll('[data-leaderboard-tab]').forEach(b=>{const on=b.dataset.leaderboardTab===tab;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+let headers,rows;
+if(tab==='vcard'){
+headers=['VCARD','OWNER','CREATED'];
+rows=[...cards].sort((a,b)=>b.created-a.created).map(c=>['<div class="card-cell"><div class="card-image"></div>'+c.name+'</div>',c.owner,c.created.toISOString().slice(0,10)]);
+}else{
+headers=['RANK','PLAYER','BATTLE ROAD SCORE'];
+rows=[...players].sort((a,b)=>b.score-a.score).map((p,i)=>[i+1,'<div class="player-cell"><div class="player-image" aria-label="Player image"></div><div class="player-vcard" aria-label="Last active VCard"></div><span>'+p.name+'</span></div>',p.score.toLocaleString()]);
+}
+list.innerHTML='<table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+list.scrollTop=0;
+}
+root.querySelectorAll('[data-leaderboard-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.leaderboardTab)));
+show('players');
 })();
 </script>
 </body>
