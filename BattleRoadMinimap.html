@@ -186,7 +186,17 @@
  });
  document.getElementById("battleStart").addEventListener("click",()=>{
   options.hidden=true;
-  targets.forEach(target=>{target.disabled=false});
+  requestAnimationFrame(()=>{
+   requestAnimationFrame(()=>{
+    current=1;
+    sprite.style.transform="scaleX(1)";
+    place();
+    setTimeout(()=>{
+     overlay.hidden=false;
+     targets.forEach(target=>{target.disabled=false});
+    },220);
+   });
+  });
  });
  function place(){
   const w=map.clientWidth,h=map.clientHeight;
