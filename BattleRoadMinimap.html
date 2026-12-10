@@ -36,7 +36,7 @@
 
 .minimap-image{display:block;width:100%;height:100%;flex:none;min-height:0;object-fit:cover;object-position:center;border:0;border-radius:0}
 
-.minimap-npc{position:absolute;width:0;height:0;z-index:2;pointer-events:none;transition:left .18s linear,top .18s linear}
+.minimap-npc{position:absolute;width:0;height:0;z-index:2;pointer-events:none;transition:left 1s linear,top 1s linear}
 .minimap-npc-sprite{position:absolute;width:5cqw;height:5.8025cqw;left:-3cqw;top:-5.22225cqw;transform-origin:60% 90%}
 .minimap-npc-face{position:absolute;inset:0;clip-path:polygon(70.5% 26%,79% 29%,84% 33%,88% 40%,89% 46%,87% 50%,81% 54%,73% 59%,64% 60%,53% 55%,46% 51%,42.5% 47%,44% 43%,49% 37%,57% 32%,63% 28%)}
 .minimap-npc-avatar{position:absolute;left:42%;top:26%;width:47%;height:34%;object-fit:cover}
@@ -194,7 +194,7 @@
     setTimeout(()=>{
      overlay.hidden=false;
      targets.forEach(target=>{target.disabled=false});
-    },220);
+    },1800);
    });
   });
  });
