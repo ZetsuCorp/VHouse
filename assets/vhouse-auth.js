@@ -408,3 +408,56 @@ async function readLifetimeEarnings(client,playerId){
     subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)}
   };
 })();
+
+
+/* Global game Presence for the market ticker; independent of room NPCs. */
+(()=>{
+ "use strict";
+ if(!document.querySelector('script[src$="vhouse-entry.js"]'))return;
+ const auth=window.VHouseAuth;
+ let room=null,client=null,id=null,players=null;
+ const publish=next=>{players=next;window.dispatchEvent(new Event("vhouse:presence-updated"));};
+ window.VHousePresence={getPlayers:()=>players===null?null:players.map(p=>({...p}))};
+ function disconnect(){
+  const old=room,oldClient=client;room=null;client=null;id=null;publish(null);
+  if(old&&oldClient)void oldClient.removeChannel(old).catch(console.warn);
+ }
+ async function connect(user){
+  await auth.ready;
+  if(auth.getUser()?.id!==user?.id)return;
+  if(!user){disconnect();return;}
+  if(id===user.id)return;
+  disconnect();id=user.id;
+  client=auth.getClient();
+  const current=client.channel("vhouse_game_population",{config:{presence:{key:user.id}}});
+  room=current;
+  let tracked=false;
+  current.on("presence",{event:"sync"},()=>{
+   if(room!==current||!tracked)return;
+   const unique=new Map();
+   for(const [key,entries] of Object.entries(current.presenceState())){
+    if(!Array.isArray(entries)||!entries.length)continue;
+    const p=entries[0];if(typeof p.username==="string"&&p.username.trim())unique.set(key,{username:p.username});
+   }
+   publish([...unique.values()]);
+  }).subscribe(async status=>{
+   if(room!==current)return;
+   if(status!=="SUBSCRIBED"){tracked=false;publish(null);return;}
+   try{
+    const pre=auth.getStartupData()?.account;
+    const result=pre?.id===user.id?{data:pre,error:null}:await client.from("vhouse_accounts").select("username,display_name").eq("id",user.id).maybeSingle();
+    if(room!==current)return;
+    if(result.error||!result.data)throw result.error||Error("Player profile unavailable");
+    const username=result.data.username||result.data.display_name||"VHouse Player";
+    tracked=true;
+    const outcome=await current.track({username});
+    if(room!==current)return;
+    if(outcome!=="ok"){tracked=false;publish(null);}
+   }catch(e){tracked=false;publish(null);console.warn("[VHouse Presence]",e);}
+  });
+ }
+ auth.subscribe(user=>void connect(user).catch(console.warn));
+ void auth.ready.then(()=>connect(auth.getUser())).catch(console.warn);
+ window.addEventListener("pagehide",disconnect);
+ window.addEventListener("pageshow",e=>{if(e.persisted)void connect(auth.getUser()).catch(console.warn);});
+})();
