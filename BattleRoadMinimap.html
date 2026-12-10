@@ -35,6 +35,12 @@
 @media(prefers-reduced-motion:reduce){#townMarketTicker .ticker-track{animation:none}}
 
 .minimap-image{display:block;width:100%;height:100%;flex:none;min-height:0;object-fit:cover;object-position:center;border:0;border-radius:0}
+
+.minimap-npc{position:absolute;width:0;height:0;z-index:2;pointer-events:none;transition:left .18s linear,top .18s linear}
+.minimap-npc-sprite{position:absolute;width:5cqw;height:5.8025cqw;left:-3cqw;top:-5.22225cqw;transform-origin:60% 90%}
+.minimap-npc-face{position:absolute;inset:0;clip-path:polygon(70.5% 26%,79% 29%,84% 33%,88% 40%,89% 46%,87% 50%,81% 54%,73% 59%,64% 60%,53% 55%,46% 51%,42.5% 47%,44% 43%,49% 37%,57% 32%,63% 28%)}
+.minimap-npc-avatar{position:absolute;left:42%;top:26%;width:47%;height:34%;object-fit:cover}
+.minimap-npc-body{position:absolute;inset:0;width:100%;height:100%}
 </style>
 </head>
 <body>
@@ -65,6 +71,12 @@
     <script src="assets/vhouse-header.js" data-right="6.4676%"></script>
     <section class="minimap-interface" aria-label="Battle Road minimap">
       <img class="minimap-image" src="assets/Battleroadminimapfull.png" alt="Battle Road island" draggable="false">
+      <div class="minimap-npc" id="minimapNPC" style="left:10.62%;top:54.63%" aria-label="Player NPC">
+        <div class="minimap-npc-sprite">
+          <div class="minimap-npc-face"><img class="minimap-npc-avatar" alt="" hidden draggable="false"></div>
+          <img class="minimap-npc-body" src="assets/The%20NPC.png" alt="" draggable="false">
+        </div>
+      </div>
     </section>
   </div>
 </main>
@@ -121,6 +133,66 @@
  render();place();void refresh();
  setInterval(()=>{if(!document.hidden)void refresh()},api.refreshMs);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});
+})();
+</script>
+
+<script>
+(()=>{
+ const panel=document.querySelector(".minimap-interface");
+ const map=panel.querySelector(".minimap-image");
+ const npc=document.getElementById("minimapNPC");
+ const sprite=npc.querySelector(".minimap-npc-sprite");
+ const avatar=npc.querySelector(".minimap-npc-avatar");
+ // Coordinates measured on the annotated 1648 × 928 map, in path order.
+ const hotspots=[[175,507],[241,551],[333,588],[472,554],[529,479],[641,477],[695,397],[744,326],[824,307],[923,325],[945,406],[1009,421],[1093,390],[1213,432],[1248,383],[1287,320],[1367,309],[1456,311],[1457,236]];
+ let current=0;
+ function place(){
+  const w=map.clientWidth,h=map.clientHeight;
+  if(!w||!h)return;
+  const iw=map.naturalWidth||1648,ih=map.naturalHeight||928;
+  const scale=Math.max(w/iw,h/ih);
+  const [x,y]=hotspots[current];
+  npc.style.left=((w-iw*scale)/2+x/1648*iw*scale)+"px";
+  npc.style.top=((h-ih*scale)/2+y/928*ih*scale)+"px";
+ }
+ map.addEventListener("load",place);
+ new ResizeObserver(place).observe(panel);
+ place();
+ document.addEventListener("keydown",event=>{
+  if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
+  if(event.target.closest?.("input,textarea,select,[contenteditable=true]"))return;
+  event.preventDefault();
+  const step=event.key==="ArrowRight"?1:-1;
+  const next=Math.max(0,Math.min(hotspots.length-1,current+step));
+  if(next===current)return;
+  current=next;
+  sprite.style.transform="scaleX("+step+")";
+  place();
+ });
+ const auth=window.VHouseAuth;
+ if(auth){
+  async function sync(user){
+   avatar.hidden=true;
+   avatar.removeAttribute("src");
+   if(!user)return;
+   const discord=user.identities?.find(identity=>identity.provider==="discord");
+   const profile=discord?.identity_data||{},metadata=user.user_metadata||{};
+   let image=discord?(profile.avatar_url||profile.picture||metadata.avatar_url||metadata.picture||""):"";
+   if(!discord&&user.email){
+    try{
+     await auth.ready;
+     const preloaded=auth.getStartupData()?.account;
+     const {data}=preloaded?.id===user.id?{data:preloaded}:await auth.getClient().from("vhouse_accounts").select("avatar_url").eq("id",user.id).single();
+     image=data?.avatar_url||"";
+    }catch{}
+   }
+   if(auth.getUser()?.id===user.id&&/^https:\/\//i.test(image)){
+    avatar.src=image;avatar.hidden=false;
+   }
+  }
+  auth.subscribe(sync);
+  auth.ready.then(()=>sync(auth.getUser())).catch(()=>{});
+ }
 })();
 </script>
 </body>
