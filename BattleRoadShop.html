@@ -18,8 +18,16 @@
   transform: translate(-50%, -50%);
   z-index: 30;
 }
-.shop-battle-road-button { top: calc(56% + 4.2cqw); }
-.shop-back-button { width: 10.5%; white-space: nowrap; }
+.shop-battle-road-button {
+  top: calc(56% + 4.2cqw);
+  width: 8%;
+  padding-inline: .2cqw;
+  font-size: .88cqw;
+  line-height: 1.25cqw;
+  letter-spacing: 0;
+  white-space: nowrap;
+  font-family: inherit;
+}
 /* Page placement; the icon and info box are a persistent UI object. */
 .town-player-hud { top: 1%; left: 6.4676%; width: 13.3262%; }
 /* Thin market ticker follows the actual name/cash HUD width. */
@@ -90,7 +98,7 @@
 </div>
     </div>
     <a class="vhouse-btn back-button shop-back-button" href="./index.html">← BACK</a>
-    <a class="vhouse-btn back-button shop-back-button shop-battle-road-button" href="./BattleRoadBattleInterface.html">BATTLE ROAD</a>
+    <button type="button" class="vhouse-btn back-button shop-back-button shop-battle-road-button">BATTLE ROAD</button>
 
     <a id="townMarketTicker" href="./VMarketDex.html" aria-label="VHouse Market DEX live ticker" hidden>
       <span class="ticker-track"><span class="ticker-group"></span><span class="ticker-group" aria-hidden="true"></span></span>
