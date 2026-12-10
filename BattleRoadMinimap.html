@@ -45,6 +45,12 @@
 .minimap-hotspot:focus-visible{outline:1px solid #ffe6b0;border-radius:50%}
 .battle-overlay{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:4;background:#160c25}
 .battle-overlay[hidden]{display:none}
+.battle-options{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#10091caa}
+.battle-options[hidden]{display:none}
+.battle-options-panel{width:60%;padding:3cqw 4cqw;display:flex;flex-direction:column;align-items:center;gap:1.8cqw;border:2px solid #bc9357;border-radius:1cqw;background:radial-gradient(ellipse at top,#36204e,#160c25 75%);box-shadow:0 0 2cqw #d2a04755;text-align:center}
+.battle-options-panel h2{font:900 3.5cqw Georgia,serif;color:#ffe0a0}
+.battle-options-panel p{font:1.65cqw/1.55 Arial,sans-serif;color:#ffe6b0}
+.battle-options-panel .back-button{width:75%;font-size:1.7cqw;min-height:4.8cqw;cursor:pointer;touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -82,6 +88,15 @@
         </div>
       </div>
       <iframe id="battleOverlay" class="battle-overlay" src="BattleRoadBattleInterface.html" title="Battle Road battle interface" hidden></iframe>
+      <section id="battleOptions" class="battle-options" aria-label="Battle Road options">
+        <div class="battle-options-panel">
+          <h2>BATTLE ROAD</h2>
+          <p>Progress through Battle Road by challenging enemies using your Offensive Mirror Deck. Defeat opponents to unlock stages and advance toward the final battle. Prepare your deck and equipment before entering combat.</p>
+          <button type="button" id="battleStart" class="vhouse-btn back-button">START</button>
+          <a class="vhouse-btn back-button" href="./BattleRoadShop.html">BATTLE SHOP</a>
+          <a class="vhouse-btn back-button" href="./PlayerMirror.html">DECK MIRROR</a>
+        </div>
+      </section>
     </section>
   </div>
 </main>
@@ -152,13 +167,15 @@
  const hotspots=[[175,507],[241,551],[333,588],[472,554],[529,479],[641,477],[695,397],[744,326],[824,307],[923,325],[945,406],[1009,421],[1093,390],[1213,432],[1248,383],[1287,320],[1367,309],[1456,311],[1457,236]];
  let current=0;
  const overlay=document.getElementById("battleOverlay");
+ const options=document.getElementById("battleOptions");
  const targets=hotspots.map((_,index)=>{
   const target=document.createElement("button");
   target.type="button";
+  target.disabled=true;
   target.className="minimap-hotspot";
   target.setAttribute("aria-label","Battle Road stage "+(index+1));
   target.addEventListener("click",()=>{
-   if(!overlay.hidden)return;
+   if(!options.hidden||!overlay.hidden)return;
    if(index!==current)sprite.style.transform="scaleX("+(index>current?1:-1)+")";
    current=index;
    place();
@@ -166,6 +183,10 @@
   });
   panel.append(target);
   return target;
+ });
+ document.getElementById("battleStart").addEventListener("click",()=>{
+  options.hidden=true;
+  targets.forEach(target=>{target.disabled=false});
  });
  function place(){
   const w=map.clientWidth,h=map.clientHeight;
