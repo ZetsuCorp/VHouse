@@ -45,6 +45,8 @@
 .minimap-hotspot:focus-visible{outline:1px solid #ffe6b0;border-radius:50%}
 .battle-overlay{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:4;background:#160c25}
 .battle-overlay[hidden]{display:none}
+.battle-overlay:not([hidden]){animation:battle-overlay-fade-in .65s ease-in-out both}
+@keyframes battle-overlay-fade-in{from{opacity:0}to{opacity:1}}
 .battle-options{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#10091caa}
 .battle-options[hidden]{display:none}
 .battle-options-panel{width:60%;padding:3cqw 4cqw;display:flex;flex-direction:column;align-items:center;gap:1.8cqw;border:2px solid #bc9357;border-radius:1cqw;background:radial-gradient(ellipse at top,#36204e,#160c25 75%);box-shadow:0 0 2cqw #d2a04755;text-align:center}
