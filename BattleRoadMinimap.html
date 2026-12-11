@@ -170,6 +170,27 @@
  let current=0;
  const overlay=document.getElementById("battleOverlay");
  const options=document.getElementById("battleOptions");
+ let starting=false;
+ async function openBattle(){
+  if(starting||!overlay.hidden)return;
+  starting=true;
+  try{
+   if(!overlay.contentWindow?.BattleRoad?.gameStart){
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>{overlay.removeEventListener("load",loaded);reject(Error("Battle interface unavailable"));},10000);
+     function loaded(){clearTimeout(timer);resolve();}
+     overlay.addEventListener("load",loaded,{once:true});
+    });
+   }
+   const auth=window.VHouseAuth,store=window.VHouseCardStore;
+   await auth.ready;
+   await store.ready();
+   if(store.getLoadedPlayerId()!==auth.getUser()?.id)await store.refresh();
+   await overlay.contentWindow.BattleRoad.gameStart({auth,store});
+   overlay.hidden=false;
+  }catch(error){console.error("[Battle Road GAME START]",error);options.hidden=false;}
+  finally{starting=false;}
+ }
  const targets=hotspots.map((_,index)=>{
   const target=document.createElement("button");
   target.type="button";
@@ -181,7 +202,7 @@
    if(index!==current)sprite.style.transform="scaleX("+(index>current?1:-1)+")";
    current=index;
    place();
-   overlay.hidden=false;
+   void openBattle();
   });
   panel.append(target);
   return target;
@@ -194,7 +215,7 @@
     sprite.style.transform="scaleX(1)";
     place();
     setTimeout(()=>{
-     overlay.hidden=false;
+     void openBattle();
      targets.forEach(target=>{target.disabled=false});
     },1800);
    });
