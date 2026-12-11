@@ -155,7 +155,21 @@ function fitActiveCard(){const host=$('activeCard'),mat=host.parentElement;if(ho
 const cardResize=new ResizeObserver(fitActiveCard);
 cardResize.observe($('activeCard'));cardResize.observe($('activeCard').parentElement);
 function render({ready,remaining,active,health,items,image}){ portrait(image); $('deck').textContent=ready?String(remaining.length):'';const host=$('activeCard');host.hidden=!active;window.VHouseVCard.render(host,active);fitActiveCard();[...$('health').children].forEach((el,i)=>el.classList.toggle('lost',i>=health));[...$('items').children].forEach((el,i)=>{el.replaceChildren();const item=items[i];if(item?.image){const img=document.createElement('img');img.src=item.image;img.alt=item.name||'';el.append(img)}})}
-window.BattleRoad=window.VHouseBattleEngine.create({onChange:render});
+async function animateDraw(){
+ const host=$('activeCard'),deck=$('deck'),mat=host.parentElement;
+ const from=deck.getBoundingClientRect(),to=mat.getBoundingClientRect();
+ const dx=from.left+from.width/2-to.left-to.width/2,dy=from.top+from.height/2-to.top-to.height/2;
+ const scale=Number(host.style.getPropertyValue('--active-card-scale'))||1;
+ const startScale=Math.min(from.width/host.offsetWidth,from.height/host.offsetHeight);
+ const base='translate(-50%,-50%)';
+ const animation=host.animate([
+  {transform:base+' translate('+dx+'px,'+dy+'px) perspective(300px) rotateX(0deg) rotateZ(0deg) scale('+startScale+') rotateY(180deg)',offset:0},
+  {transform:base+' translate('+dx*.5+'px,'+dy*.5+'px) perspective(300px) rotateX(12deg) rotateZ(45deg) scale('+((startScale+scale)/2)+') rotateY(90deg)',offset:.5},
+  {transform:base+' perspective(300px) rotateX(24deg) rotateZ(90deg) scale('+scale+') rotateY(0deg)',offset:1}
+ ],{duration:1000,easing:'ease-in-out',fill:'none'});
+ await animation.finished;
+}
+window.BattleRoad=window.VHouseBattleEngine.create({onChange:render,onDraw:animateDraw});
 render(window.BattleRoad.getSnapshot());
 })();
 </script></body></html>
