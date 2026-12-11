@@ -186,9 +186,10 @@
    await auth.ready;
    await store.ready();
    if(store.getLoadedPlayerId()!==auth.getUser()?.id)await store.refresh();
-   await overlay.contentWindow.BattleRoad.gameStart({auth,store});
    overlay.hidden=false;
-  }catch(error){console.error("[Battle Road GAME START]",error);options.hidden=false;}
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await overlay.contentWindow.BattleRoad.gameStart({auth,store});
+  }catch(error){overlay.hidden=true;console.error("[Battle Road GAME START]",error);options.hidden=false;}
   finally{starting=false;}
  }
  const targets=hotspots.map((_,index)=>{
