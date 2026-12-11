@@ -1,5 +1,5 @@
 (()=>{'use strict';
-function create({onChange=()=>{}}={}){
+function create({onChange=()=>{},onDraw=()=>Promise.resolve()}={}){
  let state='idle',playerId=null,deck=[],remaining=[],used=[],active=null,items=[],health=3,ready=false,image='';
  function snapshot(){return {state,playerId,deck:deck.slice(),remaining:remaining.slice(),used:used.slice(),active,items:items.slice(),health,ready,image}}
  function publish(){onChange(snapshot())}
@@ -21,6 +21,7 @@ function create({onChange=()=>{}}={}){
    const discord=user.identities?.find(x=>x.provider==='discord'),meta=discord?.identity_data||{};
    image=discord?(meta.avatar_url||meta.picture||user.user_metadata?.avatar_url||user.user_metadata?.picture||''):(account.data?.avatar_url||'');
    items=equippedItems.slice(0,3);playerId=id;ready=true;standBy();
+   await new Promise(resolve=>setTimeout(resolve,2000));
    if(remaining.length)await draw(cards=>cards[Math.floor(Math.random()*cards.length)]);
    return deck.slice();
   }catch(error){ready=false;phase('idle');throw error}
@@ -30,7 +31,7 @@ function create({onChange=()=>{}}={}){
   phase('draw');
   const card=await selectCard(remaining.slice()),index=remaining.indexOf(card);
   if(index<0)throw Error('Draw must come from OFF Mirror deck');
-  active=remaining.splice(index,1)[0];publish();return {card:active,result:null};
+  active=remaining.splice(index,1)[0];publish();await onDraw(active);return {card:active,result:null};
  }
  async function affect(context,applyItem){phase('affect');for(const item of items)if(item?.window==='pre-RPS')await applyItem(item,context)}
  async function calculate(context,calculateRPS){phase('calculate');context.result=await calculateRPS(context)}
