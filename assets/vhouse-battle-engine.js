@@ -20,7 +20,9 @@ function create({onChange=()=>{}}={}){
    remaining=deck.slice();
    const discord=user.identities?.find(x=>x.provider==='discord'),meta=discord?.identity_data||{};
    image=discord?(meta.avatar_url||meta.picture||user.user_metadata?.avatar_url||user.user_metadata?.picture||''):(account.data?.avatar_url||'');
-   items=equippedItems.slice(0,3);playerId=id;ready=true;standBy();return deck.slice();
+   items=equippedItems.slice(0,3);playerId=id;ready=true;standBy();
+   if(remaining.length)await draw(cards=>cards[Math.floor(Math.random()*cards.length)]);
+   return deck.slice();
   }catch(error){ready=false;phase('idle');throw error}
  }
  function standBy(){phase('standby')}
