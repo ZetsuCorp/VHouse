@@ -9,9 +9,9 @@
 
 ## Overview
 
-VHouse is a Web3 journey game combining virtual characters, digital assets, blockchain technology, and player-controlled game data.
+VHouse is an NFT development platform that combines interactive gaming experiences with real blockchain services.
 
-Players create VCards, explore VCard Town, manage their assets, complete Journeys, and develop their characters through an integrated game economy.
+Players create and own VCards and Dragon Egg NFTs, purchase development services, explore VCard Town, and collect separate gameplay rewards.
 
 The game consists of three main environments:
 
@@ -20,6 +20,26 @@ The game consists of three main environments:
 - **Shop:** Items, boosts, services, and resource trading.
 
 The long-term objective is to collect five Totem Pages and assemble a Book, a digital NFT binder.
+
+## NFT Development Services
+
+VHouse provides development services, not betting or staking. Players purchase services that allocate SOL directly to their NFTs according to the selected service's payment distribution.
+
+- **NFT development:** The allocated SOL is deposited into the selected NFT's mint account independently of gameplay outcomes.
+- **VHouse Development / Service:** Supports platform development and service operations.
+- **VHouse Bank:** Supports the player reward ecosystem.
+- **Gameplay rewards:** Separate from NFT development payments and subject to gameplay results and applicable reward rules.
+- **Market value:** The USD value of accumulated SOL fluctuates with the market, including outside gameplay. Financial returns are not guaranteed.
+
+Players can continue developing their NFTs or reclaim eligible recoverable SOL through Burn & Reclaim, subject to applicable fees. Blockchain network fees and account rent are separate where applicable.
+
+## Account Access & Privacy
+
+VHouse supports Discord, Email and Zetsu Auth authentication. Phantom is used for player-authorized blockchain transactions and wallet ownership verification.
+
+The new-player tutorial and How 2 Quick Overview introduce the service model and explain the distinction between NFT development and gameplay rewards.
+
+The [VHouse Privacy Policy](./privacy.html) describes account information, public blockchain records, NFT artwork and metadata, third-party services, browser storage, security, retention and privacy rights. Public blockchain transactions and distributed NFT metadata may remain accessible after account deletion or NFT burning.
 
 ## VHouse Rules
 
@@ -240,48 +260,35 @@ VHouse combines:
 - IPFS and Pinata.
 - Solana RPC and Solscan.
 
-## Development Milestone — November 2026
+## Development Milestone — December 2026
 
-VHouse has reached its integrated VCard and blockchain milestone.
+VHouse has expanded its integrated NFT development and blockchain services.
 
 Completed development includes:
 
-- Game environments and navigation.
-- Player authentication and wallet integration.
-- VCard creation and management.
-- Token-2022 NFT minting.
-- External NFT loading.
-- NFT Updates and Customizations.
-- IPFS artwork and metadata.
-- Blockchain transaction verification.
-- Supabase VCard purchase tracking.
-- NFT balance history and growth visualization.
-- Integrated VCard Billboard.
+- Game environments, navigation, startup authentication and wallet integration.
+- VCard creation, customization, ownership verification, external NFT loading and Burn & Reclaim.
+- Token-2022 NFT minting, IPFS artwork and metadata, and blockchain transaction verification.
+- NFT balance history, growth visualization and the VCard Billboard.
+- Journey development payments, timed encounters and reward distribution.
+- Tower Raid development payments, boss battles and separate gameplay rewards.
+- Dragon Egg development through WARM, MAX WARM, FEED and 30 repeatable Nest skill purchases.
+- Player Mirror deck storage, active player counter and initial leaderboard interfaces.
+- Updated new-player introduction and How 2 NFT development explanations.
+- Published privacy policy page.
 
-**Next Development Phase:** Journey execution, persistent Shop and inventory systems, character progression, and reward distribution.
+## Remaining Development
+
+- [ ] Close off Battle Road and Leaderboards with Coming Soon.
+- [x] Review how money moves through VHouse.
+- [ ] Refine VHouse's purpose and functionality (in progress).
+- [ ] Update the preload system and privacy (policy page published; startup and remaining privacy procedures still under review).
+- [ ] Add images.
+- [ ] Add a brain to the system.
+
+Live Phantom transaction testing, gameplay verification and production security testing remain outstanding. Privacy contact details, retention periods, account deletion procedures and age requirements still require confirmation.
 
 ---
-Remaining Development
-
-The next phases include:
-
-Connecting Journey missions to live player statistics.
-
-Implementing mission results, progression, and rewards.
-
-Replacing demonstration Shop and inventory data with persistent player records.
-
-Completing VCard selection and state-management workflows.
-
-Reconciling game records after NFT burning.
-
-Extending blockchain indexing and NFT discovery.
-
-Completing Totem Page and Book functionality.
-
-Publishing complete legal documentation.
-
-Further transaction, interface, and production testing.
 
 **V HOUSE: A Journey of Creation**  
 **A Zetsu Reality**  
