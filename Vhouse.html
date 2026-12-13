@@ -395,6 +395,19 @@ html, body {
   transform: translate(-50%, -50%);
   z-index: 19;
 }
+
+/* Coming Soon — original Shop sign, scoped to this closed hotspot. */
+.house-hotspot.hotspot-travel[aria-disabled="true"]{appearance:none;font-family:inherit;cursor:default}
+.house-hotspot.hotspot-travel[aria-disabled="true"]:is(:hover,:active,:focus-visible)::after{
+  content:"COMING SOON";left:auto;right:0;transform:translate(0,-50%) rotate(-7deg);
+  width:max-content;max-width:none;white-space:nowrap;
+  padding:.65cqw .5cqw;border:2px solid #ffd54a;border-radius:.35cqw;
+  background:linear-gradient(#3d304a,#160d27);color:#ffe0a2;
+  box-shadow:0 0 .8cqw #ffcc0077,0 .3cqw .5cqw #0009;
+  font:900 clamp(8px,1.3cqw,19px)/1.15 Arial,sans-serif;letter-spacing:.04em;
+  text-shadow:0 0 .4cqw #ffcc0066;pointer-events:none;text-align:center;
+  opacity:1;animation:none;translate:0 0;z-index:2;
+}
 </style>
 <link rel="stylesheet" href="assets/vhouse-layout.css">
 <link rel="stylesheet" href="assets/vhouse-frame.css">
@@ -434,7 +447,7 @@ html, body {
           </div>
         </div>
       </aside>
-      <a href="./VCardLeaderboard.html" class="vhouse-btn house-hotspot hotspot-travel" data-label="VCard Leaderboard" aria-label="VCard Leaderboard"></a>
+      <button type="button" class="vhouse-btn house-hotspot hotspot-travel" data-label="VCard Leaderboard" aria-label="VCard Leaderboard — Coming soon" aria-disabled="true"></button>
       <aside class="house-hover-guide" aria-label="VCard Leaderboard description">
         <img class="house-hover-messenger" src="assets/Messengertalk.png" alt="" draggable="false">
         <div class="house-hover-dialogue">
