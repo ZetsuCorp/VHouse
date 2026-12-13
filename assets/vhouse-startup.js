@@ -10,6 +10,7 @@
   let config = null, configError = null, assetErrors = [];
   let resourcesReady = false;
   let preloadedPlayerId = null, preloadedPlayerData = null;
+  let marketPreloadPartial = false;
   try{sessionStorage.removeItem("vhouse-startup-data-v2");}catch{}
   let authAdapter = null, authMode = null;
   let legalPart = 1;
@@ -219,12 +220,13 @@
       throw Error("Player preload unavailable.");
     $("authStatus").textContent="Loading player information…";
     preloadedPlayerId=null;preloadedPlayerData=null;
-    const [data]=await Promise.all([
+    $("authStatus").textContent="Loading player and market information…";
+    if(typeof window.VHouseMarketData?.preload!=="function")throw Error("Market preload unavailable.");
+    const [data,market]=await Promise.all([
       authAdapter.preloadPlayerData(),
-      Promise.resolve().then(()=>window.VHouseMarketData?.preload()).catch(error=>{
-        console.warn("VHouse market preload unavailable:",error);
-      })
+      window.VHouseMarketData.preload()
     ]);
+    marketPreloadPartial=Boolean(market?.partial||market?.marketUnavailable);
     if(data?.playerId!==user.id)throw Error("Player preload failed.");
     preloadedPlayerId=user.id;preloadedPlayerData=data;
   }
@@ -252,7 +254,7 @@
         if (session?.authenticated === true) {
           await preloadSignedInPlayer(session.user);
           authMode = "authenticated";
-          status.textContent = "Signed in. Player information loaded.";
+          status.textContent = marketPreloadPartial?"Signed in. Player loaded. Some market data unavailable.":"Signed in. Player and market information loaded.";
           renderAccount(session.user);
           await renderEmailProfile(session.user,preloadedPlayerData?.account);
           $("sessionContinue").hidden = false;
@@ -280,7 +282,7 @@
           renderAccount(session.user);
           await renderEmailProfile(session.user,preloadedPlayerData?.account);
           $("sessionContinue").hidden = false;
-          $("authStatus").textContent = "Signed in. Player information loaded.";
+          $("authStatus").textContent = marketPreloadPartial?"Signed in. Player loaded. Some market data unavailable.":"Signed in. Player and market information loaded.";
         } else showLegal();
       } else if (session?.pending) {
         $("authStatus").textContent = session.message ||
