@@ -306,21 +306,26 @@ function journeyPaymentStatus(message){
   }
 }
 const JOURNEY_STAGE_CENTS=[15,15,25,45,55,65,75,75,95,100];
-const journeyStagePrice=id=>"$"+(JOURNEY_STAGE_CENTS[Number(id)-1]/100).toFixed(2);
+const JOURNEY_DEVELOPMENT_CENTS=25;
+const journeyTotalCents=id=>JOURNEY_STAGE_CENTS[Number(id)-1]+2*JOURNEY_DEVELOPMENT_CENTS;
+const journeyStagePrice=id=>"$"+(journeyTotalCents(id)/100).toFixed(2);
+const journeyEstimateLamports=(id,price)=>2*Math.ceil(JOURNEY_DEVELOPMENT_CENTS*1e7/price)+Math.ceil(JOURNEY_STAGE_CENTS[Number(id)-1]*1e7/price);
+const journeyBreakdown=id=>"VCard $0.25 · VHouse Bank $0.25 · Stage service $"+(JOURNEY_STAGE_CENTS[Number(id)-1]/100).toFixed(2);
 let journeyDisplaySolPrice=null,journeyDisplayPricePending=null;
 const journeySolText=lamports=>Number.isSafeInteger(lamports)&&lamports>0?(lamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"— SOL";
 function paintJourneyEntryPrice(stageId,lamports){
   const button=$("startButton");
-  button.textContent="START JOURNEY · "+journeySolText(lamports);
+  button.textContent="DEVELOP VCARD & START JOURNEY · "+journeySolText(lamports);
   const usd=document.createElement("small");
   usd.style.cssText="display:block;font-size:.72em;font-weight:normal";
   usd.textContent="≈ "+journeyStagePrice(stageId)+" USD";
+  usd.title=journeyBreakdown(stageId);
   button.append(usd);
 }
 function refreshJourneyPriceLabel(){
   const mission=state.mission,stage=stageById(selectedStage);
   if(currentScreen!=="setup"||startingJourney||mission&&["running","ready"].includes(mission.status)||itemControl("useStageTicket")?.checked||!validStage(stage))return;
-  paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?Math.ceil(JOURNEY_STAGE_CENTS[stage.id-1]/100/journeyDisplaySolPrice*1e9):null);
+  paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?journeyEstimateLamports(stage.id,journeyDisplaySolPrice):null);
 }
 function loadJourneyDisplayPrice(){
   if(journeyDisplaySolPrice||journeyDisplayPricePending)return;
@@ -332,6 +337,7 @@ function loadJourneyDisplayPrice(){
     if(Number.isFinite(price)&&price>0){journeyDisplaySolPrice=price;refreshJourneyPriceLabel();}
   }).catch(error=>console.warn("Journey price display:",error)).finally(()=>{journeyDisplayPricePending=null;});
 }
+const JOURNEY_BANK="B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL";
 const JOURNEY_TREASURY="CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK";
 const JOURNEY_MEMO_PROGRAM="MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const managedPending=new Set();
@@ -789,9 +795,9 @@ function renderStageInfo(){
   if(pending)$("startButton").textContent=mission.status==="ready"?"VIEW RESULTS":"VIEW JOURNEY";
   else if(itemControl("useStageTicket")?.checked)$("startButton").textContent="START JOURNEY · STAGE TICKET";
   else if(validStage(stage)){
-    paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?Math.ceil(JOURNEY_STAGE_CENTS[stage.id-1]/100/journeyDisplaySolPrice*1e9):null);
+    paintJourneyEntryPrice(stage.id,journeyDisplaySolPrice?journeyEstimateLamports(stage.id,journeyDisplaySolPrice):null);
     loadJourneyDisplayPrice();
-  }else $("startButton").textContent="START JOURNEY";
+  }else $("startButton").textContent="DEVELOP VCARD & START JOURNEY";
   $("startButton").disabled=!pending&&(!validStage(stage)||!!locked||
     (!!store&&!assigned));
 }
@@ -937,7 +943,7 @@ function earnedBags(result){
 }
 
 /* The same Phantom-signature payment approach as VCard mint.
-   Its server verifier binds one confirmed transfer to one Journey. */
+   Its server verifier binds the three confirmed transfers to one VCard and Journey. */
 async function payJourneyEntry(mission){
   const auth=window.VHouseAuth;
   const client=auth?.getClient?.();
@@ -948,6 +954,7 @@ async function payJourneyEntry(mission){
       throw Error("Complete the previous paid Journey entry before another payment.");
     }
   }else{
+    if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mission.card?.mint_address||""))throw Error("Selected VCard mint address unavailable.");
     const phantom=window.phantom?.solana||window.solana;
     if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)
       throw Error("Connect Phantom to pay the Journey entry.");
@@ -975,22 +982,26 @@ async function payJourneyEntry(mission){
     }
     if(!latest)throw Error("Solana RPC unavailable for Journey payment.");
     const {data:quote,error:quoteError}=await client.functions.invoke("vhouse-journey-entry-verify",{
-      body:{action:"quote",missionId:mission.id,stageId:mission.stageId}
+      body:{action:"quote",missionId:mission.id,stageId:mission.stageId,cardId:String(mission.card.id),mintAddress:mission.card.mint_address}
     });
     if(quoteError||!quote||quote.error)throw Error(quote?.error||quoteError?.message||"JOURNEY_ENTRY_QUOTE_FAILED");
     if(quote.walletAddress!==address||quote.treasury!==JOURNEY_TREASURY||
-       quote.usdCents!==JOURNEY_STAGE_CENTS[mission.stageId-1]||
+       quote.usdCents!==journeyTotalCents(mission.stageId)||quote.bank!==JOURNEY_BANK||
+       quote.cardId!==String(mission.card.id)||quote.mintAddress!==mission.card.mint_address||
+       !Number.isSafeInteger(quote.developmentLamports)||quote.developmentLamports<=0||
+       !Number.isSafeInteger(quote.serviceLamports)||quote.serviceLamports<=0||
+       quote.lamports!==2*quote.developmentLamports+quote.serviceLamports||
        !Number.isSafeInteger(quote.lamports)||quote.lamports<=0||
        !Number.isSafeInteger(quote.expiresAt)||quote.expiresAt<=Date.now()||
        !/^[a-f0-9]{64}$/.test(quote.quoteToken||""))
       throw Error("JOURNEY_ENTRY_QUOTE_INVALID");
     const owner=new PublicKey(address);
     const tx=new Transaction();
-    tx.add(SystemProgram.transfer({
-      fromPubkey:owner,
-      toPubkey:new PublicKey(JOURNEY_TREASURY),
-      lamports:quote.lamports
-    }));
+    tx.add(
+      SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(quote.mintAddress),lamports:quote.developmentLamports}),
+      SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(JOURNEY_BANK),lamports:quote.developmentLamports}),
+      SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(JOURNEY_TREASURY),lamports:quote.serviceLamports})
+    );
     tx.add(new TransactionInstruction({
       programId:new PublicKey(JOURNEY_MEMO_PROGRAM),
       keys:[],
@@ -999,7 +1010,7 @@ async function payJourneyEntry(mission){
     tx.feePayer=owner;
     tx.recentBlockhash=latest.blockhash;
     paintJourneyEntryPrice(mission.stageId,quote.lamports);
-    $("setupStatus").textContent="Approve "+journeySolText(quote.lamports)+" Journey entry (≈ "+journeyStagePrice(mission.stageId)+" USD) in Phantom.";
+    $("setupStatus").textContent="Approve "+journeySolText(quote.lamports)+" (≈ "+journeyStagePrice(mission.stageId)+" USD) in Phantom. "+journeyBreakdown(mission.stageId)+". Solana network fees separate.";
     const receipt=await phantom.signAndSendTransaction(tx,{
       skipPreflight:false,preflightCommitment:"confirmed"
     });
@@ -1016,6 +1027,8 @@ async function payJourneyEntry(mission){
     try{
       const {data,error}=await client.functions.invoke("vhouse-journey-entry-verify",{
         body:{action:"verify",missionId:mission.id,stageId:mission.stageId,signature,
+          cardId:pendingEntryPayment.quote.cardId,mintAddress:pendingEntryPayment.quote.mintAddress,
+          developmentLamports:pendingEntryPayment.quote.developmentLamports,serviceLamports:pendingEntryPayment.quote.serviceLamports,
           lamports:pendingEntryPayment.quote.lamports,expiresAt:pendingEntryPayment.quote.expiresAt,
           quoteToken:pendingEntryPayment.quote.quoteToken}
       });
