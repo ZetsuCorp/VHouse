@@ -7,13 +7,14 @@
   const CONFIG_URL = "./assets/startup-config.json";
   const FALLBACK_ASSETS = ["assets/VStart.png","assets/VCrad Town.png","assets/Vhome1.png"];
   const $ = id => document.getElementById(id);
-  let config = null, configError = null, imageErrors = [];
+  let config = null, configError = null, assetErrors = [];
+  let resourcesReady = false;
   let preloadedPlayerId = null, preloadedPlayerData = null;
   try{sessionStorage.removeItem("vhouse-startup-data-v2");}catch{}
   let authAdapter = null, authMode = null;
-  let legalRequired = false;
+  let legalPart = 1;
+  let privacyScrollReached = false;
   let policyScrollReached = false;
-  let legalConfigValid = false;
   let policyScrollCleanup = null;
   const root = $("startupRoot");
   if (!root) return;
@@ -48,28 +49,51 @@
       img.src = new URL(path, document.baseURI).href;
     });
   }
+  async function preloadResource(path) {
+    if (/\.(?:png|jpe?g|webp|gif|svg|avif)$/i.test(path)) return preloadImage(path);
+    const url = new URL(path, document.baseURI).href;
+    if (/\.(?:css|js)$/i.test(path)) {
+      // Preload game code and styles without executing them on the startup screen.
+      return new Promise((resolve, reject) => {
+        const link = document.createElement("link");
+        link.rel = "preload";
+        link.as = /\.css$/i.test(path) ? "style" : "script";
+        link.href = url;
+        link.onload = () => resolve(path);
+        link.onerror = () => reject(Error("Could not load " + path));
+        document.head.appendChild(link);
+      });
+    }
+    // Fetch the existing game interfaces without opening or running them.
+    const response = await fetch(url);
+    if (!response.ok) throw Error("Could not load " + path);
+    await response.arrayBuffer();
+    return path;
+  }
   async function beginLoading() {
     setStage("loading");
+    resourcesReady = false;
     configError = null;
-    imageErrors = [];
+    assetErrors = [];
     try { config = await readConfig(); } catch (e) { config = null; configError = e; }
     const assets = [...new Set((config?.preload?.length ? config.preload : FALLBACK_ASSETS))];
     const bar = $("assetProgress"), status = $("assetStatus");
     bar.max = assets.length; bar.value = 0;
     status.textContent = "Loading game resources: 0 / " + assets.length;
     await Promise.all(assets.map(async path => {
-      try { await preloadImage(path); } catch (error) { imageErrors.push(error.message); }
+      try { await preloadResource(path); } catch (error) { assetErrors.push(error.message); }
       bar.value += 1;
       status.textContent = "Resources checked: " + bar.value + " / " + assets.length;
     }));
-    showVersion();
+    resourcesReady = !configError && assetErrors.length === 0;
+    await showVersion();
   }
   async function showVersion() {
     setStage("version");
     const retry = $("versionRetry"), status = $("versionStatus");
     retry.hidden = true;
-    if (imageErrors.length) {
-      status.textContent = imageErrors.length + " game image(s) failed to load. Retry when your connection is ready.";
+    if (assetErrors.length) {
+      status.textContent = assetErrors.length + " game resource(s) failed to load. Retry when your connection is ready.";
       retry.hidden = false;
       return;
     }
@@ -270,78 +294,65 @@
     }
   }
   function updateLegalContinue() {
-    $("legalContinue").disabled = !policyScrollReached || !legalConfigValid ||
-      (legalRequired && !$("legalConsent").checked);
+    const consent = $("legalConsent");
+    consent.disabled = legalPart !== 2 || !policyScrollReached;
+    $("legalContinue").disabled = !policyScrollReached ||
+      (legalPart === 2 && !consent.checked);
+  }
+  function clearPolicyScroll() {
+    if (policyScrollCleanup) policyScrollCleanup();
+    policyScrollCleanup = null;
   }
   function bindPolicyScroll() {
-    if (policyScrollCleanup) {
-      policyScrollCleanup();
-      policyScrollCleanup = null;
-    }
+    clearPolicyScroll();
+    if (root.dataset.stage !== "legal") return;
+    const doc = $("policyFrame").contentDocument;
+    const scrolling = doc?.scrollingElement;
+    if (!scrolling) return;
+    const checkBottom = () => {
+      const distance = scrolling.scrollHeight - scrolling.clientHeight;
+      if (distance > 0 && scrolling.scrollTop >= distance - 8) {
+        policyScrollReached = true;
+        $("legalStatus").textContent = legalPart === 1
+          ? "Continue to Terms of Service."
+          : "Check the box to continue.";
+        updateLegalContinue();
+      }
+    };
+    doc.addEventListener("scroll", checkBottom, {passive:true,capture:true});
+    policyScrollCleanup = () => doc.removeEventListener("scroll", checkBottom, true);
+    checkBottom();
+  }
+  function showLegalPart(part) {
+    clearPolicyScroll();
+    legalPart = part;
     policyScrollReached = false;
-    updateLegalContinue();
+    $("legalConsent").checked = false;
+    $("consentRow").hidden = part !== 2;
+    $("startupTerms").hidden = true;
+    $("startupPrivacy").hidden = true;
+    root.querySelector('[data-stage="legal"] h2').textContent = part === 1
+      ? "1 / 2 — Privacy Policy" : "2 / 2 — Terms of Service";
+    $("legalStatus").textContent = part === 1
+      ? "Scroll to the bottom of the Privacy Policy."
+      : "Scroll to the bottom of the Terms of Service.";
     const frame = $("policyFrame");
-    if (root.dataset.stage !== "legal" || frame.hidden) return;
-    try {
-      const doc = frame.contentDocument;
-      const scrolling = doc?.scrollingElement || doc?.documentElement;
-      if (!doc || !scrolling || doc.readyState === "loading") return;
-      const checkBottom = () => {
-        if (root.dataset.stage !== "legal") return;
-        const scrollDistance = scrolling.scrollHeight - scrolling.clientHeight;
-        if (scrollDistance > 8 && scrolling.scrollTop >= scrollDistance - 8) {
-          policyScrollReached = true;
-          $("legalStatus").textContent = "End of policy reached. You can continue.";
-          updateLegalContinue();
-        }
-      };
-      doc.addEventListener("scroll", checkBottom, {passive: true, capture: true});
-      policyScrollCleanup = () => doc.removeEventListener("scroll", checkBottom, true);
-      checkBottom();
-    } catch (error) {
-      $("legalStatus").textContent = "The embedded policy cannot be checked. Continue remains locked.";
-      console.warn("VHouse policy scroll check unavailable:", error);
-    }
+    frame.hidden = false;
+    frame.title = part === 1 ? "Privacy Policy" : "Terms of Service";
+    updateLegalContinue();
+    frame.src = part === 1 ? "./privacy.html" : "./terms.html";
   }
   function showLegal() {
     setStage("legal");
-    policyScrollReached = false;
-    const legal = config?.legal || {};
-    const status = $("legalStatus");
-    const terms = $("startupTerms"), privacy = $("startupPrivacy"), row = $("consentRow");
-    const frame = $("policyFrame");
-    const validLink = url => typeof url === "string" && (/^https:\/\//i.test(url) || /^\.\/[a-z0-9_./-]+\.html$/i.test(url));
-    const hasTerms = validLink(legal.termsUrl), hasPrivacy = validLink(legal.privacyUrl);
-    terms.hidden = !hasTerms; privacy.hidden = !hasPrivacy;
-    if (hasTerms) terms.href = legal.termsUrl;
-    legalRequired = legal.required === true;
-    legalConfigValid = hasPrivacy && (!legalRequired || hasTerms);
-    row.hidden = !legalRequired;
-    $("legalConsent").checked = false;
-    updateLegalContinue();
-    if (hasPrivacy) {
-      privacy.href = legal.privacyUrl;
-      frame.hidden = false;
-      const nextUrl = new URL(legal.privacyUrl, document.baseURI);
-      if (nextUrl.origin !== location.origin) {
-        status.textContent = "A scroll-verified privacy page must be hosted on this site's origin.";
-        frame.hidden = true;
-        return;
-      }
-      status.textContent = "Scroll to the bottom of the VHouse privacy page to unlock CONTINUE. Official policy text is still being prepared.";
-      if (frame.getAttribute("src") !== legal.privacyUrl) frame.src = legal.privacyUrl;
-      else bindPolicyScroll();
-    } else {
-      frame.hidden = true;
-      frame.removeAttribute("src");
-      status.textContent = "The game privacy policy is not configured yet.";
-    }
-    if (legalRequired && !hasTerms) {
-      status.textContent = "Required Terms are not configured. Entry remains blocked.";
-    }
+    privacyScrollReached = false;
+    showLegalPart(1);
   }
   function showTitle() { setStage("title"); }
   function play() {
+    if (!resourcesReady || root.dataset.stage !== "title") {
+      $("startupAnnouncer").textContent = "Game resources must finish loading before entering VHouse.";
+      return;
+    }
     if(authMode!=="authenticated"||!preloadedPlayerId||
       preloadedPlayerId!==authAdapter?.getUser?.()?.id){
       $("startupAnnouncer").textContent="Player data must finish loading before entering VHouse.";
@@ -379,9 +390,14 @@
   $("policyFrame").addEventListener("load", bindPolicyScroll);
   $("legalConsent").addEventListener("change", updateLegalContinue);
   $("legalContinue").addEventListener("click", () => {
-    if (!policyScrollReached || !legalConfigValid) return;
-    if (legalRequired && !$("legalConsent").checked) return;
-    if (!authMode) return;
+    if (root.dataset.stage !== "legal" || !policyScrollReached || !authMode) return;
+    if (legalPart === 1) {
+      privacyScrollReached = true;
+      showLegalPart(2);
+      return;
+    }
+    if (!privacyScrollReached || !$("legalConsent").checked || $("legalConsent").disabled) return;
+    clearPolicyScroll();
     showTitle();
   });
   $("playButton").addEventListener("click", play);
