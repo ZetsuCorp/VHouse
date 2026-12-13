@@ -305,12 +305,11 @@ function journeyPaymentStatus(message){
     host.append(document.createTextNode(" · "),link);
   }
 }
-const JOURNEY_STAGE_CENTS=[15,15,25,45,55,65,75,75,95,100];
-const JOURNEY_DEVELOPMENT_CENTS=25;
-const journeyTotalCents=id=>JOURNEY_STAGE_CENTS[Number(id)-1]+2*JOURNEY_DEVELOPMENT_CENTS;
+const JOURNEY_STAGE_CENTS=[65,65,75,95,105,115,125,125,145,150];
+const journeyTotalCents=id=>JOURNEY_STAGE_CENTS[Number(id)-1];
 const journeyStagePrice=id=>"$"+(journeyTotalCents(id)/100).toFixed(2);
-const journeyEstimateLamports=(id,price)=>2*Math.ceil(JOURNEY_DEVELOPMENT_CENTS*1e7/price)+Math.ceil(JOURNEY_STAGE_CENTS[Number(id)-1]*1e7/price);
-const journeyBreakdown=id=>"VCard $0.25 · VHouse Bank $0.25 · Stage service $"+(JOURNEY_STAGE_CENTS[Number(id)-1]/100).toFixed(2);
+const journeyEstimateLamports=(id,price)=>Math.ceil(journeyTotalCents(id)*1e7/price);
+const journeyBreakdown=id=>{const part="$"+(journeyTotalCents(id)/300).toFixed(4);return "Equal thirds (approx. "+part+" each): VCard · VHouse Bank · Stage service";};
 let journeyDisplaySolPrice=null,journeyDisplayPricePending=null;
 const journeySolText=lamports=>Number.isSafeInteger(lamports)&&lamports>0?(lamports/1e9).toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"— SOL";
 function paintJourneyEntryPrice(stageId,lamports){
@@ -990,7 +989,7 @@ async function payJourneyEntry(mission){
        quote.cardId!==String(mission.card.id)||quote.mintAddress!==mission.card.mint_address||
        !Number.isSafeInteger(quote.developmentLamports)||quote.developmentLamports<=0||
        !Number.isSafeInteger(quote.serviceLamports)||quote.serviceLamports<=0||
-       quote.lamports!==2*quote.developmentLamports+quote.serviceLamports||
+       quote.serviceLamports!==Math.floor(quote.lamports/3)||quote.developmentLamports!==quote.lamports-2*quote.serviceLamports||
        !Number.isSafeInteger(quote.lamports)||quote.lamports<=0||
        !Number.isSafeInteger(quote.expiresAt)||quote.expiresAt<=Date.now()||
        !/^[a-f0-9]{64}$/.test(quote.quoteToken||""))
@@ -999,7 +998,7 @@ async function payJourneyEntry(mission){
     const tx=new Transaction();
     tx.add(
       SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(quote.mintAddress),lamports:quote.developmentLamports}),
-      SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(JOURNEY_BANK),lamports:quote.developmentLamports}),
+      SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(JOURNEY_BANK),lamports:quote.serviceLamports}),
       SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(JOURNEY_TREASURY),lamports:quote.serviceLamports})
     );
     tx.add(new TransactionInstruction({
