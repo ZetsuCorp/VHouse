@@ -74,50 +74,8 @@ Deno.serve(async(req:Request)=>{
   if(!wallet)return response({error:"PLAYER_WALLET_NOT_LINKED"},409);
   const store=db.from("vhouse_egg_stakes");
 
-  if(action==="quote"){
-   // Do not accept players' funds until signing authority for Egg payouts is present.
-   walletKey();
-   const cardId=typeof body?.cardId==="string"?body.cardId.trim():"";
-   const level=Number(body?.level||1),cents=Number(body?.usdCents);
-   if(cardId.length<1||cardId.length>200||!Number.isInteger(level)||level<1||level>3||
-      !Number.isSafeInteger(cents)||cents<25||cents%25!==0)
-     return response({error:"INVALID_EGG_STAKE"},400);
-   const [active,entry,own]=await Promise.all([
-    db.from("vhouse_raid_records").select("id").eq("player_id",player)
-     .in("status",["ACTIVE","RESULTS_READY"]).limit(1),
-    db.from("vhouse_raid_entry_payments").select("id")
-     .eq("player_id",player).eq("card_id",cardId).eq("raid_level",level)
-     .not("verified_at","is",null).is("consumed_at",null).limit(1),
-    db.from("vhouse_accounts").select("active_vcard_id").eq("id",player).maybeSingle(),
-   ]);
-   if(active.error||entry.error||own.error)throw Error("EGG_STAKE_ELIGIBILITY_UNAVAILABLE");
-   if(active.data?.length)return response({error:"RAID_ALREADY_ACTIVE"},409);
-   if(!entry.data?.length)return response({error:"RAID_ENTRY_PAYMENT_REQUIRED"},409);
-   // Reuse verified but unconsumed quote; never ask for a second payment after submission.
-   const {data:existing,error:eError}=await store.select("*").eq("player_id",player)
-    .eq("card_id",cardId).eq("raid_level",level).eq("usd_cents",cents)
-    .eq("wallet_address",wallet).is("consumed_at",null)
-    .order("created_at",{ascending:false}).limit(20);
-   if(eError)throw Error("EGG_PAYMENT_LOOKUP_FAILED");
-   const now=Date.now();
-   const chosen=(existing||[]).find(q=>q.verified_at)||
-    (existing||[]).find(q=>q.signature)||
-    (existing||[]).find(q=>new Date(q.expires_at).getTime()>now);
-   if(chosen)return response({quoteId:chosen.id,lamports:chosen.amount_lamports,
-     treasury:EGG,walletAddress:wallet,usdCents:cents,verified:!!chosen.verified_at,
-     signature:chosen.signature||""});
-   const price=await solPrice();
-   const lamports=Math.ceil(cents*1e7/price);
-   if(!Number.isSafeInteger(lamports)||lamports<=0)throw Error("EGG_PRICE_UNAVAILABLE");
-   const {data:q,error:insertError}=await store.insert({
-     player_id:player,card_id:cardId,raid_level:level,usd_cents:cents,
-     sol_usd:price,amount_lamports:lamports,wallet_address:wallet,destination_wallet:EGG,
-     expires_at:new Date(Date.now()+15*60000).toISOString(),
-   }).select("*").single();
-   if(insertError)throw Error("EGG_QUOTE_FAILED");
-   return response({quoteId:q.id,lamports:q.amount_lamports,
-     treasury:EGG,walletAddress:wallet,usdCents:cents,verified:false,signature:""});
-  }
+  // New Raids use VCard development payments. Existing stakes remain verifiable and payable.
+  if(action==="quote")return response({error:"EGG_STAKING_RETIRED"},409);
 
   if(action==="submit"||action==="verify"){
    const quoteId=typeof body?.quoteId==="string"?body.quoteId:"",
