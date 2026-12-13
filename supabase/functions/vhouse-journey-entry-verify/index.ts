@@ -150,6 +150,14 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
       if(q.mint_address&&q.mint_address!==mint)return reply({error:"RAID_ENTRY_VCARD_MISMATCH"},409);
       return raidQuote(q,wallet);
     }
+    // Resume a previously submitted transaction, even when the selector has changed.
+    const {data:submitted,error:submittedError}=await db.from("vhouse_raid_entry_payments")
+      .select("*").eq("player_id",playerId).eq("card_id",cardId).eq("raid_level",level)
+      .eq("wallet_address",wallet).eq("mint_address",mint)
+      .not("signature","is",null).is("verified_at",null).is("consumed_at",null)
+      .order("created_at",{ascending:false}).limit(1);
+    if(submittedError)throw Error("RAID_ENTRY_LOOKUP_FAILED");
+    if(submitted?.length)return raidQuote(submitted[0],wallet);
     const {data:pending,error:pendingError}=await db.from("vhouse_raid_entry_payments")
       .select("*").eq("player_id",playerId).eq("card_id",cardId).eq("raid_level",level)
       .eq("wallet_address",wallet).eq("usd_cents",usdCents).eq("mint_address",mint).is("consumed_at",null)
@@ -174,7 +182,7 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
     }
     return raidQuote(q,wallet);
   }
-  if(action!=="verify")return reply({error:"INVALID_RAID_ENTRY"},400);
+  if(action!=="verify"&&action!=="submit")return reply({error:"INVALID_RAID_ENTRY"},400);
   if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(quoteId)||
      !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature))
     return reply({error:"INVALID_PAYMENT_RECEIPT"},400);
@@ -191,9 +199,26 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
     .select("id").eq("signature",signature).maybeSingle();
   if(existingError)throw Error("RAID_ENTRY_LOOKUP_FAILED");
   if(existing&&existing.id!==quoteId)return reply({error:"PAYMENT_ALREADY_ASSIGNED"},409);
+  if(action==="submit"){
+    if(!q.signature){
+      const {data:submitted,error:submitError}=await db.from("vhouse_raid_entry_payments")
+        .update({signature}).eq("id",q.id).is("signature",null).is("consumed_at",null)
+        .select("id").maybeSingle();
+      if(submitError)throw Error("PAYMENT_RECORD_FAILED");
+      if(!submitted)return reply({error:"PAYMENT_ALREADY_ASSIGNED"},409);
+    }
+    return reply({submitted:true,signature,quoteId:q.id});
+  }
   const tx=await readConfirmedTransaction(signature);
   if(!tx)return reply({verified:false,error:"PAYMENT_CONFIRMATION_PENDING"},202);
-  if(!tx.meta||tx.meta.err!==null)return reply({error:"PAYMENT_FAILED_ONCHAIN"},409);
+  if(!tx.meta||tx.meta.err!==null){
+    if(q.signature===signature){
+      const {error:clearError}=await db.from("vhouse_raid_entry_payments").update({signature:null})
+        .eq("id",q.id).eq("signature",signature).is("verified_at",null).is("consumed_at",null);
+      if(clearError)throw Error("PAYMENT_RECORD_FAILED");
+    }
+    return reply({error:"PAYMENT_FAILED_ONCHAIN"},409);
+  }
   const keys=tx.transaction.message.accountKeys;
   const ownerSigned=keys.some(k=>k.signer&&k.pubkey.toBase58()===wallet);
   const transfers=q.usd_cents===75?[[RAID_TREASURY,Number(q.amount_lamports)]]:[[q.mint_address,Number(q.vcard_lamports)],[RAID_BANK,Number(q.bank_lamports)],[RAID_TREASURY,Number(q.service_lamports)]];
