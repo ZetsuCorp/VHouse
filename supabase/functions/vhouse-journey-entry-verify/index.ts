@@ -4,8 +4,7 @@ import { Connection, PublicKey } from "npm:@solana/web3.js@1.98.4";
 
 const TREASURY = "CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK";
 const JOURNEY_BANK = "B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL";
-const DEVELOPMENT_CENTS = 25;
-const JOURNEY_STAGE_CENTS = [15,15,25,45,55,65,75,75,95,100];
+const JOURNEY_STAGE_CENTS = [65,65,75,95,105,115,125,125,145,150];
 async function journeyQuoteToken(payload: string, secret: string) {
   const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
   const digest = await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload));
@@ -279,10 +278,10 @@ Deno.serve(async (req: Request) => {
         return reply({error:"VCARD_NOT_OWNED"},403);
       if(!await ownsJourneyNFT(owner,mint))return reply({error:"VCARD_NOT_OWNED_ONCHAIN"},403);
       const price=await raidSolPrice();
-      const usdCents=JOURNEY_STAGE_CENTS[stage-1]+2*DEVELOPMENT_CENTS;
-      const developmentLamports=Math.ceil(DEVELOPMENT_CENTS*1e7/price);
-      const serviceLamports=Math.ceil(JOURNEY_STAGE_CENTS[stage-1]*1e7/price);
-      const lamports=2*developmentLamports+serviceLamports;
+      const usdCents=JOURNEY_STAGE_CENTS[stage-1];
+      const lamports=Math.ceil(usdCents*1e7/price);
+      const serviceLamports=Math.floor(lamports/3);
+      const developmentLamports=lamports-2*serviceLamports;
       if(![developmentLamports,serviceLamports,lamports].every(n=>Number.isSafeInteger(n)&&n>0))
         throw Error("JOURNEY_ENTRY_PRICE_UNAVAILABLE");
       const expiresAt=Date.now()+15*60_000;
@@ -295,7 +294,7 @@ Deno.serve(async (req: Request) => {
     const expiresAt=Number(body?.expiresAt);
     const quoteToken=String(body?.quoteToken||"");
     if(![amount,developmentLamports,serviceLamports,expiresAt].every(n=>Number.isSafeInteger(n)&&n>0)||
-       amount!==2*developmentLamports+serviceLamports||
+       (serviceLamports!==Math.floor(amount/3)||developmentLamports!==amount-2*serviceLamports)||
        !/^[a-f0-9]{64}$/.test(quoteToken)||
        quoteToken!==await journeyQuoteToken(journeyQuotePayload(auth.user.id,owner,missionId,stage,amount,expiresAt,cardId,mint,developmentLamports,serviceLamports),service))
       return reply({error:"JOURNEY_ENTRY_QUOTE_MISMATCH"},409);
@@ -305,7 +304,7 @@ Deno.serve(async (req: Request) => {
     if(savedError)throw Error("PAYMENT_LOOKUP_FAILED");
     if(saved){
       if(saved.player_id!==auth.user.id||saved.mission_id!==missionId||saved.stage_id!==stage||saved.card_id!==cardId||saved.mint_address!==mint||
-        Number(saved.amount_lamports)!==amount||Number(saved.vcard_lamports)!==developmentLamports||Number(saved.bank_lamports)!==developmentLamports||Number(saved.service_lamports)!==serviceLamports)
+        Number(saved.amount_lamports)!==amount||Number(saved.vcard_lamports)!==developmentLamports||Number(saved.bank_lamports)!==serviceLamports||Number(saved.service_lamports)!==serviceLamports)
         return reply({error:"PAYMENT_ALREADY_ASSIGNED"},409);
       return reply({verified:true,signature,consumed:!!saved.consumed_at});
     }
@@ -316,7 +315,7 @@ Deno.serve(async (req: Request) => {
     const keys = tx.transaction.message.accountKeys;
     const ownerSigned = keys.some(k => k.signer && k.pubkey.toBase58() === owner);
     const instructions = tx.transaction.message.instructions;
-    const payment = [[mint,developmentLamports],[JOURNEY_BANK,developmentLamports],[TREASURY,serviceLamports]].every(([destination,lamports])=>
+    const payment = [[mint,developmentLamports],[JOURNEY_BANK,serviceLamports],[TREASURY,serviceLamports]].every(([destination,lamports])=>
       instructions.some(ix=>"parsed" in ix && ix.program==="system" && ix.parsed?.type==="transfer" &&
         ix.parsed?.info?.source===owner && ix.parsed?.info?.destination===destination &&
         Number(ix.parsed?.info?.lamports)===lamports));
@@ -338,7 +337,7 @@ Deno.serve(async (req: Request) => {
         signature, player_id: auth.user.id, mission_id: missionId,
         source_wallet: owner, destination_wallet: TREASURY,
         amount_lamports: amount, stage_id: stage, card_id: cardId, mint_address: mint,
-        bank_wallet: JOURNEY_BANK, vcard_lamports: developmentLamports, bank_lamports: developmentLamports, service_lamports: serviceLamports,
+        bank_wallet: JOURNEY_BANK, vcard_lamports: developmentLamports, bank_lamports: serviceLamports, service_lamports: serviceLamports,
       });
     if (insertError) {
       if (insertError.code === "23505") return reply({ error: "PAYMENT_ALREADY_ASSIGNED" }, 409);
