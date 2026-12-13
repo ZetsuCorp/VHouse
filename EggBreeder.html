@@ -1017,13 +1017,9 @@ body {
                     </div>
                     <div class="nest-distribution" role="table" aria-label="Nest upgrade payment distribution">
                         <h3>UPGRADE PAYMENT DISTRIBUTION</h3>
-                        <div class="nest-distribution-row nest-distribution-head" role="row"><span role="columnheader">LEVEL</span><span role="columnheader">PLAYER'S EGG</span><span role="columnheader">TREASURY</span><span role="columnheader">SERVICE</span><span role="columnheader">DISTRIBUTION</span></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">1–5</span><span role="cell">33⅓%</span><span role="cell">33⅓%</span><span role="cell">33⅓%</span><div class="nest-distribution-bar" role="cell"><span style="width:33.333333333333336%"></span><span style="width:33.33333333333333%"></span><span style="width:33.33333333333333%"></span></div></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">6</span><span role="cell">40%</span><span role="cell">30%</span><span role="cell">30%</span><div class="nest-distribution-bar" role="cell"><span style="width:40%"></span><span style="width:30%"></span><span style="width:30%"></span></div></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">7</span><span role="cell">50%</span><span role="cell">25%</span><span role="cell">25%</span><div class="nest-distribution-bar" role="cell"><span style="width:50%"></span><span style="width:25%"></span><span style="width:25%"></span></div></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">8</span><span role="cell">60%</span><span role="cell">20%</span><span role="cell">20%</span><div class="nest-distribution-bar" role="cell"><span style="width:60%"></span><span style="width:20%"></span><span style="width:20%"></span></div></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">9</span><span role="cell">70%</span><span role="cell">15%</span><span role="cell">15%</span><div class="nest-distribution-bar" role="cell"><span style="width:70%"></span><span style="width:15%"></span><span style="width:15%"></span></div></div>
-                        <div class="nest-distribution-row" role="row"><span role="cell">10</span><span role="cell">80%</span><span role="cell">10%</span><span role="cell">10%</span><div class="nest-distribution-bar" role="cell"><span style="width:80%"></span><span style="width:10%"></span><span style="width:10%"></span></div></div>
+                        <div class="nest-distribution-row nest-distribution-head" role="row"><span role="columnheader">LEVEL</span><span role="columnheader">PLAYER'S EGG</span><span role="columnheader">BANK</span><span role="columnheader">VHOUSE DEVELOPMENT</span><span role="columnheader">DISTRIBUTION</span></div>
+                        <div class="nest-distribution-row" role="row"><span role="cell">1–10</span><span role="cell">70%</span><span role="cell">10%</span><span role="cell">20%</span><div class="nest-distribution-bar" role="cell"><span style="width:70%"></span><span style="width:10%"></span><span style="width:20%"></span></div></div>
+                        <p style="margin:0;text-align:center;font-size:.85em;line-height:1.3">Higher development payments add more SOL directly to your Egg NFT. 20% supports VHouse development and 10% goes to VHouse Bank.</p>
                     </div>
                 </div>
                 <div id="breederSkillBranch" hidden>
@@ -1044,7 +1040,7 @@ body {
           <div class="page-intro-figure"><img src="assets/Messenger.png" alt="VHouse Messenger" draggable="false"></div>
           <div class="page-intro-copy">
             <h2 id="pageIntroTitle">EGG BREEDER</h2>
-            <p>Warm, feed and develop your Egg in the Egg Breeder.</p>
+            <p>Warm, feed and develop your Egg. 70% of every development payment goes directly into its NFT mint account as SOL. 20% supports VHouse development and 10% goes to VHouse Bank.</p>
             <h3>HOW IT WORKS</h3>
             <ol>
               <li>Warm and feed your Egg.</li>
@@ -1091,6 +1087,10 @@ body {
 const EGG_BURN_FEE_USD=3;
 const EGG_MINT_USD=.75, EGG_WARM_USD=.75, EGG_MAX_WARM_USD=1.50, EGG_FEED_USD=.75;
 const eggActionLamports=(usd,price)=>Math.ceil(usd/price*1e9);
+function eggDevelopmentSplit(total){
+    const bank=Math.floor(total/10),service=Math.floor(total/5);
+    return {bank,service,deposit:total-bank-service};
+}
 const eggSolFormat=value=>Number.isFinite(value)?value.toFixed(9).replace(/0+$/,"").replace(/\.$/,"")+" SOL":"—";
 const eggUsdFormat=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 
@@ -1819,11 +1819,13 @@ async function payWarm(maxWarm=false,feed=false){
         if(!Number.isFinite(price)||price<=0)throw Error("SOL price unavailable.");
         refreshEggValuation(price);
         const total=eggActionLamports(feed?EGG_FEED_USD:maxWarm?EGG_MAX_WARM_USD:EGG_WARM_USD,price);
-        const part=Math.floor(total/3);
+        const {bank,service,deposit}=eggDevelopmentSplit(total);
+        const action=feed?"FEED":maxWarm?"MAX WARM":"WARM";
         const tx=new Transaction().add(
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:part}),
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:total-2*part})
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:bank}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:service}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:deposit}),
+            new TransactionInstruction({keys:[],programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),data:new TextEncoder().encode("VHouse DEVELOPMENT "+action+" "+egg.mintAddress)})
         );
         const chain=await getRpc();
         const latest=await chain.getLatestBlockhash("confirmed");
@@ -1871,12 +1873,12 @@ window.payNestUpgrade=async function(skillId){
         refreshEggValuation(price);
         const nodeIndex=Number(skillId.split(":")[1]);
         const total=Math.ceil(nestPrice(nodeIndex)/price*1e9);
-        const part=nodeIndex<5?Math.floor(total/3):Math.floor(total*[30,25,20,15,10][nodeIndex-5]/100);
+        const {bank,service,deposit}=eggDevelopmentSplit(total);
         const tx=new Transaction().add(
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:part}),
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:part}),
-            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:total-2*part}),
-            new TransactionInstruction({keys:[],programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),data:new TextEncoder().encode("VHouse NEST "+egg.mintAddress+" "+skillId)})
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"),lamports:bank}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"),lamports:service}),
+            SystemProgram.transfer({fromPubkey:owner,toPubkey:new PublicKey(egg.mintAddress),lamports:deposit}),
+            new TransactionInstruction({keys:[],programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),data:new TextEncoder().encode("VHouse DEVELOPMENT NEST "+egg.mintAddress+" "+skillId)})
         );
         const chain=await getRpc();
         const latest=await chain.getLatestBlockhash("confirmed");
