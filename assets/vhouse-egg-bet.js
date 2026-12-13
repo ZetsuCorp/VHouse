@@ -1,33 +1,52 @@
-/* Optional Egg Stake — uses the existing Egg HP panel, Phantom and verified receipts. */
+/* Raid development selector; legacy Egg receipt settlement remains available. */
 (function(){
 "use strict";
-const el=id=>document.getElementById(id),walletId="FHCjyvDQD13tryEQsvQmuaPC5RPZWzZzKtZAPAmoHeYk";
-let cents=25,busy=false,resolveOffer=null,activeAccount=null,currentRun=null;
-function status(text,signature=""){
- const host=el("eggStakeStatus");
- host.replaceChildren(document.createTextNode(text));
- if(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature)){
-  const a=document.createElement("a");
-  a.href="https://solscan.io/tx/"+encodeURIComponent(signature);
-  a.target="_blank";a.rel="noopener noreferrer";
-  a.textContent="VIEW PAYMENT ON SOLSCAN";
-  host.append(document.createTextNode(" · "),a);
- }
-}
-function format(lamports=raidPreviewLamports(cents/100)){
- paintRaidPrice("eggStakeAmount","",cents/100,lamports);
- paintRaidPrice("eggStakeConfirm","STAKE WITH PHANTOM",cents/100,lamports);
+const el=id=>document.getElementById(id);
+const DEVELOPMENT_CENTS=[300,500,1000,1500,2000,2500];
+let index=0,resolveOffer=null;
+function format(){
+ const cents=DEVELOPMENT_CENTS[index],usd=cents/100;
+ const total=raidPreviewLamports(usd);
+ paintRaidPrice("eggStakeAmount","",usd,total);
+ paintRaidPrice("eggStakeConfirm","DEVELOP & START",usd,total);
+ el("raidDevelopmentSplit").textContent="VCARD $"+(usd*.7).toFixed(2)+" · SERVICE $"+(usd*.2).toFixed(2)+" · BANK $"+(usd*.1).toFixed(2);
+ el("eggStakeMinus").disabled=index===0;
+ el("eggStakePlus").disabled=index===DEVELOPMENT_CENTS.length-1;
 }
 function close(){
- el("raidEggOverlay").classList.remove("is-stake-choice");
+ const overlay=el("raidEggOverlay");
+ overlay.classList.remove("is-stake-choice");
+ overlay.querySelector(".raid-egg-title").textContent="EGG";
+ el("raidEggArt").src="assets/Egg.png";
+ el("raidEggArt").alt="Raid egg";
  el("eggStakeOffer").hidden=true;
  el("eggStakeProgress").hidden=true;
- el("raidEggOverlay").hidden=true;
- busy=false;el("eggStakeConfirm").disabled=false;el("eggStakeSkip").disabled=false;
+ overlay.hidden=true;
 }
-function cancel(){
- if(resolveOffer){const resolve=resolveOffer;resolveOffer=null;close();resolve(null);}
+function complete(value){
+ if(!resolveOffer)return;
+ const resolve=resolveOffer;resolveOffer=null;close();resolve(value);
 }
+function cancel(){complete(null);}
+function offer(card){
+ if(resolveOffer)cancel();
+ index=0;
+ const overlay=el("raidEggOverlay"),art=el("raidEggArt");
+ overlay.querySelector(".raid-egg-title").textContent="VCARD";
+ art.src=card.image||"assets/Egg.png";art.alt=card.name||"Selected VCard";art.className="";
+ el("raidEggDamage").textContent="";
+ el("eggStakeStatus").textContent="";
+ overlay.classList.add("is-stake-choice");
+ el("eggStakeOffer").hidden=false;el("eggStakeProgress").hidden=true;
+ overlay.hidden=false;
+ format();
+ void loadRaidDisplayPrice().then(()=>{if(resolveOffer)format();});
+ return new Promise(resolve=>{resolveOffer=resolve;});
+}
+el("eggStakeMinus").addEventListener("click",()=>{if(resolveOffer&&index>0){index--;format();}});
+el("eggStakePlus").addEventListener("click",()=>{if(resolveOffer&&index<DEVELOPMENT_CENTS.length-1){index++;format();}});
+el("eggStakeSkip").addEventListener("click",cancel);
+el("eggStakeConfirm").addEventListener("click",()=>complete(DEVELOPMENT_CENTS[index]));
 async function api(body){
  const {data,error}=await window.VHouseAuth.getClient().functions.invoke("vhouse-egg-stake",{body});
  if(error){
@@ -37,95 +56,8 @@ async function api(body){
  }
  return data;
 }
-async function pay(cardId,level){
- const account=activeAccount;
- status("CHECKING EGG STAKE...");
- const quote=await api({action:"quote",cardId,level,usdCents:cents});
- if(!quote?.quoteId||quote.treasury!==walletId)throw Error(quote?.error||"EGG_QUOTE_INVALID");
- let sig=quote.signature||"";
- if(quote.verified){status("EGG STAKE VERIFIED",sig);return quote.quoteId;}
- if(!sig){
-  const phantom=window.phantom?.solana||window.solana;
-  if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)throw Error("CONNECT PHANTOM");
-  const connected=await phantom.connect();
-  const owner=connected?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
-  if(!owner||quote.walletAddress!==owner)throw Error("CONNECTED PHANTOM WALLET MISMATCH");
-  if(window.VHouseAuth.getUser()?.id!==account)throw Error("ACCOUNT_CHANGED");
-  const {Connection,PublicKey,Transaction,SystemProgram,TransactionInstruction}=
-   await import("https://esm.sh/@solana/web3.js@1.99.0?bundle");
-  let latest=null;
-  for(const endpoint of ["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){
-   try{latest=await new Connection(endpoint,"confirmed").getLatestBlockhash("confirmed");if(latest)break;}
-   catch(error){console.warn("Egg blockhash:",error);}
-  }
-  if(!latest)throw Error("SOLANA_RPC_UNAVAILABLE");
-  const from=new PublicKey(owner),tx=new Transaction();
-  tx.add(SystemProgram.transfer({fromPubkey:from,toPubkey:new PublicKey(walletId),
-    lamports:Number(quote.lamports)}));
-  tx.add(new TransactionInstruction({programId:new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
-    keys:[],data:new TextEncoder().encode("VHOUSE:EGG:"+quote.quoteId)}));
-  tx.feePayer=from;tx.recentBlockhash=latest.blockhash;
-  format(Number(quote.lamports));
-  status("APPROVE "+raidPriceSolText(Number(quote.lamports))+" (≈ $"+(cents/100).toFixed(2)+" USD) EGG STAKE IN PHANTOM");
-  const result=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
-  sig=typeof result==="string"?result:result?.signature;
-  if(!sig)throw Error("PHANTOM_SIGNATURE_MISSING");
-  status("EGG PAYMENT SUBMITTED · VERIFYING",sig);
-  try{await api({action:"submit",quoteId:quote.quoteId,signature:sig});}
-  catch(error){console.warn("Egg signature save:",error);}
- }
- let failures=0;
- while(window.VHouseAuth.getUser()?.id===account&&resolveOffer){
-  try{
-   const verified=await api({action:"verify",quoteId:quote.quoteId,signature:sig});
-   if(verified?.verified===true){status("EGG STAKE VERIFIED",sig);return quote.quoteId;}
-   if(verified?.error!=="PAYMENT_CONFIRMATION_PENDING")
-    throw Error(verified?.error||"EGG_PAYMENT_VERIFICATION_FAILED");
-   failures=0;status("EGG PAYMENT SUBMITTED · CHECKING BLOCKCHAIN",sig);
-  }catch(error){
-   const code=error?.message||"EGG_PAYMENT_UNAVAILABLE";
-   if(!["EGG_SERVICE_UNAVAILABLE","SOLANA_RPC_UNAVAILABLE","EGG_PAYMENT_RECORD_FAILED",
-     "EGG_PAYMENT_LOOKUP_FAILED","Failed to fetch",
-     "Failed to send a request to the Edge Function"].includes(code))throw error;
-   failures++;status("EGG PAYMENT SUBMITTED · VERIFICATION RETRYING",sig);
-  }
-  await new Promise(r=>setTimeout(r,failures?Math.min(10000,1800+failures*1000):1800));
- }
- throw Error("ACCOUNT_CHANGED");
-}
-function offer(cardId,level=1){
- if(resolveOffer)cancel();
- cents=25;format();activeAccount=window.VHouseAuth.getUser()?.id;
- el("raidEggArt").src="assets/Egg.png";el("raidEggArt").className="";
- el("raidEggDamage").textContent="";
- el("raidEggHealth").textContent="EGG STAKE";
- el("raidEggOverlay").classList.add("is-stake-choice");
- el("eggStakeOffer").hidden=false;el("eggStakeProgress").hidden=true;
- el("raidEggOverlay").hidden=false;
- void loadRaidDisplayPrice().then(()=>{if(!busy&&resolveOffer)format();});
- status("");
- return new Promise(resolve=>{resolveOffer=resolve;currentRun={cardId,level};});
-}
-el("eggStakeMinus").addEventListener("click",()=>{if(!busy){cents=Math.max(25,cents-25);format();}});
-el("eggStakePlus").addEventListener("click",()=>{if(!busy){cents+=25;format();}});
-el("eggStakeSkip").addEventListener("click",()=>{if(!busy)cancel();});
-el("eggStakeConfirm").addEventListener("click",async()=>{
- if(busy||!resolveOffer||!currentRun)return;
- busy=true;
- el("eggStakeConfirm").disabled=true;el("eggStakeSkip").disabled=true;
- try{
-  const id=await pay(currentRun.cardId,currentRun.level);
-  if(!resolveOffer)return;
-  const resolve=resolveOffer;resolveOffer=null;close();resolve(id);
- }catch(error){
-  console.error("Egg stake:",error);
-  status("EGG STAKE: "+(error?.message||"UNAVAILABLE"));
- }finally{
-  busy=false;el("eggStakeConfirm").disabled=false;el("eggStakeSkip").disabled=false;
- }
-});
 async function updateProgress(run){
- if(!run?.id)return;
+ if(!run?.id||run.legacyEgg===false)return;
  try{
   const data=await api({action:"status",raidId:run.id});
   if(run!==raid||!data?.stake)return;
@@ -145,7 +77,7 @@ function clearReceipt(){
  el("eggPayoutStatus").hidden=true;
 }
 function hasUnfinishedReward(run){
- if(!run||Number(run.eggHp)>0)return false;
+ if(!run||run.legacyEgg===false||Number(run.eggHp)>0)return false;
  if(lastEggReceipt?.raidId!==run.id)return true; // Do not hide an unchecked broken Egg.
  return !!lastEggReceipt.stake&&lastEggReceipt.status!=="CONFIRMED";
 }
@@ -203,6 +135,7 @@ function paintReceipt(run,data){
 }
 async function updateReceipt(run){
  if(!run?.id)return;
+ if(run.legacyEgg===false){clearReceipt();return;}
  try{
   const data=await api({action:"status",raidId:run.id});
   paintReceipt(run,data);
