@@ -369,17 +369,24 @@ html, body {
 /* Task Manager — compact single-card deck below the market ticker. */
 #townTaskManager{position:absolute;right:1%;top:calc(1% + clamp(17px,1.6cqw,26px) + .65cqw);width:18%;z-index:19;container-type:inline-size;color:#ffe3a5;font-family:Arial,sans-serif}
 #townTaskManager .task-tabs{display:flex;gap:1px;align-items:flex-end;padding:0 1.5cqw}
-#townTaskManager .task-tab{flex:1;min-width:0;height:8cqw;min-height:13px;padding:0;border:1px solid #a78952;border-bottom:0;border-radius:4px 4px 0 0;background:#24152f;color:#c9ab79;font:700 clamp(7px,4.5cqw,12px) Arial;cursor:pointer}
-#townTaskManager .task-tab[aria-selected="true"]{height:10cqw;background:#432856;color:#ffe3a5;border-color:#e5c078;position:relative;bottom:-1px;z-index:1}
-#townTaskManager .task-card{min-height:50cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;padding:4cqw 2cqw;border:1px solid #e5c078;border-radius:4px;background:linear-gradient(160deg,#432856f2,#1a1028f2);text-align:center}
-#townTaskManager .task-badge{position:relative;width:23cqw;aspect-ratio:1;border:1px solid #c3a064;border-radius:50%;background:#251634;flex:none}
+#townTaskManager .task-tab{flex:1;min-width:0;height:8cqw;min-height:13px;padding:0;border:1px solid #a78952;border-bottom:0;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#3a234d,#1d112a);color:#c9ab79;font:700 clamp(7px,4.5cqw,12px) Arial;cursor:pointer;transition:background .18s,color .18s}
+#townTaskManager .task-tab[aria-selected="true"]{height:10cqw;background:linear-gradient(180deg,#5c376f,#352044);color:#fff0b9;border-color:#e5c078;position:relative;bottom:-1px;z-index:1;box-shadow:inset 0 2px 0 #ffe4a55c,0 -2px 7px #c47dff38}
+#townTaskManager .task-card{position:relative;min-height:50cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.5cqw;padding:4.5cqw 3cqw;border:1px solid #e5c078;border-radius:5px;background:radial-gradient(ellipse at 50% 24%,#7848a85c,transparent 65%),linear-gradient(160deg,#39234df5,#1a1028f5 75%);box-shadow:0 3px 9px #08040dd9,0 0 10px #b26cff32,inset 0 0 0 2px #1a1028,inset 0 0 0 3px #b8965c55;text-align:center}
+#townTaskManager .task-badge{position:relative;width:23cqw;aspect-ratio:1;border:1px solid #e5c078;border-radius:50%;background:radial-gradient(circle,#66408e,#251634 72%);flex:none;box-shadow:0 0 0 2px #1d112c,0 0 0 3px #b8965c77,0 0 8px #bd7cff75;animation:townTaskBadgeGlow 3.8s ease-in-out infinite}
 #townTaskManager .task-badge img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%;user-select:none;pointer-events:none}
-#townTaskManager .task-multiplier{position:absolute;bottom:0;right:-1.5cqw;border:1px solid #c3a064;border-radius:3px;background:#251634;color:#ffe3a5;padding:1px 3px;font:900 clamp(7px,4.5cqw,12px) Arial}
-#townTaskManager .task-name{color:#ffe3a5;font:700 clamp(9px,5.5cqw,15px)/1.15 Arial}
-#townTaskManager .task-start{border:1px solid #d4b578;border-radius:3px;background:#291736;color:#ffe3a5;padding:2cqw 5cqw;font:700 clamp(7px,4.3cqw,12px) Arial}
+#townTaskManager .task-multiplier{position:absolute;bottom:0;right:-1.5cqw;z-index:1;border:1px solid #e5c078;border-radius:3px;background:linear-gradient(180deg,#4d305e,#21142d);color:#ffe3a5;padding:1px 3px;font:900 clamp(7px,4.5cqw,12px) Arial;box-shadow:0 1px 3px #0009}
+#townTaskManager .task-name{color:#ffe3a5;font:700 clamp(9px,5.5cqw,15px)/1.2 Arial;text-shadow:0 1px 3px #09050f;max-width:100%;overflow-wrap:anywhere}
+#townTaskManager .task-start{border:1px solid #e5c078;border-radius:4px;background:linear-gradient(180deg,#56346d,#291736);color:#ffe3a5;padding:2cqw 5cqw;font:700 clamp(7px,4.3cqw,12px) Arial;box-shadow:inset 0 1px 0 #ffe4a540,0 2px 4px #0008;transition:filter .18s,transform .12s,box-shadow .18s}
 #townTaskManager .task-start:disabled{opacity:.65;cursor:default}
-#townTaskManager .task-badge.is-complete{border-color:#ffdc79;box-shadow:0 0 6px #ffdc7990}
+#townTaskManager .task-badge.is-complete{border-color:#ffdc79;box-shadow:0 0 0 2px #1d112c,0 0 0 3px #e5c078,0 0 9px #ffdc7990;animation:none}
 #townTaskManager .task-tab:focus-visible{outline:2px solid #fff1b3;outline-offset:-2px}
+#townTaskManager .task-card::before{content:"";position:absolute;inset:3px;pointer-events:none;border-radius:3px;background:linear-gradient(#e5c078,#e5c078) left top/12px 1px no-repeat,linear-gradient(#e5c078,#e5c078) left top/1px 8px no-repeat,linear-gradient(#e5c078,#e5c078) right top/12px 1px no-repeat,linear-gradient(#e5c078,#e5c078) right top/1px 8px no-repeat,linear-gradient(#e5c078,#e5c078) left bottom/12px 1px no-repeat,linear-gradient(#e5c078,#e5c078) left bottom/1px 8px no-repeat,linear-gradient(#e5c078,#e5c078) right bottom/12px 1px no-repeat,linear-gradient(#e5c078,#e5c078) right bottom/1px 8px no-repeat}
+#townTaskManager .task-tab:hover{color:#fff0b9;background:#59376b}
+#townTaskManager .task-start:not(:disabled):hover{filter:brightness(1.2);box-shadow:inset 0 1px 0 #ffe4a560,0 0 7px #e5c07870}
+#townTaskManager .task-start:not(:disabled):active{transform:translateY(1px);filter:brightness(.95)}
+#townTaskManager .task-start:focus-visible{outline:2px solid #fff1b3;outline-offset:2px}
+@keyframes townTaskBadgeGlow{0%,100%{box-shadow:0 0 0 2px #1d112c,0 0 0 3px #b8965c77,0 0 6px #bd7cff55}50%{box-shadow:0 0 0 2px #1d112c,0 0 0 3px #e5c078c0,0 0 13px #d5a0ffa0}}
+@media(prefers-reduced-motion:reduce){#townTaskManager .task-badge{animation:none}#townTaskManager .task-tab,#townTaskManager .task-start{transition:none}}
 
 /* Town navigation: anchored to the same edge as the live market ticker. */
 
