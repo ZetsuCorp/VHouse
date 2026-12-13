@@ -675,13 +675,49 @@ html, body {
     (()=>{
       const manager=document.getElementById("townTaskManager");
       const tabs=[...manager.querySelectorAll(".task-tab")];
-      const card=manager.querySelector(".task-card");
+      const card=manager.querySelector(".task-card"),button=card.querySelector(".task-start"),badge=card.querySelector(".task-badge");
+      const routes=["./VCardCreator.html","./VCloset.html?task=2","./index.html?journey=1","./index.html?journey=1","./VCardCreator.html","./Vhouse.html?billboard=1&task=6","./VCardCreator.html","./EggBreeder.html","./EggBreeder.html"];
+      let selected=0,records=new Map(),player=null,loaded=false,busy=false,generation=0;
       function select(index){
+        selected=index;
         tabs.forEach((tab,i)=>{tab.setAttribute("aria-selected",String(i===index));tab.tabIndex=i===index?0:-1;});
         card.setAttribute("aria-labelledby",tabs[index].id);
         card.querySelector(".task-name").textContent=tabs[index].title;
         card.querySelector(".task-multiplier").textContent=(index+1)+"x";
+        const status=records.get(index+1)?.status;
+        badge.classList.toggle("is-complete",status==="completed");
+        button.disabled=!loaded||busy||status==="completed";
+        button.textContent=status==="completed"?"COMPLETED":status==="active"?"CONTINUE TASK":"START TASK";
+        button.title=status==="completed"?"Task completed":!loaded?"Sign in or wait for task data":tabs[index].title;
       }
+      function save(tasks){records=new Map((tasks||[]).map(row=>[Number(row.task_id),row]));select(selected);}
+      async function request(action,taskId){
+        const auth=window.VHouseAuth;
+        const {data,error}=await auth.getClient().functions.invoke("vhouse-tasks",{body:{action,taskId}});
+        if(error||data?.error)throw Error(data?.error||error.message);
+        if(!Array.isArray(data?.tasks))throw Error("Task data unavailable");
+        return data.tasks;
+      }
+      async function sync(){
+        const auth=window.VHouseAuth,id=auth?.getUser()?.id||null;
+        if(player!==id){player=id;records.clear();loaded=false;busy=false;generation++;select(selected);}
+        if(!id||busy)return;
+        const version=++generation;
+        try{const rows=await request("sync");if(version!==generation||auth.getUser()?.id!==id)return;loaded=true;save(rows);}
+        catch(error){if(version===generation){console.warn("VHouse tasks:",error);button.title="Task service unavailable; refresh to retry";}}
+      }
+      button.addEventListener("click",async()=>{
+        if(button.disabled||busy)return;
+        const id=selected+1,owner=player,version=++generation;
+        busy=true;select(selected);
+        try{
+          const rows=await request("start",id);
+          if(version!==generation||window.VHouseAuth.getUser()?.id!==owner)return;
+          save(rows);
+          if(records.get(id)?.status!=="completed")location.href=routes[id-1];
+        }catch(error){console.warn("VHouse task start:",error);button.title="Unable to start task; try again";}
+        finally{if(version===generation){busy=false;select(selected);}}
+      });
       tabs.forEach((tab,i)=>{
         tab.addEventListener("click",()=>select(i));
         tab.addEventListener("keydown",event=>{
@@ -695,6 +731,17 @@ html, body {
         });
       });
       select(0);
+      window.addEventListener("load",async()=>{
+        const auth=window.VHouseAuth;await auth.ready;
+        auth.subscribe(()=>void sync());
+        await sync();
+        const active=[...records.values()].find(row=>row.status==="active");
+        if(active)select(active.task_id-1);
+        window.addEventListener("pageshow",()=>void sync());
+        window.addEventListener("focus",()=>void sync());
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)void sync();});
+        setInterval(()=>{if(!document.hidden)void sync();},15000);
+      },{once:true});
     })();
     </script>
 
