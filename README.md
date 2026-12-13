@@ -199,6 +199,35 @@ The VHouse Shop contains three sections:
 
 The current Shop demonstrates these functions while persistent transactions and inventory integration remain in development.
 
+## Egg Breeder
+
+The Dragon Egg Breeder, accessible from the Shop, develops the player's selected Egg NFT through WARM, MAX WARM, FEED and repeatable Nest skill purchases in the Stone, Wind and Blade trees.
+
+Every development payment sends 70% directly to the Egg's NFT mint account, 20% to VHouse Development and 10% to VHouse Bank. Higher payments add more SOL to the Egg while supporting platform development and the reward ecosystem. The allocation is fixed at every level; lamport rounding remainder goes to the Egg.
+
+| Action | Price | Egg NFT | VHouse Development | Bank |
+| --- | ---: | ---: | ---: | ---: |
+| WARM | $0.75 | $0.525 | $0.15 | $0.075 |
+| MAX WARM | $1.50 | $1.05 | $0.30 | $0.15 |
+| FEED | $0.75 | $0.525 | $0.15 | $0.075 |
+
+### Nest development
+
+| Level | Price | Egg NFT | VHouse Development | Bank |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | $0.75 | $0.525 | $0.15 | $0.075 |
+| 2 | $1.50 | $1.05 | $0.30 | $0.15 |
+| 3 | $3.00 | $2.10 | $0.60 | $0.30 |
+| 4 | $6.00 | $4.20 | $1.20 | $0.60 |
+| 5 | $12.00 | $8.40 | $2.40 | $1.20 |
+| 6 | $24.00 | $16.80 | $4.80 | $2.40 |
+| 7 | $48.00 | $33.60 | $9.60 | $4.80 |
+| 8 | $96.00 | $67.20 | $19.20 | $9.60 |
+| 9 | $192.00 | $134.40 | $38.40 | $19.20 |
+| 10 | $384.00 | $268.80 | $76.80 | $38.40 |
+
+All payments are in SOL; USD amounts are approximate. One Phantom transaction transfers the three allocations and identifies the Egg and action. Blockchain verification precedes progression and updates the existing Egg balance and growth chart. Historical transactions retain their original recorded values. Minting remains a separate $0.75 fee plus account rent and network fees.
+
 ## Technology
 
 VHouse combines:
