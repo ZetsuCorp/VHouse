@@ -3,19 +3,43 @@
 "use strict";
 const el=id=>document.getElementById(id);
 const DEVELOPMENT_CENTS=[300,500,1000,1500,2000,2500];
-let index=0,resolveOffer=null;
+let index=0,resolveOffer=null,currentLamports=null,balanceState="loading",offerGeneration=0;
+function amountText(lamports){
+ const sol=lamports/1e9;
+ return sol.toLocaleString("en-US",{maximumFractionDigits:9})+" SOL"+(Number.isFinite(raidDisplaySolPrice)&&raidDisplaySolPrice>0?" (≈ $"+(sol*raidDisplaySolPrice).toFixed(2)+")":"");
+}
+async function readMintBalance(mint){
+ if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint||""))throw Error("VCARD_MINT_UNAVAILABLE");
+ for(const endpoint of ["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){
+  try{
+   const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getBalance",params:[mint,{commitment:"confirmed"}]}),signal:AbortSignal.timeout(6000)});
+   if(!r.ok)continue;
+   const data=await r.json(),value=data?.result?.value;
+   if(Number.isSafeInteger(value)&&value>=0)return value;
+  }catch(error){console.warn("Raid VCard balance:",error);}
+ }
+ throw Error("VCARD_BALANCE_UNAVAILABLE");
+}
 function format(){
  const cents=DEVELOPMENT_CENTS[index],usd=cents/100;
  const total=raidPreviewLamports(usd);
  paintRaidPrice("eggStakeAmount","",usd,total);
  paintRaidPrice("eggStakeConfirm","DEVELOP & START",usd,total);
  el("raidDevelopmentSplit").textContent="VCARD $"+(usd*.7).toFixed(2)+" · SERVICE $"+(usd*.2).toFixed(2)+" · BANK $"+(usd*.1).toFixed(2);
+ const deposit=Number.isSafeInteger(total)&&total>0?total-Math.floor(total/10)-Math.floor(total/5):null;
+ el("raidDevelopmentCurrent").textContent=currentLamports!==null?amountText(currentLamports):balanceState==="loading"?"CHECKING SOLANA…":"BALANCE UNAVAILABLE";
+ el("raidDevelopmentAdded").textContent=deposit!==null?amountText(deposit):"≈ $"+(usd*.7).toFixed(2);
+ el("raidDevelopmentAfter").textContent=currentLamports!==null&&deposit!==null?amountText(currentLamports+deposit):"—";
+ el("raidDevelopmentTen").textContent=currentLamports!==null&&deposit!==null?amountText(currentLamports+10*deposit):"—";
  el("eggStakeMinus").disabled=index===0;
  el("eggStakePlus").disabled=index===DEVELOPMENT_CENTS.length-1;
 }
 function close(){
  const overlay=el("raidEggOverlay");
+ offerGeneration++;
  overlay.classList.remove("is-stake-choice");
+ const cardHost=el("raidDevelopmentCard");
+ window.VHouseVCard.render(cardHost,null);cardHost.hidden=true;
  overlay.querySelector(".raid-egg-title").textContent="EGG";
  el("raidEggArt").src="assets/Egg.png";
  el("raidEggArt").alt="Raid egg";
@@ -30,17 +54,20 @@ function complete(value){
 function cancel(){complete(null);}
 function offer(card){
  if(resolveOffer)cancel();
- index=0;
- const overlay=el("raidEggOverlay"),art=el("raidEggArt");
- overlay.querySelector(".raid-egg-title").textContent="VCARD";
- art.src=card.image||"assets/Egg.png";art.alt=card.name||"Selected VCard";art.className="";
+ index=0;currentLamports=null;balanceState="loading";
+ const generation=++offerGeneration;
+ const overlay=el("raidEggOverlay"),cardHost=el("raidDevelopmentCard");
+ overlay.querySelector(".raid-egg-title").textContent="VCARD DEVELOPMENT";
+ cardHost.hidden=false;
+ window.VHouseVCard.render(cardHost,card);
  el("raidEggDamage").textContent="";
  el("eggStakeStatus").textContent="";
  overlay.classList.add("is-stake-choice");
  el("eggStakeOffer").hidden=false;el("eggStakeProgress").hidden=true;
  overlay.hidden=false;
  format();
- void loadRaidDisplayPrice().then(()=>{if(resolveOffer)format();});
+ void loadRaidDisplayPrice().then(()=>{if(resolveOffer&&generation===offerGeneration)format();});
+ void readMintBalance(card.mint_address).then(balance=>{if(resolveOffer&&generation===offerGeneration){currentLamports=balance;balanceState="ready";format();}}).catch(()=>{if(resolveOffer&&generation===offerGeneration){balanceState="unavailable";format();}});
  return new Promise(resolve=>{resolveOffer=resolve;});
 }
 el("eggStakeMinus").addEventListener("click",()=>{if(resolveOffer&&index>0){index--;format();}});
