@@ -366,6 +366,21 @@ html, body {
 @keyframes town-market-scroll{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#townMarketTicker .ticker-track{animation:none}}
 
+/* Task Manager — compact single-card deck below the market ticker. */
+#townTaskManager{position:absolute;right:1%;top:calc(1% + clamp(17px,1.6cqw,26px) + .65cqw);width:18%;z-index:19;container-type:inline-size;color:#ffe3a5;font-family:Arial,sans-serif}
+#townTaskManager .task-tabs{display:flex;gap:1px;align-items:flex-end;padding:0 1.5cqw}
+#townTaskManager .task-tab{flex:1;min-width:0;height:8cqw;min-height:13px;padding:0;border:1px solid #a78952;border-bottom:0;border-radius:4px 4px 0 0;background:#24152f;color:#c9ab79;font:700 clamp(7px,4.5cqw,12px) Arial;cursor:pointer}
+#townTaskManager .task-tab[aria-selected="true"]{height:10cqw;background:#432856;color:#ffe3a5;border-color:#e5c078;position:relative;bottom:-1px;z-index:1}
+#townTaskManager .task-card{min-height:50cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;padding:4cqw 2cqw;border:1px solid #e5c078;border-radius:4px;background:linear-gradient(160deg,#432856f2,#1a1028f2);text-align:center}
+#townTaskManager .task-badge{position:relative;width:23cqw;aspect-ratio:1;border:1px solid #c3a064;border-radius:50%;background:#251634;flex:none}
+#townTaskManager .task-badge img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%;user-select:none;pointer-events:none}
+#townTaskManager .task-multiplier{position:absolute;bottom:0;right:-1.5cqw;border:1px solid #c3a064;border-radius:3px;background:#251634;color:#ffe3a5;padding:1px 3px;font:900 clamp(7px,4.5cqw,12px) Arial}
+#townTaskManager .task-name{color:#ffe3a5;font:700 clamp(9px,5.5cqw,15px)/1.15 Arial}
+#townTaskManager .task-start{border:1px solid #d4b578;border-radius:3px;background:#291736;color:#ffe3a5;padding:2cqw 5cqw;font:700 clamp(7px,4.3cqw,12px) Arial}
+#townTaskManager .task-start:disabled{opacity:.65;cursor:default}
+#townTaskManager .task-badge.is-complete{border-color:#ffdc79;box-shadow:0 0 6px #ffdc7990}
+#townTaskManager .task-tab:focus-visible{outline:2px solid #fff1b3;outline-offset:-2px}
+
 /* Town navigation: anchored to the same edge as the live market ticker. */
 
 /* Journey overlay, aligned to the second marked rectangle. */
@@ -626,6 +641,51 @@ html, body {
       <span class="ticker-track"><span class="ticker-group"></span><span class="ticker-group" aria-hidden="true"></span></span>
     </a>
 
+
+    <aside id="townTaskManager" aria-label="Task Manager">
+      <div class="task-tabs" role="tablist" aria-label="Tasks">
+        <button type="button" class="task-tab" role="tab" id="townTaskTab1" aria-controls="townTaskCard" aria-selected="true" title="Create VCard">1</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab2" aria-controls="townTaskCard" aria-selected="false" title="Check Closet">2</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab3" aria-controls="townTaskCard" aria-selected="false" title="Develop VCard">3</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab4" aria-controls="townTaskCard" aria-selected="false" title="Go on Journey or Raid">4</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab5" aria-controls="townTaskCard" aria-selected="false" title="Upgrade VCard">5</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab6" aria-controls="townTaskCard" aria-selected="false" title="Check Billboard">6</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab7" aria-controls="townTaskCard" aria-selected="false" title="Reclaim SOL">7</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab8" aria-controls="townTaskCard" aria-selected="false" title="Create Dragon Egg">8</button>
+        <button type="button" class="task-tab" role="tab" id="townTaskTab9" aria-controls="townTaskCard" aria-selected="false" title="Grow Dragon Egg">9</button>
+      </div>
+      <div class="task-card" id="townTaskCard" role="tabpanel" aria-labelledby="townTaskTab1">
+        <div class="task-badge"><img src="assets/PlayerHolder-removebg-preview.png" alt="Zetsu Badge" draggable="false"><span class="task-multiplier">1x</span></div>
+        <div class="task-name">Create VCard</div>
+        <button type="button" class="task-start" disabled title="Quest system not yet connected">START TASK</button>
+      </div>
+    </aside>
+    <script>
+    (()=>{
+      const manager=document.getElementById("townTaskManager");
+      const tabs=[...manager.querySelectorAll(".task-tab")];
+      const card=manager.querySelector(".task-card");
+      function select(index){
+        tabs.forEach((tab,i)=>{tab.setAttribute("aria-selected",String(i===index));tab.tabIndex=i===index?0:-1;});
+        card.setAttribute("aria-labelledby",tabs[index].id);
+        card.querySelector(".task-name").textContent=tabs[index].title;
+        card.querySelector(".task-multiplier").textContent=(index+1)+"x";
+      }
+      tabs.forEach((tab,i)=>{
+        tab.addEventListener("click",()=>select(i));
+        tab.addEventListener("keydown",event=>{
+          let next=i;
+          if(event.key==="ArrowRight")next=(i+1)%tabs.length;
+          else if(event.key==="ArrowLeft")next=(i+tabs.length-1)%tabs.length;
+          else if(event.key==="Home")next=0;
+          else if(event.key==="End")next=tabs.length-1;
+          else return;
+          event.preventDefault();select(next);tabs[next].focus();
+        });
+      });
+      select(0);
+    })();
+    </script>
 
     <script src="assets/vhouse-header.js"></script>
 
