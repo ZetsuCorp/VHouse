@@ -277,17 +277,6 @@ Completed development includes:
 - Updated new-player introduction and How 2 NFT development explanations.
 - Published privacy policy page.
 
-## Remaining Development
-
-- [ ] Close off Battle Road and Leaderboards with Coming Soon.
-- [x] Review how money moves through VHouse.
-- [ ] Refine VHouse's purpose and functionality (in progress).
-- [ ] Update the preload system and privacy (policy page published; startup and remaining privacy procedures still under review).
-- [ ] Add images.
-- [ ] Add a brain to the system.
-
-Live Phantom transaction testing, gameplay verification and production security testing remain outstanding. Privacy contact details, retention periods, account deletion procedures and age requirements still require confirmation.
-
 ---
 
 **V HOUSE: A Journey of Creation**  
