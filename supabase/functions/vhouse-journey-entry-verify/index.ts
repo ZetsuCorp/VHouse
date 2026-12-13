@@ -38,7 +38,9 @@ async function ownsJourneyNFT(wallet: string, mint: string) {
   throw Error("SOLANA_RPC_UNAVAILABLE");
 }
 const RAID_TREASURY = TREASURY;
-const RAID_USD_CENTS = 75;
+const RAID_USD_CENTS = [300,500,1000,1500,2000,2500];
+const RAID_BANK = JOURNEY_BANK;
+function raidQuote(q:any,wallet:string){return reply({quoteId:q.id,lamports:Number(q.amount_lamports),usdCents:q.usd_cents,treasury:RAID_TREASURY,bank:RAID_BANK,walletAddress:wallet,cardId:q.card_id,mintAddress:q.mint_address,vcardLamports:Number(q.vcard_lamports),bankLamports:Number(q.bank_lamports),serviceLamports:Number(q.service_lamports),verified:!!q.verified_at,signature:q.signature||"",expiresAt:q.expires_at});}
 const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const CORS = {
   "Access-Control-Allow-Origin": "https://zetsucorp.github.io",
@@ -107,10 +109,11 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
   if(!wallet)return reply({error:"PLAYER_WALLET_NOT_LINKED"},409);
 
   if(action==="quote") {
-    if(!cardId || cardId.length>200 || !Number.isInteger(level) || level<1 || level>3)
+    const usdCents=Number(reqBody?.usdCents);
+    if(!RAID_USD_CENTS.includes(usdCents)||!cardId || cardId.length>200 || !Number.isInteger(level) || level<1 || level>3)
       return reply({error:"INVALID_RAID_ENTRY"},400);
     // Check eligibility BEFORE asking Phantom for money.
-    const [active,journey,inventory,profile]=await Promise.all([
+    const [active,journey,inventory,profile,card]=await Promise.all([
       db.from("vhouse_raid_records").select("id").eq("player_id",playerId)
         .in("status",["ACTIVE","RESULTS_READY"]).limit(1),
       db.from("vhouse_vcard_journey_states").select("card_id")
@@ -121,8 +124,9 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
         .gt("quantity",0).limit(1),
       db.from("vhouse_accounts").select("active_vcard_id,active_vcard_snapshot")
         .eq("id",playerId).maybeSingle(),
+      db.from("vcard_list").select("mint_address").eq("card_id",cardId).maybeSingle(),
     ]);
-    if(active.error||journey.error||inventory.error||profile.error)
+    if(active.error||journey.error||inventory.error||profile.error||card.error)
       throw Error("RAID_ENTRY_LOOKUP_FAILED");
     if(active.data?.length)return reply({error:"RAID_ALREADY_ACTIVE"},409);
     if(journey.data?.length)return reply({error:"VCARD_ON_JOURNEY"},409);
@@ -130,43 +134,45 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
       profile.data?.active_vcard_snapshot?.id===cardId &&
       profile.data?.active_vcard_snapshot?.external===true;
     if(!inventory.data?.length&&!external)return reply({error:"VCARD_NOT_OWNED"},409);
+    const mint=String(inventory.data?.length?card.data?.mint_address||"":profile.data?.active_vcard_snapshot?.mint_address||"");
+    if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)||[wallet,RAID_TREASURY,RAID_BANK].includes(mint)||String(reqBody?.mintAddress||"")!==mint||(external&&!inventory.data?.length&&cardId!=="nft:"+mint))return reply({error:"INVALID_VCARD_MINT"},400);
+    try{new PublicKey(mint);}catch{return reply({error:"INVALID_VCARD_MINT"},400);}
+    if(!await ownsJourneyNFT(wallet,mint))return reply({error:"VCARD_NOT_OWNED_ONCHAIN"},403);
     // One unused verified entry remains spendable, preventing an accidental second payment.
     const {data:paid,error:paidError}=await db.from("vhouse_raid_entry_payments")
-      .select("id,card_id,raid_level,amount_lamports,signature,verified_at,consumed_at,expires_at")
+      .select("*")
       .eq("player_id",playerId).eq("card_id",cardId).eq("raid_level",level)
       .eq("wallet_address",wallet).not("verified_at","is",null)
       .is("consumed_at",null).order("created_at",{ascending:false}).limit(1);
     if(paidError)throw Error("RAID_ENTRY_LOOKUP_FAILED");
     if(paid?.length) {
       const q=paid[0];
-      return reply({quoteId:q.id,lamports:q.amount_lamports,
-        walletAddress:wallet,treasury:RAID_TREASURY,
-        verified:true,signature:q.signature,usdCents:RAID_USD_CENTS});
+      if(q.mint_address&&q.mint_address!==mint)return reply({error:"RAID_ENTRY_VCARD_MISMATCH"},409);
+      return raidQuote(q,wallet);
     }
     const {data:pending,error:pendingError}=await db.from("vhouse_raid_entry_payments")
       .select("*").eq("player_id",playerId).eq("card_id",cardId).eq("raid_level",level)
-      .eq("wallet_address",wallet).is("consumed_at",null)
+      .eq("wallet_address",wallet).eq("usd_cents",usdCents).eq("mint_address",mint).is("consumed_at",null)
       .is("verified_at",null).gt("expires_at",new Date().toISOString())
       .order("created_at",{ascending:false}).limit(1);
     if(pendingError)throw Error("RAID_ENTRY_LOOKUP_FAILED");
     let q=pending?.[0];
     if(!q){
       const price=await raidSolPrice();
-      // Round up to lamports; $0.75 minimum at the quoted SOL/USD rate.
-      const lamports=Math.ceil((RAID_USD_CENTS/100)*1e9/price);
-      if(!Number.isSafeInteger(lamports)||lamports<=0)throw Error("RAID_ENTRY_PRICE_UNAVAILABLE");
+      const lamports=Math.ceil(usdCents*1e7/price);
+      if(!Number.isSafeInteger(lamports)||lamports<10)throw Error("RAID_ENTRY_PRICE_UNAVAILABLE");
+      const bankLamports=Math.floor(lamports/10),serviceLamports=Math.floor(lamports/5),vcardLamports=lamports-bankLamports-serviceLamports;
       const {data, error}=await db.from("vhouse_raid_entry_payments")
         .insert({player_id:playerId,card_id:cardId,raid_level:level,
-          usd_cents:RAID_USD_CENTS,sol_usd:price,amount_lamports:lamports,
+          usd_cents:usdCents,sol_usd:price,amount_lamports:lamports,
+          mint_address:mint,bank_wallet:RAID_BANK,vcard_lamports:vcardLamports,bank_lamports:bankLamports,service_lamports:serviceLamports,
           wallet_address:wallet,destination_wallet:RAID_TREASURY,
           expires_at:new Date(Date.now()+15*60_000).toISOString()})
         .select("*").single();
       if(error)throw Error("RAID_ENTRY_QUOTE_FAILED");
       q=data;
     }
-    return reply({quoteId:q.id,lamports:q.amount_lamports,usdCents:RAID_USD_CENTS,
-      treasury:RAID_TREASURY,walletAddress:wallet,verified:false,
-      expiresAt:q.expires_at,signature:q.signature||""});
+    return raidQuote(q,wallet);
   }
   if(action!=="verify")return reply({error:"INVALID_RAID_ENTRY"},400);
   if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(quoteId)||
@@ -175,7 +181,7 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
   const {data:q,error:qError}=await db.from("vhouse_raid_entry_payments")
     .select("*").eq("id",quoteId).eq("player_id",playerId).maybeSingle();
   if(qError)throw Error("RAID_ENTRY_LOOKUP_FAILED");
-  if(!q||q.wallet_address!==wallet||q.usd_cents!==RAID_USD_CENTS||
+  if(!q||q.wallet_address!==wallet||(!RAID_USD_CENTS.includes(q.usd_cents)&&q.usd_cents!==75)||
       q.destination_wallet!==RAID_TREASURY)
     return reply({error:"RAID_ENTRY_QUOTE_MISMATCH"},409);
   if(q.signature&&q.signature!==signature)
@@ -190,11 +196,11 @@ async function raidEntry(reqBody:any, db:ReturnType<typeof createClient>, player
   if(!tx.meta||tx.meta.err!==null)return reply({error:"PAYMENT_FAILED_ONCHAIN"},409);
   const keys=tx.transaction.message.accountKeys;
   const ownerSigned=keys.some(k=>k.signer&&k.pubkey.toBase58()===wallet);
-  const payment=tx.transaction.message.instructions.some(ix=>
+  const transfers=q.usd_cents===75?[[RAID_TREASURY,Number(q.amount_lamports)]]:[[q.mint_address,Number(q.vcard_lamports)],[RAID_BANK,Number(q.bank_lamports)],[RAID_TREASURY,Number(q.service_lamports)]];
+  const payment=transfers.every(([destination,amount])=>tx.transaction.message.instructions.some(ix=>
     "parsed" in ix && ix.program==="system" && ix.parsed?.type==="transfer" &&
-    ix.parsed?.info?.source===wallet &&
-    ix.parsed?.info?.destination===RAID_TREASURY &&
-    Number(ix.parsed?.info?.lamports)===Number(q.amount_lamports));
+    ix.parsed?.info?.source===wallet && ix.parsed?.info?.destination===destination &&
+    Number(ix.parsed?.info?.lamports)===amount));
   const expectedMemo="VHOUSE:RAID:"+q.id;
   const memo=tx.transaction.message.instructions.some(ix=>
     ix.programId.toBase58()===MEMO_PROGRAM && "parsed" in ix &&
