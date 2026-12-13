@@ -676,7 +676,6 @@ html, body {
       const manager=document.getElementById("townTaskManager");
       const tabs=[...manager.querySelectorAll(".task-tab")];
       const card=manager.querySelector(".task-card"),button=card.querySelector(".task-start"),badge=card.querySelector(".task-badge");
-      const routes=["./VCardCreator.html","./VCloset.html?task=2","./index.html?journey=1","./index.html?journey=1","./VCardCreator.html","./Vhouse.html?billboard=1&task=6","./VCardCreator.html","./EggBreeder.html","./EggBreeder.html"];
       let selected=0,records=new Map(),player=null,loaded=false,busy=false,generation=0;
       function select(index){
         selected=index;
@@ -714,7 +713,7 @@ html, body {
           const rows=await request("start",id);
           if(version!==generation||window.VHouseAuth.getUser()?.id!==owner)return;
           save(rows);
-          if(records.get(id)?.status!=="completed")location.href=routes[id-1];
+          if(records.get(id)?.status!=="completed")window.VHouseTaskTutorial.intro(id);
         }catch(error){console.warn("VHouse task start:",error);button.title="Unable to start task; try again";}
         finally{if(version===generation){busy=false;select(selected);}}
       });
@@ -965,5 +964,8 @@ document.addEventListener("keydown", (event) => {
 </script>
 
 
+<link rel="stylesheet" href="assets/vhouse-message.css">
+<script src="assets/vhouse-message.js"></script>
+<script src="assets/vhouse-task-tutorial.js"></script>
 </body>
 </html>
