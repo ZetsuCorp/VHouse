@@ -118,47 +118,55 @@ Character records are stored through Supabase, while broader inventory features 
 
 ## Journey
 
-Journey combines VCard development through Solana with a mission-based gameplay experience.
+Develop your VCard while exploring VCard Town. Journey combines on-chain NFT development with ten stages of timed gameplay, resource collection, and player rewards.
 
-### VCard Development Service
+### Develop Your VCard
 
-Select an owned VCard and a Stage. The paid service deposits SOL directly into the selected NFT's mint address, independently of the mission outcome.
+Each paid Journey divides the total Stage price into three equal portions through one Phantom transaction:
 
-Each paid Journey uses a single Phantom transaction containing three SOL transfers:
+- **VCard:** SOL is deposited directly into the selected NFT's mint account.
+- **VHouse Bank:** SOL contributes to the player reward treasury.
+- **VHouse Service:** SOL pays for the gameplay service.
 
-- **One third:** Selected VCard mint address, increasing its on-chain SOL balance.
-- **One third:** VHouse Bank, which funds player rewards.
-- **One third:** VHouse service wallet, covering the gameplay service.
+The VCard receives its deposit before the Journey begins, regardless of the outcome of its encounters. Higher Stages contribute more SOL to the NFT's development.
 
-Like Egg Breeder, the total is divided in lamports: the Bank and service wallet each receive `Math.floor(total / 3)`, and the NFT receives the remainder, `total - 2 * part`.
+### Stage Pricing
 
-| Stage | Total development service | Approx. share per destination |
-| --- | ---: | ---: |
-| 1 | $0.65 | ~$0.2167 |
-| 2 | $0.65 | ~$0.2167 |
-| 3 | $0.75 | ~$0.2500 |
-| 4 | $0.95 | ~$0.3167 |
-| 5 | $1.05 | ~$0.3500 |
-| 6 | $1.15 | ~$0.3833 |
-| 7 | $1.25 | ~$0.4167 |
-| 8 | $1.25 | ~$0.4167 |
-| 9 | $1.45 | ~$0.4833 |
-| 10 | $1.50 | ~$0.5000 |
+| Stage | Total price | VCard deposit | VHouse Bank | Service |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | $0.65 | $0.2167 | $0.2167 | $0.2167 |
+| 2 | $0.65 | $0.2167 | $0.2167 | $0.2167 |
+| 3 | $0.75 | $0.2500 | $0.2500 | $0.2500 |
+| 4 | $0.95 | $0.3167 | $0.3167 | $0.3167 |
+| 5 | $1.05 | $0.3500 | $0.3500 | $0.3500 |
+| 6 | $1.15 | $0.3833 | $0.3833 | $0.3833 |
+| 7 | $1.25 | $0.4167 | $0.4167 | $0.4167 |
+| 8 | $1.25 | $0.4167 | $0.4167 | $0.4167 |
+| 9 | $1.45 | $0.4833 | $0.4833 | $0.4833 |
+| 10 | $1.50 | $0.5000 | $0.5000 | $0.5000 |
 
-Prices are displayed in SOL with approximate USD equivalents. Solana network fees are separate.
+All payments are made in SOL. USD amounts are approximate; any lamport rounding remainder goes to the VCard, following the Egg Breeder payment model. Solana network fees are separate.
 
-VHouse verifies the linked wallet, NFT ownership, and all three transfers before starting a paid Journey. The verified transaction is recorded in Supabase and bound to the selected VCard and mission. Each payment can be used only once. The VCard's deposited SOL remains in its mint account regardless of the gameplay results and can be reflected in the VCard Billboard.
+### How to Journey
 
-### Journey Gameplay
+1. Select an available VCard and choose a Stage.
+2. Select any available inventory items you wish to use.
+3. Select **DEVELOP VCARD & START JOURNEY** and approve the three-way transaction through Phantom.
+4. Once the transaction is verified, the VCard begins its timed Journey.
+5. Complete the Journey's HUNT and FIGHT encounters, including the Totem Boss at Stage 10.
+6. Review the results and confirm the receipt to collect earned rewards.
 
-- Select an available VCard and one of ten Stages.
-- Use available inventory items, such as Swift Boots, Lucky Charms, Hunt Lanterns, and Stage Tickets, through the existing item system.
-- Approve the development service transaction through Phantom. A Stage Ticket continues to cover one Journey entry without a paid transaction.
-- The selected VCard is locked into the mission while it is active.
-- Complete timed HUNT and FIGHT encounters using the STONE, WIND, and BLADE system.
-- View the mission results and confirm the receipt to receive earned VCard Cash and eligible resource or crypto rewards.
+Stage Tickets continue to provide a Journey entry without a paid transaction.
 
-Mission progress, encounter results, and reward records are managed through Supabase. Gameplay rewards are separate from the SOL deposited into the NFT through the development service.
+### Journey Rewards
+
+Journey rewards include VCard Cash, Scraps, $AWT, and SOL. Available rewards depend on the Stage and successful encounters.
+
+At Stage 10, the $1.50 development service allocates approximately $0.50 to each destination. The eleven encounters offer up to $1.25 in Scraps and crypto rewards, plus 300 VCard Cash.
+
+The SOL deposited into the VCard is independent of these gameplay rewards. Players can view their NFT's on-chain balance through the VCard Billboard.
+
+VHouse verifies paid Journey transactions against Solana. Supabase records the payment, mission progress, encounter results, and reward activity.
 
 ## Shop
 
