@@ -118,18 +118,45 @@ Character records are stored through Supabase, while broader inventory features 
 
 ## Journey
 
-Journey is the game's mission and character progression system.
+Journey combines VCard development through Solana with a mission-based gameplay experience.
 
-It uses:
+### VCard Development Service
 
-- Ten-stage mission progression.
-- STONE, WIND, and BLADE encounters.
-- Coin-flip outcomes.
-- Luck and Speed attributes.
-- Resource collection.
-- Character progression and rewards.
+Select an owned VCard and a Stage. The paid service deposits SOL directly into the selected NFT's mint address, independently of the mission outcome.
 
-The mission selection interface is available. Mission execution and reward distribution are still being developed.
+Each paid Journey uses a single Phantom transaction containing three SOL transfers:
+
+- **$0.25 equivalent:** Selected VCard mint address, increasing its on-chain SOL balance.
+- **$0.25 equivalent:** VHouse Bank.
+- **Existing Stage service fee:** VHouse service wallet.
+
+| Stage | Stage service fee | Total development service |
+| --- | ---: | ---: |
+| 1 | $0.15 | $0.65 |
+| 2 | $0.15 | $0.65 |
+| 3 | $0.25 | $0.75 |
+| 4 | $0.45 | $0.95 |
+| 5 | $0.55 | $1.05 |
+| 6 | $0.65 | $1.15 |
+| 7 | $0.75 | $1.25 |
+| 8 | $0.75 | $1.25 |
+| 9 | $0.95 | $1.45 |
+| 10 | $1.00 | $1.50 |
+
+Prices are displayed in SOL with approximate USD equivalents. Solana network fees are separate.
+
+VHouse verifies the linked wallet, NFT ownership, and all three transfers before starting a paid Journey. The verified transaction is recorded in Supabase and bound to the selected VCard and mission. Each payment can be used only once. The VCard's deposited SOL remains in its mint account regardless of the gameplay results and can be reflected in the VCard Billboard.
+
+### Journey Gameplay
+
+- Select an available VCard and one of ten Stages.
+- Use available inventory items, such as Swift Boots, Lucky Charms, Hunt Lanterns, and Stage Tickets, through the existing item system.
+- Approve the development service transaction through Phantom. A Stage Ticket continues to cover one Journey entry without a paid transaction.
+- The selected VCard is locked into the mission while it is active.
+- Complete timed HUNT and FIGHT encounters using the STONE, WIND, and BLADE system.
+- View the mission results and confirm the receipt to receive earned VCard Cash and eligible resource or crypto rewards.
+
+Mission progress, encounter results, and reward records are managed through Supabase. Gameplay rewards are separate from the SOL deposited into the NFT through the development service.
 
 ## Shop
 
