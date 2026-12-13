@@ -1171,37 +1171,31 @@ select {
 
 /* Pre-Raid VCard development reuses the original payment panel. */
 .raid-egg-overlay.is-stake-choice {pointer-events:auto;z-index:32;}
+.raid-development-card[hidden]{display:none!important;}
 .raid-egg-overlay.is-stake-choice .raid-egg-panel {
-  height:min(96%,calc(560 * var(--raid-px)));
-  width:min(82%,calc(620 * var(--raid-px)));
-  padding:clamp(calc(8 * var(--raid-px)),1.3cqw,calc(18 * var(--raid-px)));
-  gap:clamp(calc(4 * var(--raid-px)),.5cqw,calc(8 * var(--raid-px)));
-  justify-content:center;
+  height:96%; width:min(96%,calc(1100 * var(--raid-px)));
+  display:grid;grid-template-columns:minmax(0, .75fr) minmax(0,1.6fr);
+  grid-template-rows:auto minmax(0,1fr);
+  align-items:center;justify-items:center;
+  padding:clamp(calc(8 * var(--raid-px)),1.2cqw,calc(16 * var(--raid-px)));
+  gap:clamp(calc(5 * var(--raid-px)),1cqw,calc(14 * var(--raid-px)));
 }
 .raid-egg-overlay.is-stake-choice .raid-egg-title {
-  margin:0;
-  font-size:clamp(calc(18 * var(--raid-px)),2.5cqw,calc(30 * var(--raid-px)));
+  grid-column:1/-1;margin:0;
+  font-size:clamp(calc(18 * var(--raid-px)),2.3cqw,calc(30 * var(--raid-px)));
 }
-.raid-egg-overlay.is-stake-choice .raid-egg-art {
-  flex:0 0 auto;
-  width:100%;
-  height:clamp(calc(84 * var(--raid-px)),min(9.5vw,19dvh),calc(160 * var(--raid-px)));
-  min-height:0;
-  max-height:30%;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  overflow:hidden;
+.raid-egg-overlay.is-stake-choice .raid-egg-art{display:none;}
+.raid-egg-overlay.is-stake-choice .raid-development-card{
+  grid-column:1;grid-row:2;width:min(92%,calc(240 * var(--raid-px)));min-width:0;
 }
-.raid-egg-overlay.is-stake-choice .raid-egg-art img {
-  display:block;
-  flex:none;
-  width:auto;
-  height:100%;
-  max-width:100%;
-  max-height:100%;
-  object-fit:contain;
-}
+.raid-egg-overlay.is-stake-choice .raid-egg-offer{grid-column:2;grid-row:2;}
+.raid-development-explanation{color:#fff2d6;line-height:1.25;}
+.raid-development-projection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(4 * var(--raid-px));width:100%;}
+.raid-development-projection>div{border:1px solid #8965a2;border-radius:5px;background:#170d28;padding:calc(4 * var(--raid-px));display:flex;flex-direction:column;gap:2px;min-width:0;}
+.raid-development-projection span,.raid-development-note{font-size:.76em;line-height:1.2;color:#e3d0ed;}
+.raid-development-projection strong{font-size:.94em;line-height:1.15;color:#8af0c2;overflow-wrap:anywhere;}
+.raid-egg-overlay.is-stake-choice #eggStakeAmount{font-size:clamp(calc(14 * var(--raid-px)),2.1cqw,calc(26 * var(--raid-px)));}
+.raid-egg-overlay.is-stake-choice .raid-egg-offer-actions button{font-size:.85em;}
 .raid-egg-overlay.is-stake-choice .raid-egg-label,
 .raid-egg-overlay.is-stake-choice .raid-egg-bar {display:none;}
 .raid-egg-overlay.is-stake-choice .raid-egg-offer {
@@ -2198,6 +2192,7 @@ td { background:#1c1428 }
       <img id="raidEggArt" src="assets/Egg.png" alt="Raid egg">
       <span id="raidEggDamage" class="raid-egg-damage" aria-hidden="true"></span>
     </div>
+    <div id="raidDevelopmentCard" class="raid-development-card" hidden></div>
     <div class="raid-egg-label">HEALTH</div>
     <div id="raidEggBar" class="raid-egg-bar" role="progressbar" aria-label="Raid egg health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
       <div id="raidEggFill" class="raid-egg-fill"></div>
@@ -2205,7 +2200,8 @@ td { background:#1c1428 }
     </div>
     <div id="eggStakeProgress" hidden></div>
     <div id="eggStakeOffer" class="raid-egg-offer" hidden>
-      <h3>VCARD DEVELOPMENT</h3>
+      <h3>BUILD YOUR VCARD’S VALUE</h3>
+      <div class="raid-development-explanation">The more SOL you choose to spend, the more SOL goes directly into your NFT. Your VCard keeps its deposit regardless of the Raid outcome.</div>
       <div>70% VCARD · 20% SERVICE · 10% VHOUSE BANK</div>
       <div class="raid-egg-stake-select">
         <button type="button" id="eggStakeMinus" aria-label="Decrease development amount">−</button>
@@ -2213,7 +2209,14 @@ td { background:#1c1428 }
         <button type="button" id="eggStakePlus" aria-label="Increase development amount">+</button>
       </div>
       <div id="raidDevelopmentSplit"></div>
-      <div>GAMEPLAY REWARDS: UP TO $2.50 · SOL / $AWT</div>
+      <div class="raid-development-projection" aria-live="polite">
+        <div><span>CURRENT NFT BALANCE</span><strong id="raidDevelopmentCurrent">CHECKING SOLANA…</strong></div>
+        <div><span>ADDED TO NFT THIS RAID</span><strong id="raidDevelopmentAdded">—</strong></div>
+        <div><span>EST. BALANCE AFTER THIS RAID</span><strong id="raidDevelopmentAfter">—</strong></div>
+        <div><span>EST. BALANCE AFTER 10 RAIDS*</span><strong id="raidDevelopmentTen">—</strong></div>
+      </div>
+      <div class="raid-development-note">*10 paid Raids at this amount, including this one. Estimates assume the same SOL price and no withdrawals.</div>
+      <div>GAMEPLAY REWARDS: UP TO $2.50 · SOL / $AWT <span class="raid-development-note">(separate from NFT deposits)</span></div>
       <div class="raid-egg-offer-actions">
         <button type="button" id="eggStakeConfirm">DEVELOP &amp; START · — SOL<small style="display:block;font-size:.72em;font-weight:normal">≈ $3.00 USD</small></button>
         <button type="button" id="eggStakeSkip">CANCEL</button>
