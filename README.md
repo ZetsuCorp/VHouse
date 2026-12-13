@@ -168,6 +168,27 @@ The SOL deposited into the VCard is independent of these gameplay rewards. Playe
 
 VHouse verifies paid Journey transactions against Solana. Supabase records the payment, mission progress, encounter results, and reward activity.
 
+## Tower Raid
+
+Tower Raid is a VCard development service accompanied by automated boss battles. Choose an available VCard and one of six SOL payment amounts. One Phantom transaction distributes 70% to the NFT mint account, 20% to the service wallet and 10% to VHouse Bank. The NFT deposit is independent of battle results.
+
+| Entry | VCard development | Service | VHouse Bank | Max gameplay rewards | Combined value* |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| $3.00 | $2.10 | $0.60 | $0.30 | $2.50 | $4.60 |
+| $5.00 | $3.50 | $1.00 | $0.50 | $2.50 | $6.00 |
+| $10.00 | $7.00 | $2.00 | $1.00 | $2.50 | $9.50 |
+| $15.00 | $10.50 | $3.00 | $1.50 | $2.50 | $13.00 |
+| $20.00 | $14.00 | $4.00 | $2.00 | $2.50 | $16.50 |
+| $25.00 | $17.50 | $5.00 | $2.50 | $2.50 | $20.00 |
+
+*Combined NFT deposit and maximum gameplay rewards, not profit or guaranteed returns. Prices are approximate USD equivalents; Solana network fees are separate. Integer lamport rounding remainder goes to the VCard.
+
+### Raid gameplay
+
+Select a VCard, choose the development amount and approve the three-way payment. VHouse verifies ownership and the transaction before starting the Raid. The selected VCard enters up to ten Zetsu Counter Blitz encounters. Each victory earns a $0.10–$0.25 crypto bag in SOL or $AWT and damages the Raid Egg. Ten wins can yield up to $2.50. Payment size does not affect difficulty or rewards. The first account-level retry is free; subsequent retries cost $0.50. Confirm the results receipt to collect earned rewards and review the NFT deposit and transaction link.
+
+The Raid Egg remains a combat objective. New Egg staking and payout multipliers are retired; historical settlements remain available.
+
 ## Shop
 
 The VHouse Shop contains three sections:
