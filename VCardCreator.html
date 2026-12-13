@@ -4276,6 +4276,7 @@ $("burnSubmitButton").onclick = async () => {
         window.dispatchEvent(new CustomEvent("vhouse:vcard-updated",{
           detail:{mintAddress:burnSelection.mint.toBase58()}
         }));
+        void window.VHouseTaskTutorial?.burn(signature,burnSelection.mint.toBase58());
         burnSignature = null;
         burnSelection = null;
         return;
@@ -4296,5 +4297,8 @@ $("burnSubmitButton").onclick = async () => {
 
 refresh();
 </script>
+<link rel="stylesheet" href="assets/vhouse-message.css">
+<script src="assets/vhouse-message.js"></script>
+<script src="assets/vhouse-task-tutorial.js"></script>
 </body>
 </html>
