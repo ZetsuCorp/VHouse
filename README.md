@@ -126,22 +126,24 @@ Select an owned VCard and a Stage. The paid service deposits SOL directly into t
 
 Each paid Journey uses a single Phantom transaction containing three SOL transfers:
 
-- **$0.25 equivalent:** Selected VCard mint address, increasing its on-chain SOL balance.
-- **$0.25 equivalent:** VHouse Bank.
-- **Existing Stage service fee:** VHouse service wallet.
+- **One third:** Selected VCard mint address, increasing its on-chain SOL balance.
+- **One third:** VHouse Bank, which funds player rewards.
+- **One third:** VHouse service wallet, covering the gameplay service.
 
-| Stage | Stage service fee | Total development service |
+Like Egg Breeder, the total is divided in lamports: the Bank and service wallet each receive `Math.floor(total / 3)`, and the NFT receives the remainder, `total - 2 * part`.
+
+| Stage | Total development service | Approx. share per destination |
 | --- | ---: | ---: |
-| 1 | $0.15 | $0.65 |
-| 2 | $0.15 | $0.65 |
-| 3 | $0.25 | $0.75 |
-| 4 | $0.45 | $0.95 |
-| 5 | $0.55 | $1.05 |
-| 6 | $0.65 | $1.15 |
-| 7 | $0.75 | $1.25 |
-| 8 | $0.75 | $1.25 |
-| 9 | $0.95 | $1.45 |
-| 10 | $1.00 | $1.50 |
+| 1 | $0.65 | ~$0.2167 |
+| 2 | $0.65 | ~$0.2167 |
+| 3 | $0.75 | ~$0.2500 |
+| 4 | $0.95 | ~$0.3167 |
+| 5 | $1.05 | ~$0.3500 |
+| 6 | $1.15 | ~$0.3833 |
+| 7 | $1.25 | ~$0.4167 |
+| 8 | $1.25 | ~$0.4167 |
+| 9 | $1.45 | ~$0.4833 |
+| 10 | $1.50 | ~$0.5000 |
 
 Prices are displayed in SOL with approximate USD equivalents. Solana network fees are separate.
 
