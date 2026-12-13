@@ -282,6 +282,5 @@ Completed development includes:
 **V HOUSE: A Journey of Creation**  
 **A Zetsu Reality**  
 **From The Zetsumetsu Corporation**
-
-**Artworqq Kevin Suber**  
-© 2024–2026 The Zetsumetsu Corporation. All rights reserved.
+Zetsumetsu EOe™ | Zetsu EDU™ | Zetsu R&D LLC - CAGE 20UB7 | © 2024 - 2026 Zetsumetsu Corporation™ | Artworqq Kevin Suber
+ 
