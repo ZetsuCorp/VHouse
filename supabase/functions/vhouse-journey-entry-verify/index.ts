@@ -1,18 +1,42 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { Connection } from "npm:@solana/web3.js@1.98.4";
+import { Connection, PublicKey } from "npm:@solana/web3.js@1.98.4";
 
 const TREASURY = "CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK";
-const LAMPORTS = 1_000_000; // Legacy in-flight payments only.
+const JOURNEY_BANK = "B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL";
+const DEVELOPMENT_CENTS = 25;
 const JOURNEY_STAGE_CENTS = [15,15,25,45,55,65,75,75,95,100];
-const LEGACY_PAYMENT_CUTOFF = 1795680854032;
 async function journeyQuoteToken(payload: string, secret: string) {
   const key = await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
   const digest = await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload));
   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }
-function journeyQuotePayload(player: string, wallet: string, mission: string, stage: number, amount: number, expires: number) {
-  return JSON.stringify([player,wallet,mission,stage,amount,expires]);
+function journeyQuotePayload(player: string, wallet: string, mission: string, stage: number, amount: number, expires: number, card: string, mint: string, development: number, serviceAmount: number) {
+  return JSON.stringify([player,wallet,mission,stage,amount,expires,card,mint,development,serviceAmount,JOURNEY_BANK,TREASURY]);
+}
+async function ownsJourneyNFT(wallet: string, mint: string) {
+  const ownerKey=new PublicKey(wallet),mintKey=new PublicKey(mint);
+  const urls=[...new Set([Deno.env.get("SOLANA_RPC_URL"),"https://api.mainnet-beta.solana.com","https://api.mainnet.solana.com","https://solana-rpc.publicnode.com"].filter(Boolean))] as string[];
+  for(const url of urls){
+    try{
+      const rpc=new Connection(url,"confirmed");
+      const info=await rpc.getAccountInfo(mintKey,"confirmed");
+      if(!info)continue;
+      if(info.owner.toBase58()==="CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"){
+        // Core AssetV1: discriminator followed by the 32-byte owner.
+        if(info.data.length>=33 && info.data[0]===1)
+          return new PublicKey(info.data.subarray(1,33)).equals(ownerKey);
+        return false;
+      }
+      if(info.owner.toBase58()!=="TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")return false;
+      const accounts=await rpc.getParsedTokenAccountsByOwner(ownerKey,{mint:mintKey},"confirmed");
+      return accounts.value.some(row=>{
+        const i=row.account.data.parsed?.info;
+        return i?.owner===wallet&&i?.mint===mint&&i?.tokenAmount?.amount==="1"&&i?.tokenAmount?.decimals===0;
+      });
+    }catch(error){console.warn("[journey-payment] ownership lookup:",String(error));}
+  }
+  throw Error("SOLANA_RPC_UNAVAILABLE");
 }
 const RAID_TREASURY = TREASURY;
 const RAID_USD_CENTS = 75;
@@ -228,7 +252,7 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: account, error: accountError } = await db
-      .from("vhouse_accounts").select("wallet_address")
+      .from("vhouse_accounts").select("wallet_address,active_vcard_id,active_vcard_snapshot")
       .eq("id", auth.user.id).maybeSingle();
     if (accountError) throw Error("PLAYER_WALLET_LOOKUP_FAILED");
     const owner = account?.wallet_address;
@@ -236,38 +260,54 @@ Deno.serve(async (req: Request) => {
 
     const stage = Number(body?.stageId);
     const quoted = body?.action === "quote" || body?.action === "verify";
-    if (quoted && (!Number.isInteger(stage) || stage < 1 || stage > 10))
-      return reply({error:"INVALID_STAGE"},400);
-    if (body?.action === "quote") {
-      const price = await raidSolPrice();
-      const usdCents = JOURNEY_STAGE_CENTS[stage-1];
-      const lamports = Math.ceil(usdCents * 1e7 / price);
-      if (!Number.isSafeInteger(lamports) || lamports <= 0) throw Error("JOURNEY_ENTRY_PRICE_UNAVAILABLE");
-      const expiresAt = Date.now()+15*60_000;
-      const quoteToken = await journeyQuoteToken(journeyQuotePayload(auth.user.id,owner,missionId,stage,lamports,expiresAt),service);
-      return reply({usdCents,lamports,expiresAt,quoteToken,walletAddress:owner,treasury:TREASURY});
+    if (!quoted || !Number.isInteger(stage) || stage < 1 || stage > 10)
+      return reply({error:"INVALID_STAGE_OR_ACTION"},400);
+    const cardId=String(body?.cardId||"");
+    const mint=String(body?.mintAddress||"");
+    if(!cardId||cardId.length>200||!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)||[TREASURY,JOURNEY_BANK,owner].includes(mint))
+      return reply({error:"INVALID_VCARD_MINT"},400);
+    try{new PublicKey(mint);}catch{return reply({error:"INVALID_VCARD_MINT"},400);}
+    if(body.action==="quote"){
+      const [inventory,card]=await Promise.all([
+        db.from("vhouse_player_inventory").select("thing").eq("player_id",auth.user.id).eq("thing",cardId).eq("type","VCard").gt("quantity",0).limit(1).maybeSingle(),
+        db.from("vcard_list").select("mint_address").eq("card_id",cardId).maybeSingle()
+      ]);
+      if(inventory.error||card.error)throw Error("PAYMENT_LOOKUP_FAILED");
+      const snapshot=account?.active_vcard_snapshot;
+      const external=account?.active_vcard_id===cardId&&snapshot?.external===true&&snapshot?.id===cardId&&snapshot?.mint_address===mint&&cardId==="nft:"+mint;
+      if(!(inventory.data&&card.data?.mint_address===mint)&&!external)
+        return reply({error:"VCARD_NOT_OWNED"},403);
+      if(!await ownsJourneyNFT(owner,mint))return reply({error:"VCARD_NOT_OWNED_ONCHAIN"},403);
+      const price=await raidSolPrice();
+      const usdCents=JOURNEY_STAGE_CENTS[stage-1]+2*DEVELOPMENT_CENTS;
+      const developmentLamports=Math.ceil(DEVELOPMENT_CENTS*1e7/price);
+      const serviceLamports=Math.ceil(JOURNEY_STAGE_CENTS[stage-1]*1e7/price);
+      const lamports=2*developmentLamports+serviceLamports;
+      if(![developmentLamports,serviceLamports,lamports].every(n=>Number.isSafeInteger(n)&&n>0))
+        throw Error("JOURNEY_ENTRY_PRICE_UNAVAILABLE");
+      const expiresAt=Date.now()+15*60_000;
+      const quoteToken=await journeyQuoteToken(journeyQuotePayload(auth.user.id,owner,missionId,stage,lamports,expiresAt,cardId,mint,developmentLamports,serviceLamports),service);
+      return reply({usdCents,lamports,expiresAt,quoteToken,walletAddress:owner,treasury:TREASURY,bank:JOURNEY_BANK,cardId,mintAddress:mint,developmentLamports,serviceLamports});
     }
-    let amount = LAMPORTS;
-    let expiresAt = 0;
-    let quoteToken = "";
-    if (quoted) {
-      amount = Number(body?.lamports);
-      expiresAt = Number(body?.expiresAt);
-      quoteToken = String(body?.quoteToken||"");
-      if (!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(expiresAt)||
-          !/^[a-f0-9]{64}$/.test(quoteToken) ||
-          quoteToken !== await journeyQuoteToken(journeyQuotePayload(auth.user.id,owner,missionId,stage,amount,expiresAt),service))
-        return reply({error:"JOURNEY_ENTRY_QUOTE_MISMATCH"},409);
-    }
-    const { data: saved, error: savedError } = await db
-      .from("vhouse_journey_entry_payments").select("player_id,mission_id,stage_id,consumed_at")
-      .eq("signature", signature).maybeSingle();
-    if (savedError) throw Error("PAYMENT_LOOKUP_FAILED");
-    if (saved) {
-      if (saved.player_id !== auth.user.id || saved.mission_id !== missionId || (quoted && saved.stage_id !== stage)) {
-        return reply({ error: "PAYMENT_ALREADY_ASSIGNED" }, 409);
-      }
-      return reply({ verified: true, signature, consumed: !!saved.consumed_at });
+    const amount=Number(body?.lamports);
+    const developmentLamports=Number(body?.developmentLamports);
+    const serviceLamports=Number(body?.serviceLamports);
+    const expiresAt=Number(body?.expiresAt);
+    const quoteToken=String(body?.quoteToken||"");
+    if(![amount,developmentLamports,serviceLamports,expiresAt].every(n=>Number.isSafeInteger(n)&&n>0)||
+       amount!==2*developmentLamports+serviceLamports||
+       !/^[a-f0-9]{64}$/.test(quoteToken)||
+       quoteToken!==await journeyQuoteToken(journeyQuotePayload(auth.user.id,owner,missionId,stage,amount,expiresAt,cardId,mint,developmentLamports,serviceLamports),service))
+      return reply({error:"JOURNEY_ENTRY_QUOTE_MISMATCH"},409);
+    const {data:saved,error:savedError}=await db.from("vhouse_journey_entry_payments")
+      .select("player_id,mission_id,stage_id,consumed_at,card_id,mint_address,amount_lamports,vcard_lamports,bank_lamports,service_lamports")
+      .eq("signature",signature).maybeSingle();
+    if(savedError)throw Error("PAYMENT_LOOKUP_FAILED");
+    if(saved){
+      if(saved.player_id!==auth.user.id||saved.mission_id!==missionId||saved.stage_id!==stage||saved.card_id!==cardId||saved.mint_address!==mint||
+        Number(saved.amount_lamports)!==amount||Number(saved.vcard_lamports)!==developmentLamports||Number(saved.bank_lamports)!==developmentLamports||Number(saved.service_lamports)!==serviceLamports)
+        return reply({error:"PAYMENT_ALREADY_ASSIGNED"},409);
+      return reply({verified:true,signature,consumed:!!saved.consumed_at});
     }
 
     const tx = await readConfirmedTransaction(signature);
@@ -276,14 +316,11 @@ Deno.serve(async (req: Request) => {
     const keys = tx.transaction.message.accountKeys;
     const ownerSigned = keys.some(k => k.signer && k.pubkey.toBase58() === owner);
     const instructions = tx.transaction.message.instructions;
-    const payment = instructions.some(ix =>
-      "parsed" in ix && ix.program === "system" &&
-      ix.parsed?.type === "transfer" &&
-      ix.parsed?.info?.source === owner &&
-      ix.parsed?.info?.destination === TREASURY &&
-      Number(ix.parsed?.info?.lamports) === amount
-    );
-    const expectedMemo = "VHOUSE:JOURNEY:" + missionId + (quoted ? ":" + stage + ":" + quoteToken : "");
+    const payment = [[mint,developmentLamports],[JOURNEY_BANK,developmentLamports],[TREASURY,serviceLamports]].every(([destination,lamports])=>
+      instructions.some(ix=>"parsed" in ix && ix.program==="system" && ix.parsed?.type==="transfer" &&
+        ix.parsed?.info?.source===owner && ix.parsed?.info?.destination===destination &&
+        Number(ix.parsed?.info?.lamports)===lamports));
+    const expectedMemo = "VHOUSE:JOURNEY:" + missionId + ":" + stage + ":" + quoteToken;
     const memo = instructions.some(ix =>
       ix.programId.toBase58() === MEMO_PROGRAM &&
       "parsed" in ix &&
@@ -291,9 +328,7 @@ Deno.serve(async (req: Request) => {
     );
     const now = Math.floor(Date.now() / 1000);
     const timeValid = typeof tx.blockTime === "number" &&
-      tx.blockTime <= now + 60 && (quoted
-        ? tx.blockTime*1000 >= expiresAt-16*60_000 && tx.blockTime*1000 <= expiresAt
-        : tx.blockTime >= now-1800 && tx.blockTime*1000 < LEGACY_PAYMENT_CUTOFF);
+      tx.blockTime <= now + 60 && tx.blockTime*1000 >= expiresAt-16*60_000 && tx.blockTime*1000 <= expiresAt;
     if (!ownerSigned || !payment || !memo || !timeValid) {
       return reply({ error: "PAYMENT_RECEIPT_MISMATCH" }, 409);
     }
@@ -302,7 +337,8 @@ Deno.serve(async (req: Request) => {
       .insert({
         signature, player_id: auth.user.id, mission_id: missionId,
         source_wallet: owner, destination_wallet: TREASURY,
-        amount_lamports: amount, stage_id: quoted ? stage : null,
+        amount_lamports: amount, stage_id: stage, card_id: cardId, mint_address: mint,
+        bank_wallet: JOURNEY_BANK, vcard_lamports: developmentLamports, bank_lamports: developmentLamports, service_lamports: serviceLamports,
       });
     if (insertError) {
       if (insertError.code === "23505") return reply({ error: "PAYMENT_ALREADY_ASSIGNED" }, 409);
