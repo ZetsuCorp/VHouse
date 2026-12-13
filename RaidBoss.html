@@ -2445,6 +2445,8 @@ async function loadRaidEntryPayment(raidId){
     if(error)throw error;
     if(raid?.id===raidId&&data?.signature){
       showRaidEntryPayment(data.signature);
+      raid.legacyEgg=Number(data.usd_cents)===75;
+      if(raid.legacyEgg===false&&raid.completed)window.VHouseEggBet?.clearReceipt();
       if(Number(data.vcard_lamports)>0){
         $("raidDevelopmentDeposit").textContent=raidPriceSolText(Number(data.vcard_lamports))+" (≈ $"+(Number(data.usd_cents)*.007).toFixed(2)+")";
         $("raidDevelopmentReceipt").hidden=false;
@@ -2501,8 +2503,9 @@ async function payRaidEntry(cardId,mintAddress,usdCents,level=1){
   const quote=await raidEntryRequest({action:"quote",cardId,level,mintAddress,usdCents});
   if(!quote||quote.error)throw Error(quote?.error||"RAID_ENTRY_QUOTE_FAILED");
   if(quote.verified){
-    raidEntrySignature=quote.signature||"";
-    raidEntryStatus("Raid entry payment verified.",raidEntrySignature);
+    if(quote.walletAddress!==address||quote.cardId!==cardId||!quote.signature||(quote.mintAddress&&quote.mintAddress!==mintAddress))throw Error("RAID_DEVELOPMENT_QUOTE_MISMATCH");
+    raidEntrySignature=quote.signature;
+    raidEntryStatus("Existing Raid payment verified.",raidEntrySignature);
     return raidEntrySignature;
   }
   quoteId=quote.quoteId;
@@ -2513,7 +2516,7 @@ async function payRaidEntry(cardId,mintAddress,usdCents,level=1){
   if(quote.cardId!==cardId||quote.mintAddress!==mintAddress||quote.bank!=="B7kCUVJs6XjKKgXhnMHutvyRKteqMo7zzyYsVvCUMDLL"||quote.treasury!=="CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK"||bank!==Math.floor(total/10)||service!==Math.floor(total/5)||development!==total-bank-service||(!quote.signature&&Number(quote.usdCents)!==usdCents))throw Error("RAID_DEVELOPMENT_QUOTE_MISMATCH");
   signature=quote.signature||"";
   if(!signature){
-
+  if(raidAuth.getUser()?.id!==playerId)throw Error("RAID_PAYMENT_ACCOUNT_CHANGED");
   const {Connection,PublicKey,Transaction,SystemProgram,TransactionInstruction}=
     await import("https://esm.sh/@solana/web3.js@1.99.0?bundle");
   const rpcEndpoints=[
@@ -2542,6 +2545,7 @@ async function payRaidEntry(cardId,mintAddress,usdCents,level=1){
   tx.feePayer=owner;
   tx.recentBlockhash=latest.blockhash;
   raidEntryStatus("Approve "+raidPriceSolText(total)+" Raid development (≈ $"+(usdCents/100).toFixed(2)+" USD) in Phantom.");
+  if(raidAuth.getUser()?.id!==playerId)throw Error("RAID_PAYMENT_ACCOUNT_CHANGED");
   const receipt=await phantom.signAndSendTransaction(tx,{
     skipPreflight:false,preflightCommitment:"confirmed"
   });
