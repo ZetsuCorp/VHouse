@@ -311,6 +311,20 @@ html, body {
 @keyframes zrc-kick{0%{transform:translateY(.3cqw)}35%{transform:translateY(-.5cqw);box-shadow:0 0 1.5cqw white,0 0 3cqw #45dfff}100%{transform:translateY(.3cqw)}}
 @media(prefers-reduced-motion:reduce){.zrc-work *{animation:none!important;transition:none!important}.zrc-fx,.zrc-flash,.zrc-button-fx,.zrc-letters{display:none}}
 
+/* Verified purchases animate within the existing item card only. */
+.zmb-card.shop-received,.zrc-detail .shop-received{animation:shop-received-card 3s ease-out both}
+.zmb-card.shop-received .zmb-art{border-color:#ffe6b5;background:radial-gradient(ellipse,#b58b4f88,#49384f 40%,#181525 78%)}
+.zmb-card.shop-received .zmb-symbol,.zrc-detail .shop-received .zshop-item-art{animation:shop-received-art 2.6s ease-out both}
+.shop-received .zmb-owned,.shop-received .zshop-item-owned{color:#ffe9b2;animation:shop-received-count 2.6s ease-out both}
+.shop-received .zmb-cardlabel{color:#ffe9b2;text-shadow:0 0 .7cqw #f5c979}
+.shop-received .zmb-buy:disabled,.shop-received .zshop-action:disabled{opacity:1;background:linear-gradient(#fff0c2,#d5a457);border-color:#fff3ce;color:#281e28;box-shadow:0 0 1.4cqw #f5c97988}
+.shop-received-message{color:#ffe9b2!important;font-weight:800!important;text-shadow:0 0 .6cqw #b58b4f;text-align:center}
+.shop-received-message small{display:block;font-size:.85em;line-height:1.15;margin-top:.25cqw;color:#f2e9dd}
+@keyframes shop-received-card{0%,100%{filter:brightness(1)}12%{filter:brightness(1.38);box-shadow:inset 0 0 2cqw #ffe9b2,0 0 2cqw #f5c979}40%{filter:brightness(1.12);box-shadow:inset 0 0 .7cqw #f5c979,0 0 1.4cqw #f5c97988}}
+@keyframes shop-received-art{0%{transform:scale(.9);filter:drop-shadow(0 0 0 transparent)}18%{transform:scale(1.22);filter:drop-shadow(0 0 1.8cqw #fff1b5)}48%{transform:scale(1.06);filter:drop-shadow(0 0 1.1cqw #f5c979)}100%{transform:scale(1);filter:drop-shadow(0 0 .45cqw #f5c979)}}
+@keyframes shop-received-count{0%,100%{transform:scale(1)}18%,42%{transform:scale(1.14);text-shadow:0 0 .9cqw #ffe9b2}}
+@media(prefers-reduced-motion:reduce){.shop-received,.shop-received *{animation:none!important;transition:none!important}}
+
 /* Mission Boosts only — animated display and in-place item card. */
 .zmb-shop{position:relative;isolation:isolate;background:linear-gradient(160deg,#30263d,#1d192c 45%);}
 .zmb-body{position:relative;isolation:isolate;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;padding:1.4cqw 1.2cqw .7cqw;overflow:hidden}
@@ -700,7 +714,7 @@ function refreshShopEntry(){
 const shopTokenMints={"AWT":"ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump","SCRAPS":"BGf97TZtX7SezpJs21B3DchsonwHvw8DiekDALXLpump","AMALIE":"rdWAk8U5Zx3L5TjLtL7sb3XhEPmXhqcMLxVBDi3pump"};
 const shopPrice=item=>item.currency==="VCASH"?item.price.toLocaleString()+" VCASH":"BUY $"+item.price.toFixed(2)+" OF "+item.currency;
 const shopPurchaseLabel=item=>item.currency==="VCASH"?"BUY · "+shopPrice(item):'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">BUY '+item.currency+'</span>';
-const shopDisabled=item=>shopBusy||shopLoading||shopCash===null||
+const shopDisabled=item=>shopBusy||shopLoading||shopCash===null||isShopReceived(item)||
   (item.currency==="VCASH"&&shopCash<item.price)||
   ((item.name==="Lucky Charm"||item.name==="Lucky Stone")&&
     (shopInventory.get(item.name)||0)+(item.name==="Lucky Stone"?shopReservedStones:0)>=5);
@@ -708,6 +722,27 @@ const shopArt=(item,detail=false)=>'<span class="zshop-item-art'+(detail?' zshop
   (item.image?'<img src="'+shopSafe(item.image)+'" alt="'+shopSafe(item.name)+'">':shopSafe(item.icon))+'</span>';
 let shopPaymentSignature="";
 const pendingShopPayments=new Map();
+let shopReceived=null;
+let shopReceivedTimer=null;
+function isShopReceived(item){
+  return !!shopReceived&&shopReceived.name===item.name&&shopReceived.playerId===shopPlayerId;
+}
+function showShopReceived(item){
+  if(shopReceivedTimer!==null)clearTimeout(shopReceivedTimer);
+  const receipt={name:item.name,playerId:shopPlayerId};
+  shopReceived=receipt;
+  shopReceivedTimer=setTimeout(()=>{
+    if(shopReceived!==receipt)return;
+    shopReceived=null;shopReceivedTimer=null;
+    const visibleItem=activeShop==="Mission Boosts"&&boostCardOpen?boosts[selectedBoost]:
+      activeShop==="Journey Service"?services[selectedService]:null;
+    if(!shopMenuOverlay.hidden&&visibleItem?.name===receipt.name)renderShop();
+  },3000);
+}
+function shopReceivedText(item){
+  const name=item.name==="Lucky Stone"?"Raid Stone":item.name;
+  return '+1 '+shopSafe(name)+(item.currency!=="VCASH"?'<small>Purchased '+shopSafe(item.currency)+' delivered to your wallet.</small>':'');
+}
 async function buyShopToken(item,auth){
   const buyer=auth.getUser()?.id;
   const client=auth.getClient();
@@ -819,6 +854,7 @@ async function buyShopItem(item){
     }
     window.dispatchEvent(new CustomEvent("vhouse:cash-updated",{detail:{useGameData:true}}));
     window.dispatchEvent(new Event("vhouse:inventory-updated"));
+    showShopReceived(item);
   }catch(error){
     console.error("Shop purchase:",error);
     const message=String(error?.message||"");
@@ -948,7 +984,8 @@ function renderRecallService(){
     '<select class="zrc-select" id="shopRecallCard" aria-label="Choose VCard to recall"'+(recallVisualBusy()?' disabled':'')+'>'+
     (shopActiveJourneys.length?shopActiveJourneys.map(card=>'<option value="'+shopSafe(card.id)+'">'+shopSafe(card.name)+'</option>').join(""):'<option value="">No active Journeys</option>')+'</select>'+
     '<div class="zrc-controls">'+renderRecallControl(false,unavailable)+renderRecallControl(true,unavailable)+'</div></div>';
-  const detail='<div class="zshop-details">'+shopArt(item,true)+'<strong class="zshop-detail-name">'+shopSafe(item.name)+'</strong><span class="zshop-item-owned">OWNED: '+owned+'</span><p class="zshop-detail-description">'+shopSafe(item.desc)+'</p><button class="zshop-action" type="button" data-shop-action="use-service"'+(shopDisabled(item)?' disabled':'')+'>'+shopPurchaseLabel(item)+'</button></div>';
+  const received=isShopReceived(item);
+  const detail='<div class="zshop-details'+(received?' shop-received':'')+'">'+shopArt(item,true)+'<strong class="zshop-detail-name">'+shopSafe(item.name)+'</strong><span class="zshop-item-owned">OWNED: '+owned+'</span><p class="zshop-detail-description'+(received?' shop-received-message':'')+'" aria-live="polite">'+(received?'PURCHASE COMPLETE<br>'+shopReceivedText(item):shopSafe(item.desc))+'</p><button class="zshop-action" type="button" data-shop-action="use-service"'+(shopDisabled(item)?' disabled':'')+'>'+(received?'✓ ITEM RECEIVED!':shopPurchaseLabel(item))+'</button></div>';
   return '<div class="zshop-work zrc-work">'+shopPanel("TICKETS","AVAILABLE",consoleBody)+'<div class="zrc-detail zshop-panel"><div class="zshop-panel-head"><strong>DETAILS</strong><small>SELECTED</small></div>'+detail+'</div></div>';
 }
 
@@ -1012,15 +1049,15 @@ function renderBoostBody(){
     '<span class="zmb-plaque"><span class="zmb-name">'+shopSafe(v.label||v.name)+'</span><span class="zmb-owned">OWNED: '+(shopInventory.get(v.name)||0)+'</span></span></button>').join("");
   let overlay="";
   if(boostCardOpen){
-    const v=boosts[selectedBoost];
-    overlay='<div class="zmb-overlay"><section class="zmb-card'+(boostReveal?' zmb-reveal':'')+'" role="dialog" aria-modal="true" aria-label="'+shopSafe(v.label||v.name)+'" style="--energy:'+boostEnergy[selectedBoost]+'">'+
+    const v=boosts[selectedBoost],received=isShopReceived(v);
+    overlay='<div class="zmb-overlay"><section class="zmb-card'+(boostReveal?' zmb-reveal':'')+(received?' shop-received':'')+'" role="dialog" aria-modal="true" aria-label="'+shopSafe(v.label||v.name)+'" style="--energy:'+boostEnergy[selectedBoost]+'">'+
       '<button class="zmb-close" type="button" data-shop-action="close-boost" aria-label="Close item card">×</button>'+
-      '<div class="zmb-cardlabel">◆ &nbsp; MISSION BOOST &nbsp; ◆</div>'+
+      '<div class="zmb-cardlabel" aria-live="polite">'+(received?'◆ &nbsp; PURCHASE COMPLETE &nbsp; ◆':'◆ &nbsp; MISSION BOOST &nbsp; ◆')+'</div>'+
       '<div class="zmb-art"><div class="zmb-rays"></div><div class="zmb-orbit"></div>'+boostStars+'<span class="zmb-symbol">'+shopArt(v)+'</span><div class="zmb-sweep"></div></div>'+
       '<strong class="zmb-cardname">'+shopSafe(v.label||v.name)+'</strong><div class="zmb-owned">OWNED: '+(shopInventory.get(v.name)||0)+'</div>'+
       (v.name==="Lucky Stone"&&shopReservedStones>0?'<small class="zmb-reserved">☄️ ON RAID: '+shopReservedStones+' · INVENTORY: '+(shopInventory.get(v.name)||0)+'</small>':'')+
-      '<p class="zmb-desc">'+shopSafe(v.desc)+'</p>'+
-      '<button class="zmb-buy" type="button" data-shop-action="buy-boost" data-index="'+selectedBoost+'"'+(shopDisabled(v)?' disabled':'')+'>'+shopPurchaseLabel(v)+'</button></section></div>';
+      '<p class="zmb-desc'+(received?' shop-received-message':'')+'">'+(received?shopReceivedText(v):shopSafe(v.desc))+'</p>'+
+      '<button class="zmb-buy" type="button" data-shop-action="buy-boost" data-index="'+selectedBoost+'"'+(shopDisabled(v)?' disabled':'')+'>'+(received?'✓ ITEM RECEIVED!':shopPurchaseLabel(v))+'</button></section></div>';
   }
   return '<div class="zmb-subtitle">BOOST ITEMS</div><div class="zmb-items"'+(boostCardOpen?' inert':'')+'>'+list+'</div><div class="zmb-shelf"></div><div class="zmb-hint">◇ &nbsp; CLICK AN ITEM TO VIEW &nbsp; ◇</div><div class="zmb-effect" aria-hidden="true"></div>'+overlay;
 }
