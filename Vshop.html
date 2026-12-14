@@ -757,6 +757,37 @@ function shopReceivedText(item){
   const name=item.name==="Lucky Stone"?"Raid Stone":item.name;
   return '+1 '+shopSafe(name)+(item.currency!=="VCASH"?'<small>Purchased '+shopSafe(item.currency)+' delivered to your wallet.</small>':'');
 }
+async function purchaseCommunityToken(currency,usd,itemFlow){
+  const phantom=window.phantom?.solana||window.solana;
+  if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)throw Error("Connect Phantom to purchase "+currency+".");
+  const connection=await phantom.connect();
+  const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
+  if(!wallet)throw Error("PHANTOM_WALLET_NOT_CONNECTED");
+  const quote=itemFlow?await itemFlow.quote(wallet):{
+    mint:shopTokenMints[currency],
+    lamports:String(Math.floor(usd*1e9/await window.VHouseMarketData.solPrice()))
+  };
+  const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
+  const engine=createPumpTradeModule();
+  const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY");
+  let tx=trade.tx;
+  if(itemFlow){
+    const web3=await import("https://esm.sh/@solana/web3.js@1.98.4?bundle");
+    const message=web3.TransactionMessage.decompile(trade.tx.message);
+    message.instructions.push(new web3.TransactionInstruction({
+      programId:new web3.PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),keys:[],data:new TextEncoder().encode(quote.memo)
+    }));
+    tx=new web3.VersionedTransaction(message.compileToV0Message());
+    await engine.simulate({...trade,tx});
+    if(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer())throw Error("SHOP_WALLET_MISMATCH");
+    if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
+    itemFlow.beforeApproval();
+  }
+  const receipt=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+  const signature=typeof receipt==="string"?receipt:receipt?.signature;
+  if(!signature)throw Error("Phantom did not return the purchase transaction.");
+  return {quoteId:quote.quoteId,signature};
+}
 async function buyShopToken(item,auth){
   const buyer=auth.getUser()?.id;
   const client=auth.getClient();
@@ -772,38 +803,22 @@ async function buyShopToken(item,auth){
   let payment=pendingShopPayments.get(paymentKey);
   if(!payment)try{payment=JSON.parse(sessionStorage.getItem(recoveryKey)||"null");}catch{}
   if(!payment){
-    const phantom=window.phantom?.solana||window.solana;
-    if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)throw Error("Connect Phantom to purchase "+item.currency+".");
-    const connection=await phantom.connect();
-    const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
-    if(!wallet)throw Error("PHANTOM_WALLET_NOT_CONNECTED");
-
-      const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"token-buy"});
-      const expectedMemo=raidStone?"VHOUSE:RAID-STONE:"+quote.quoteId:"VHOUSE:SHOP:"+item.name+":"+quote.quoteId;
-      if(!quote.quoteId||quote.thing!==item.name||quote.walletAddress!==wallet||quote.usdCents!==Math.round(item.price*100)||quote.memo!==expectedMemo||
-        quote.mint!==shopTokenMints[item.currency]||!/^\d+$/.test(quote.lamports)||BigInt(quote.lamports)<=0n)
-        throw Error("SHOP_QUOTE_FAILED");
-      const [{createPumpTradeModule},web3]=await Promise.all([
-        import("./assets/vhouse-pump-trade.js"),import("https://esm.sh/@solana/web3.js@1.98.4?bundle")
-      ]);
-      const engine=createPumpTradeModule();
-      const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY");
-      const message=web3.TransactionMessage.decompile(trade.tx.message);
-      message.instructions.push(new web3.TransactionInstruction({
-        programId:new web3.PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),keys:[],data:new TextEncoder().encode(quote.memo)
-      }));
-      const tx=new web3.VersionedTransaction(message.compileToV0Message());
-      await engine.simulate({...trade,tx});
-      if(phantom.publicKey?.toBase58()!==wallet||auth.getUser()?.id!==buyer)throw Error("SHOP_WALLET_MISMATCH");
-      if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
-      shopStatus="Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.";renderShop();
-      const receipt=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
-      const signature=typeof receipt==="string"?receipt:receipt?.signature;
-      if(!signature)throw Error("Phantom did not return the purchase transaction.");
-      payment={quoteId:quote.quoteId,signature};
-      pendingShopPayments.set(paymentKey,payment);
-      try{sessionStorage.setItem(recoveryKey,JSON.stringify(payment));}catch{}
-
+    payment=await purchaseCommunityToken(item.currency,item.price,{
+      async quote(wallet){
+        const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"token-buy"});
+        const expectedMemo=raidStone?"VHOUSE:RAID-STONE:"+quote.quoteId:"VHOUSE:SHOP:"+item.name+":"+quote.quoteId;
+        if(!quote.quoteId||quote.thing!==item.name||quote.walletAddress!==wallet||quote.usdCents!==Math.round(item.price*100)||quote.memo!==expectedMemo||
+          quote.mint!==shopTokenMints[item.currency]||!/^\d+$/.test(quote.lamports)||BigInt(quote.lamports)<=0n)
+          throw Error("SHOP_QUOTE_FAILED");
+        return quote;
+      },
+      sameBuyer:()=>auth.getUser()?.id===buyer,
+      beforeApproval:()=>{
+        shopStatus="Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.";renderShop();
+      }
+    });
+    pendingShopPayments.set(paymentKey,payment);
+    try{sessionStorage.setItem(recoveryKey,JSON.stringify(payment));}catch{}
   }
   shopPaymentSignature=payment.signature;
   let unavailable=0;
@@ -1112,28 +1127,6 @@ function closeBoostCard(){
   shopMenuContent.querySelector('.zmb-item[data-index="'+selectedBoost+'"]')?.focus({preventScroll:true});
 }
 
-async function buyAtmToken(atm,usd){
-  const buttons=atm.querySelectorAll(".zatm-amount");
-  for(const button of buttons)button.disabled=true;
-  atm.querySelector(".zatm-error")?.remove();
-  try{
-    const phantom=window.phantom?.solana||window.solana;
-    const connection=await phantom.connect();
-    const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey.toBase58();
-    const price=await window.VHouseMarketData.solPrice();
-    const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
-    const trade=await createPumpTradeModule().quote(shopTokenMints[atm.dataset.purchaseToken],wallet,String(Math.floor(usd*1e9/price)),"BUY");
-    await phantom.signAndSendTransaction(trade.tx,{skipPreflight:false});
-  }catch(error){
-    const message=document.createElement("div");
-    message.className="zatm-error";
-    message.setAttribute("role","alert");
-    message.textContent=error?.message||String(error);
-    atm.append(message);
-  }finally{
-    for(const button of buttons)button.disabled=false;
-  }
-}
 function renderShop(){
   if(activeShop==="ATM"){
     if(shopMenuContent.querySelector(".zatm"))return;
@@ -1203,7 +1196,19 @@ shopMenuContent.addEventListener("click",event=>{
     return;
   }
   if(action==="atm-amount"){
-    void buyAtmToken(button.closest(".zatm"),Number(index));
+    const atm=button.closest(".zatm");
+    const buttons=atm.querySelectorAll(".zatm-amount");
+    for(const control of buttons)control.disabled=true;
+    atm.querySelector(".zatm-error")?.remove();
+    void purchaseCommunityToken(atm.dataset.purchaseToken,Number(index)).catch(error=>{
+      const message=document.createElement("div");
+      message.className="zatm-error";
+      message.setAttribute("role","alert");
+      message.textContent=error?.message||String(error);
+      atm.append(message);
+    }).finally(()=>{
+      for(const control of buttons)control.disabled=false;
+    });
     return;
   }
   if(action==="close-boost"){closeBoostCard();return;}
