@@ -766,7 +766,7 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
   const quote=await itemFlow.quote(wallet);
   const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
   const engine=createPumpTradeModule();
-  const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY",{walletApproval:itemFlow.walletApproval===true,rpcUrls:quote.memo?["https://solana-rpc.publicnode.com","https://rpc.solanatracker.io/public","https://api.mainnet-beta.solana.com"]:undefined});
+  const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY",{walletApproval:itemFlow.walletApproval===true});
   let tx=trade.tx;
   if(quote.memo){
     const web3=await import("https://esm.sh/@solana/web3.js@1.98.4?bundle");
