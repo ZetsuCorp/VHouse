@@ -462,8 +462,9 @@ html, body {
 .zatm-buy:is(:hover,:focus-visible){outline:2px solid #ffdc89;box-shadow:0 0 1.2cqw #ffb82b}
 .zatm-buy:disabled{cursor:wait}
 .zatm-back{position:absolute;top:5%;right:5%;background:#2e2043;color:#ffe2ab;border:1px solid #bc9357;border-radius:.4cqw;padding:.35cqw .8cqw;font:800 clamp(9px,1.4cqw,15px)/1 Arial,sans-serif;cursor:pointer}
-.zatm-amount{position:absolute;top:39.5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.4cqw;white-space:nowrap;font:700 clamp(9px,1.45cqw,15px)/1 Arial,sans-serif;text-shadow:0 1px 3px #000}
-.zatm-amount select{color:#ffe2ab;background:#25172e;border:1px solid #d4ae69;border-radius:.3cqw;font:inherit;padding:.25cqw .45cqw}
+.zatm-amount-heading{position:absolute;left:36%;right:36%;top:35%;height:5%;display:grid;place-items:center;background:#210b18;color:#ffe2ab;text-align:center;font:800 clamp(10px,2.1cqw,23px)/1 Arial,sans-serif;white-space:nowrap}
+.zatm-buy.zatm-amount-choice{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 100%,#78135f,#210a25 75%);border:2px solid #e9ad52;color:#ffe2ab;font:800 clamp(18px,5.4cqw,58px)/1 Georgia,serif;text-shadow:0 0 .5cqw #ff902c;clip-path:polygon(9% 0,91% 0,100% 27%,100% 73%,91% 100%,9% 100%,0 73%,0 27%)}
+.zatm-buy.zatm-amount-choice:hover,.zatm-buy.zatm-amount-choice:focus-visible{background:radial-gradient(ellipse at 50% 100%,#b52887,#321037 75%)}
 .zatm-status{position:absolute;left:10%;right:10%;top:87.3%;text-align:center;color:#fff0ce;font:700 clamp(9px,1.4cqw,15px)/1.1 Arial,sans-serif;text-shadow:0 1px 3px #000}
 </style>
 </head>
@@ -1118,23 +1119,28 @@ function closeBoostCard(){
 }
 
 let atmPurchaseBusy=false;
-function renderAtm(){
-  if(shopMenuContent.querySelector(".zatm"))return;
+function renderAtm(usd){
+  if(usd===undefined&&shopMenuContent.querySelector(".zatm"))return;
+  const selected=[1,5,10,25].includes(usd);
   const disabled=atmPurchaseBusy?" disabled":"";
+  const back='<button type="button" class="zatm-back" data-shop-action="close-atm">← BACK</button>';
   const button=(symbol,label)=>'<button type="button" class="zatm-buy" data-token="'+symbol+'" data-shop-action="atm-buy" data-index="'+symbol+'" aria-label="Buy '+label+'"'+disabled+'></button>';
-  shopMenuContent.innerHTML='<div class="zatm"><button type="button" class="zatm-back" data-shop-action="close-atm">← BACK</button>'+
-    '<div class="zatm-amount"><label for="atmAmount">AMOUNT</label><select id="atmAmount"'+disabled+'><option value="">Select amount</option><option value="5">$5</option><option value="10">$10</option><option value="25">$25</option></select></div>'+
-    '<a class="zatm-buy" data-token="SOL" href="https://app.topperpay.com/" target="_blank" rel="noopener noreferrer" aria-label="Buy SOL with TopperPay"></a>'+
-    button("AWT","AWT")+button("SCRAPS","Scraps")+button("AMALIE","Amalie")+'<div class="zatm-status" role="status"></div></div>';
+  const amountButton=(position,value)=>'<button type="button" class="zatm-buy zatm-amount-choice" data-token="'+position+'" data-shop-action="atm-amount" data-index="'+value+'"'+disabled+'>$'+value+'</button>';
+  const controls=selected
+    ?'<a class="zatm-buy" data-token="SOL" href="https://app.topperpay.com/" target="_blank" rel="noopener noreferrer" aria-label="Buy SOL with TopperPay"></a>'+
+      button("AWT","AWT")+button("SCRAPS","Scraps")+button("AMALIE","Amalie")
+    :'<div class="zatm-amount-heading">SELECT AMOUNT</div>'+amountButton("SOL",1)+amountButton("AWT",5)+amountButton("SCRAPS",10)+amountButton("AMALIE",25);
+  shopMenuContent.innerHTML='<div class="zatm" data-usd="'+(selected?usd:"")+'">'+back+controls+
+    '<div class="zatm-status" role="status">'+(selected?'$'+usd+' · Select token':'')+'</div></div>';
 }
 async function buyAtmToken(symbol){
   const root=shopMenuContent.querySelector(".zatm");
   if(!root||atmPurchaseBusy||!Object.hasOwn(shopTokenMints,symbol))return;
-  const amount=root.querySelector("#atmAmount"),status=root.querySelector(".zatm-status");
-  const usd=Number(amount.value);
-  if(![5,10,25].includes(usd)){amount.focus();status.textContent="Select a purchase amount.";return;}
+  const status=root.querySelector(".zatm-status");
+  const usd=Number(root.dataset.usd);
+  if(![1,5,10,25].includes(usd))return;
   const current=()=>root.isConnected&&!shopMenuOverlay.hidden&&activeShop==="ATM";
-  const setBusy=(view,busy)=>{if(view)for(const control of view.querySelectorAll('button[data-shop-action="atm-buy"],#atmAmount'))control.disabled=busy;};
+  const setBusy=(view,busy)=>{if(view)for(const control of view.querySelectorAll('button[data-shop-action="atm-buy"],button[data-shop-action="atm-amount"]'))control.disabled=busy;};
   const user=window.VHouseAuth?.getUser()?.id,phantom=window.phantom?.solana||window.solana;
   if(!user){status.textContent="Sign in to purchase.";return;}
   if(!phantom?.isPhantom||!phantom?.signAndSendTransaction){status.textContent="Open Phantom to purchase.";return;}
@@ -1239,6 +1245,7 @@ shopMenuContent.addEventListener("click",event=>{
   const action=button.dataset.shopAction;
   const index=button.dataset.index;
   if(action==="close-atm"){closeShopMenu();return;}
+  if(action==="atm-amount"&&activeShop==="ATM"){if(!atmPurchaseBusy&&[1,5,10,25].includes(Number(index)))renderAtm(Number(index));return;}
   if(action==="atm-buy"&&activeShop==="ATM"){void buyAtmToken(index);return;}
   if(action==="close-boost"){closeBoostCard();return;}
   shopStatus="";
