@@ -148,9 +148,14 @@ html, body {
   position:absolute;left:4.125%;top:19.3%;width:91.75%;height:67%;
   overflow:hidden;min-width:0;min-height:0;
 }
-.shop-menu-window:has(.zatm) .shop-menu-frame{visibility:hidden}
-.shop-menu-window:has(.zatm) .shop-menu-content{inset:0;width:100%;height:100%;display:grid;place-items:center}
-.zatm{width:100%;height:100%;background:url("assets/vhouse-atm.webp") center/contain no-repeat}
+.shop-menu-window:has(.zatm) .shop-menu-content{display:grid;place-items:center;container-type:size}
+.zatm{position:relative;width:min(100cqw,calc(100cqh * 1672 / 941));aspect-ratio:1672/941;background:url("assets/vhouse-atm.webp") center/100% 100% no-repeat;overflow:hidden}
+.zatm-token{position:absolute;width:34.6%;height:19.4%;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.zatm-token[data-token="SOL"]{left:13.3%;top:43.9%}
+.zatm-token[data-token="AWT"]{left:52%;top:43.9%}
+.zatm-token[data-token="SCRAPS"]{left:13.3%;top:66.9%}
+.zatm-token[data-token="AMALIE"]{left:52%;top:66.9%}
+.zatm-token:is(:hover,:focus-visible){outline:2px solid #ffdc89;box-shadow:0 0 8px #ffb82b}
 .zshop{font-family:Arial,sans-serif;color:#f7ead4;width:100%;height:100%;
   display:flex;flex-direction:column;border:1px solid #bc9357;border-radius:.65cqw;
   background:linear-gradient(135deg,#292135,#141423);overflow:hidden}
@@ -1106,7 +1111,11 @@ function closeBoostCard(){
 
 function renderShop(){
   if(activeShop==="ATM"){
-    shopMenuContent.innerHTML='<div class="zatm" role="img" aria-label="ATM"></div>';
+    shopMenuContent.innerHTML='<div class="zatm" role="group" aria-label="ATM">'+
+      '<button type="button" class="zatm-token" data-token="SOL" aria-label="SOL"></button>'+
+      '<button type="button" class="zatm-token" data-token="AWT" aria-label="AWT"></button>'+
+      '<button type="button" class="zatm-token" data-token="SCRAPS" aria-label="Scraps"></button>'+
+      '<button type="button" class="zatm-token" data-token="AMALIE" aria-label="Amalie"></button></div>';
     shopMenuWindow.setAttribute("aria-label","ATM");
     return;
   }
