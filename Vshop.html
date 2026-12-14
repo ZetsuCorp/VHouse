@@ -766,7 +766,7 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
   const quote=await itemFlow.quote(wallet);
   const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
   const engine=createPumpTradeModule();
-  const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY");
+  const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY",{walletApproval:itemFlow.walletApproval===true});
   let tx=trade.tx;
   if(quote.memo){
     const web3=await import("https://esm.sh/@solana/web3.js@1.98.4?bundle");
@@ -779,6 +779,7 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
     if(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer())throw Error("SHOP_WALLET_MISMATCH");
     if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
   }
+  if(itemFlow.walletApproval&&(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer()))throw Error("SHOP_WALLET_MISMATCH");
   itemFlow.beforeApproval();
   const receipt=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
   const signature=typeof receipt==="string"?receipt:receipt?.signature;
@@ -797,7 +798,13 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
   }
   if(tokenOnly){
     return purchaseCommunityToken(item.currency,item.price,{
-      quote:wallet=>request({action:"quote",walletAddress:wallet,paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100)}),
+      walletApproval:true,
+      async quote(wallet){
+        const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100)});
+        if(quote.walletAddress!==wallet||quote.mint!==shopTokenMints[item.currency]||quote.usdCents!==Math.round(item.price*100)||!/^\d+$/.test(quote.lamports)||BigInt(quote.lamports)<=0n)throw Error("ATM_QUOTE_FAILED");
+        return quote;
+      },
+      sameBuyer:()=>auth.getUser()?.id===buyer,
       beforeApproval:()=>report("Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.")
     });
   }
