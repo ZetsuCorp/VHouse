@@ -404,7 +404,7 @@ function choose(i){if(!assets[i])return;selected=i;renderList();renderDetail();v
 // Trade controls and SDK loading are independent of the selected chart.
 let tradeAsset=null,tradeMode="BUY",tradeGeneration=0,tradeRevision=0,tradeQuoteData=null,tradeBusy=false,tradeReturnFocus=null,tradeTimer=null,tradeBalances=null,tradeBalanceRevision=0,tradeWalletAddress=null,tradeModule=null;
 const raidStonePurchase=new URLSearchParams(location.search).get("shopItem")==="raid-stone";
-let raidStoneQuote=null;
+let raidStoneQuote=null,raidStoneReceipt=null;
 async function raidStoneRequest(body){
  const auth=window.VHouseAuth;
  await auth.ready;
@@ -415,20 +415,20 @@ async function raidStoneRequest(body){
  return data;
 }
 async function confirmRaidStone(quoteId,signature){
- // Same submitted-receipt polling flow used for Journey and existing Shop purchases.
  let unavailable=0;
- while(true){
+ for(let attempt=0;attempt<12;attempt++){
   tradeReceipt(signature,"AWT purchase submitted. Checking blockchain confirmation.");
   try{
    const data=await raidStoneRequest({action:"verify",quoteId,signature});
-   if(data?.verified===true)return data;
+   if(data?.verified===true)return true;
    unavailable=0;
   }catch(error){
    if(!["SHOP_RECEIPT_RPC_UNAVAILABLE","SOLANA_RPC_UNAVAILABLE","Failed to send a request to the Edge Function","Failed to fetch"].includes(error?.message))throw error;
    unavailable++;
   }
-  await new Promise(resolve=>setTimeout(resolve,unavailable?Math.min(10000,1800+unavailable*1000):1800));
+  if(attempt<11)await new Promise(resolve=>setTimeout(resolve,unavailable?Math.min(10000,3000+unavailable*1000):3000));
  }
+ return false;
 }
 function getMarketTradePhantom(){const p=window.phantom?.solana||window.solana;return p?.isPhantom?p:null}
 function currentTradeAddress(){const p=getMarketTradePhantom();return p?.isConnected&&p.publicKey?p.publicKey.toBase58():null}
@@ -593,7 +593,8 @@ function syncTradeWallet(){
  $("tradeWallet").textContent=address?"Phantom · "+address:"Phantom";
  $("tradeConnect").hidden=!!address;$("tradeConnect").disabled=tradeBusy;
  if(tradeQuoteData&&tradeQuoteData.user!==address)clearTradeQuote();
- $("tradeSubmit").disabled=tradeBusy||!tradeQuoteData||!address;
+ $("tradeSubmit").disabled=tradeBusy||(!(raidStonePurchase&&raidStoneReceipt)&&(!tradeQuoteData||!address));
+ if(raidStonePurchase&&raidStoneReceipt)$("tradeSubmit").textContent="CHECK CONFIRMATION";
  setTradeBalance();
 }
 function lockTrade(busy){tradeBusy=busy;$("tradeAmount").disabled=busy||raidStonePurchase;$("closeTrade").disabled=busy;syncTradeWallet()}
@@ -601,7 +602,7 @@ function tradeCurrent(generation,revision,user){return generation===tradeGenerat
 async function refreshTradeBalance(){
  const a=tradeAsset,user=currentTradeAddress(),generation=tradeGeneration,balanceRevision=++tradeBalanceRevision;
  tradeBalances=null;setTradeBalance();
- if(!a||a.native||!user)return;
+ if(!a||a.native||!user||raidStonePurchase)return;
  try{
   const sdk=await pumpTradeModule(),data=await sdk.balances(a.mint,user);
   if(generation!==tradeGeneration||balanceRevision!==tradeBalanceRevision||user!==currentTradeAddress())return;
@@ -653,7 +654,7 @@ function openTrade(i,mode){
 }
 function scheduleTradeQuote(){
  clearTradeQuote();
- if(tradeBusy||!tradeAsset||tradeAsset.native||$("tradeLayer").hidden)return;
+ if(tradeBusy||!tradeAsset||tradeAsset.native||$("tradeLayer").hidden||(raidStonePurchase&&raidStoneReceipt))return;
  const value=$("tradeAmount").value.trim();if(!value&&!raidStonePurchase){tradeMessage("");return}
  const user=currentTradeAddress();if(!user){tradeMessage("Connect Phantom to trade.");return}
  let amount;try{amount=raidStonePurchase?null:tradeUnits(value,tradeInputDecimals())}catch(e){tradeMessage(e.message);return}
@@ -686,7 +687,7 @@ async function requestTradeQuote({generation,revision,user,amount}){
   $("tradeNetworkFee").textContent=displayTradeUnits(q.networkFee,9)+" SOL";
   $("tradeLimit").textContent=displayTradeUnits(q.limit,9)+" SOL";
   tradeMessage("");syncTradeWallet();
-  tradeTimer=setTimeout(()=>{if(tradeCurrent(generation,revision,user)&&!tradeBusy)scheduleTradeQuote()},15000);
+  if(!raidStonePurchase)tradeTimer=setTimeout(()=>{if(tradeCurrent(generation,revision,user)&&!tradeBusy)scheduleTradeQuote()},15000);
  }catch(e){if(tradeCurrent(generation,revision,user)){clearTradeQuote();tradeMessage(e?.message||"Pump.fun quote unavailable.")}}
 }
 async function confirmTradeSignature(signature){
@@ -702,7 +703,21 @@ async function confirmTradeSignature(signature){
  return "unverified";
 }
 async function submitTrade(){
- if(tradeBusy||!tradeQuoteData)return;
+ if(tradeBusy)return;
+ if(raidStonePurchase&&raidStoneReceipt){
+  lockTrade(true);
+  try{
+   const {quoteId,signature}=raidStoneReceipt;
+   if(await confirmRaidStone(quoteId,signature)){raidStoneReceipt=null;tradeReceipt(signature,"Raid Stone granted");location.href="./Vshop.html";}
+   else tradeReceipt(signature,"Confirmation pending. Check confirmation again.");
+  }catch(e){
+   const signature=raidStoneReceipt?.signature;
+   if(e?.message==="SHOP_PAYMENT_FAILED_ONCHAIN"){raidStoneReceipt=null;$("tradeSubmit").textContent="BUY AWT";tradeMessage("Transaction failed. No Raid Stone granted.");}
+   else if(signature)tradeReceipt(signature,e?.message||"Check transaction status before retrying.");
+  }finally{lockTrade(false);if(!raidStoneReceipt)scheduleTradeQuote();}
+  return;
+ }
+ if(!tradeQuoteData)return;
  const quote=tradeQuoteData,p=getMarketTradePhantom();
  if(!tradeCurrent(quote.generation,quote.revision,quote.user)||Date.now()-quote.at>20000){scheduleTradeQuote();return}
  clearTimeout(tradeTimer);lockTrade(true);let signature=null,confirmed=false;
@@ -718,19 +733,23 @@ async function submitTrade(){
   if(typeof signature!=="string"||!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature)){signature=null;throw Error("No transaction signature returned. Check Phantom activity before retrying.")}
   tradeReceipt(signature,"Submitted");
   if(raidStonePurchase){
-   await confirmRaidStone(quote.raidStoneQuoteId,signature);
-   confirmed=true;
-   tradeReceipt(signature,"Raid Stone granted");
-   location.href="./Vshop.html";
+   raidStoneReceipt={quoteId:quote.raidStoneQuoteId,signature};
+   if(await confirmRaidStone(quote.raidStoneQuoteId,signature)){
+    raidStoneReceipt=null;confirmed=true;tradeReceipt(signature,"Raid Stone granted");location.href="./Vshop.html";
+   }else tradeReceipt(signature,"Confirmation pending. Check confirmation again.");
    return;
   }
   const status=await confirmTradeSignature(signature);
   confirmed=status==="confirmed";tradeReceipt(signature,confirmed?"Swap confirmed":status==="failed"?"Transaction failed":"Confirmation unverified. Check Solscan before retrying.");
   if(confirmed)void refreshMarket();
- }catch(e){if(signature)tradeReceipt(signature,raidStonePurchase?(e?.message||"Check transaction status before retrying"):"Check transaction status before retrying");else tradeMessage(e?.message||"Transaction not completed.")}
+ }catch(e){
+  if(raidStonePurchase&&e?.message==="SHOP_PAYMENT_FAILED_ONCHAIN"){raidStoneReceipt=null;$("tradeSubmit").textContent="BUY AWT";}
+  if(signature)tradeReceipt(signature,raidStonePurchase?(e?.message||"Check transaction status before retrying"):"Check transaction status before retrying");else tradeMessage(e?.message||"Transaction not completed.");
+ }
  finally{
   clearTradeQuote();$("tradeAmount").value="";lockTrade(false);
-  if(confirmed||signature)void refreshTradeBalance();
+  if(!raidStonePurchase&&(confirmed||signature))void refreshTradeBalance();
+  if(raidStonePurchase&&!confirmed&&!raidStoneReceipt)scheduleTradeQuote();
  }
 }
 function initMarketTradeControls(){
@@ -785,7 +804,7 @@ $("features").addEventListener("touchend",e=>{const distance=e.changedTouches[0]
 renderSpotlight();renderList();renderDetail();
 const initialChart=marketData.cachedChart(assets[selected],period);
 if(initialChart)renderChart(initialChart.rows);
-void refreshMarket();
+if(!raidStonePurchase)void refreshMarket();
 let marketRefreshTimer;
 function scheduleMarketRefresh(delay=refreshMs){
  clearInterval(marketRefreshTimer);

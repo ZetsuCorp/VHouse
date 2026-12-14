@@ -413,7 +413,7 @@ async function readLifetimeEarnings(client,playerId){
 /* Global game Presence for the market ticker; independent of room NPCs. */
 (()=>{
  "use strict";
- if(!document.querySelector('script[src$="vhouse-entry.js"]'))return;
+ if(!document.querySelector('script[src$="vhouse-entry.js"]')&& !/\/Vshop\.html$/i.test(location.pathname))return;
  const auth=window.VHouseAuth;
  let room=null,client=null,id=null,players=null;
  const publish=next=>{players=next;window.dispatchEvent(new Event("vhouse:presence-updated"));};

@@ -50,6 +50,25 @@ async function rpcRead<T>(read:(chain:Connection)=>Promise<T>):Promise<T>{
  }
  throw Error("SOLANA_RPC_UNAVAILABLE");
 }
+async function raidStoneSolPrice() {
+  const providers=[
+    {url:"https://api.coinbase.com/v2/prices/SOL-USD/spot",read:(o:any)=>o?.data?.amount},
+    {url:"https://api.kraken.com/0/public/Ticker?pair=SOLUSD",
+      read:(o:any)=>(Object.values(o?.result||{})[0] as any)?.c?.[0]},
+    {url:"https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd",
+      read:(o:any)=>o?.solana?.usd},
+  ];
+  for(const provider of providers) {
+    try{
+      const r=await fetch(provider.url,{headers:{accept:"application/json"},
+        cache:"no-store",signal:AbortSignal.timeout(6000)});
+      if(!r.ok)continue;
+      const p=Number(provider.read(await r.json()));
+      if(Number.isFinite(p)&&p>0)return p;
+    }catch(error){console.warn("[shop-awt] SOL quote provider:",String(error));}
+  }
+  throw Error("CRYPTO_MARKET_UNAVAILABLE");
+}
 async function readReceipt(signature:string,parsed=false):Promise<any>{
  let reachable=false;
  for(const url of rpcUrls){
@@ -196,15 +215,12 @@ Deno.serve(async(req)=>{
   if(body.walletAddress!==account.wallet_address)throw Error("SHOP_WALLET_MISMATCH");
   const owner=new PublicKey(account.wallet_address);
   if(thing==="Lucky Stone"&&body.paymentFlow==="dex"){
-   const {market,sol}=await getShopMarket();
-   await market.refresh();
-   const amount=unitsForUsdCents(300n,market.displayPrice(sol),9);
+   const amount=unitsForUsdCents(300n,await raidStoneSolPrice(),9);
    if(amount<=0n||amount>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
    const {data:q,error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:crypto.randomUUID(),p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:300,p_amount:amount.toString(),p_decimals:9,p_tx:null,p_height:null});
    if(error)throw Error(error.message);
    return reply({quoteId:q.id,thing:q.thing,usdCents:300,amountAtomic:q.amount_atomic,decimals:9,mint:MINT.toBase58(),walletAddress:q.wallet_address});
   }
-  if(thing==="Lucky Stone")return reply({error:"Refresh VHouse to buy AWT for Raid Stones."},409);
   const mintInfo=await rpcRead(c=>c.getAccountInfo(MINT,"confirmed"));
   const program=mintInfo?.owner;
   if(!program||(!program.equals(TOKEN_PROGRAM_ID)&&!program.equals(TOKEN_2022_PROGRAM_ID)))throw Error("AWT_MINT_UNAVAILABLE");
