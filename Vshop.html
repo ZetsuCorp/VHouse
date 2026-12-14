@@ -148,6 +148,9 @@ html, body {
   position:absolute;left:4.125%;top:19.3%;width:91.75%;height:67%;
   overflow:hidden;min-width:0;min-height:0;
 }
+.shop-menu-window:has(.zatm) .shop-menu-frame{visibility:hidden}
+.shop-menu-window:has(.zatm) .shop-menu-content{inset:0;width:100%;height:100%;display:grid;place-items:center}
+.zatm{width:100%;height:100%;background:url("assets/vhouse-atm.webp") center/contain no-repeat}
 .zshop{font-family:Arial,sans-serif;color:#f7ead4;width:100%;height:100%;
   display:flex;flex-direction:column;border:1px solid #bc9357;border-radius:.65cqw;
   background:linear-gradient(135deg,#292135,#141423);overflow:hidden}
@@ -511,7 +514,7 @@ html, body {
       <button type="button" class="vhouse-btn map-hotspot shop-hotspot hotspot-journey-service"
         data-menu="Journey Service" data-label="Journey Service" aria-label="Journey Service"></button>
       <button type="button" id="shopAtmButton" class="vhouse-btn map-hotspot shop-hotspot hotspot-atm"
-        data-label="ATM" aria-label="ATM"></button>
+        data-menu="ATM" data-label="ATM" aria-label="ATM"></button>
       <a href="./EggBreeder.html" class="vhouse-btn map-hotspot shop-hotspot hotspot-trade-scraps"
         data-label="Dragon Egg Breeder" aria-label="Open Dragon Egg Breeder">
         <span class="shop-open" aria-hidden="true">OPEN →</span>
@@ -1102,6 +1105,11 @@ function closeBoostCard(){
 }
 
 function renderShop(){
+  if(activeShop==="ATM"){
+    shopMenuContent.innerHTML='<div class="zatm" role="img" aria-label="ATM"></div>';
+    shopMenuWindow.setAttribute("aria-label","ATM");
+    return;
+  }
   let body,footer="",title=activeShop.toUpperCase();
   if(activeShop==="Mission Boosts"){
     body=renderBoostBody();
