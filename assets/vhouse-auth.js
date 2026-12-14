@@ -16,18 +16,21 @@
   }
   function saveStartupData(data){
     if(data?.playerId!==currentUser?.id)return;
+    startupData=data;
     try{sessionStorage.setItem(STARTUP_DATA_KEY,JSON.stringify(data));}
     catch(error){console.warn("VHouse startup handoff unavailable:",error);}
   }
   function readStartupData(){
-    if(!/\/index\.html$/i.test(location.pathname))return;
     try{
-      const raw=sessionStorage.getItem(STARTUP_DATA_KEY);
-      sessionStorage.removeItem(STARTUP_DATA_KEY);
-      const data=JSON.parse(raw||"null");
-      if(currentUser&&data?.playerId===currentUser.id)startupData=data;
+      const data=JSON.parse(sessionStorage.getItem(STARTUP_DATA_KEY)||"null");
+      startupData=currentUser&&data?.playerId===currentUser.id?data:null;
     }catch(error){console.warn("VHouse startup handoff unavailable:",error);}
   }
+  function updateStartupData(patch){
+    const data=getStartupData();
+    if(data)saveStartupData({...data,...patch});
+  }
+  window.addEventListener("pageshow",event=>{if(event.persisted)readStartupData();});
   function readLoginRecord(key) {
     try { return JSON.parse(localStorage.getItem(key) || "null"); }
     catch { return null; }
@@ -109,8 +112,9 @@
     if(error && !/session missing/i.test(error.message||""))console.warn("[VHouse Auth]",error.message);
     currentUser=data?.user||null;
     finishLogin(currentUser);
+    readStartupData();
     notify();
-    if(currentUser)try{await syncProfile(currentUser)}catch(e){console.error("[VHouse Profile]",e)}
+    if(currentUser&&!getStartupData())try{await syncProfile(currentUser)}catch(e){console.error("[VHouse Profile]",e)}
     return currentUser;
   }
   const ready=(async()=>{
@@ -122,16 +126,15 @@
     client.auth.onAuthStateChange((event,session)=>{
       if(event==="SIGNED_OUT"){clearLoginRecord();startupData=null;try{sessionStorage.removeItem(STARTUP_DATA_KEY);}catch{}}
       currentUser=session?.user||null;
-      if(startupData&&startupData.playerId!==currentUser?.id)startupData=null;
+      if(startupData?.playerId!==currentUser?.id)readStartupData();
       finishLogin(currentUser);
       notify();
-      if(currentUser&&(event==="SIGNED_IN"||event==="USER_UPDATED")){
+      if(currentUser&&(event==="USER_UPDATED"||(event==="SIGNED_IN"&&!getStartupData()))){
         const u=currentUser;
         setTimeout(()=>void syncProfile(u).catch(e=>console.error("[VHouse Profile]",e)),0);
       }
     });
     await refresh();
-    readStartupData();
   })();
   ready.catch(e=>console.error("[VHouse Auth]",e.message));
   async function restoreSession(){
@@ -240,7 +243,9 @@ async function readLifetimeEarnings(client,playerId){
     return sum+25*Number(bags?.SCRAP||0)+10*Number(bags?.CRYPTO||0);
   },0);
   const raidCents=results.reduce((sum,row)=>raidIds.has(row.raid_id)?sum+Math.round(Number(row.total_earned||0)*100):sum,0);
-  return (journeyCents+raidCents)/100;
+  const total=(journeyCents+raidCents)/100;
+  if(currentUser?.id===playerId)updateStartupData({lifetimeEarnings:total});
+  return total;
 }
 
   async function readEggSummary(){
@@ -254,6 +259,7 @@ async function readLifetimeEarnings(client,playerId){
     }
     if(data?.error)throw Error(data.error);
     if(currentUser?.id!==user.id)throw Error("Player changed.");
+    updateStartupData({eggSummary:data});
     return data;
   }
   // Load account-specific game data after Supabase restores the login session.
@@ -363,7 +369,9 @@ async function readLifetimeEarnings(client,playerId){
         console.error("VHouse verification log unavailable:",error);
       }
     }
-    return currentUser?.id===playerId?data:null;
+    if(currentUser?.id!==playerId)return null;
+    updateStartupData(data);
+    return data;
   }
   async function syncActiveVCard(card){
     await ready;
@@ -390,6 +398,8 @@ async function readLifetimeEarnings(client,playerId){
     if(!data||data.active_vcard_id!==String(card.id))
       throw Error("The VCard assignment was not saved.");
     if(currentUser?.id!==id)throw Error("VHouse account changed during assignment.");
+    const cached=getStartupData();
+    if(cached?.account)updateStartupData({account:{...cached.account,active_vcard_id:data.active_vcard_id,active_vcard_snapshot:snapshot,avatar_url:card.image||null}});
     return data;
   }
   async function signOut(){
@@ -402,7 +412,7 @@ async function readLifetimeEarnings(client,playerId){
     ready,restoreSession,signIn,signOut,syncActiveVCard,
     getUser:()=>currentUser,getLoginIdentity,loadPlayerData,
     preloadPlayerData:()=>loadPlayerData({preload:true}),
-    getStartupData,saveStartupData,readEggSummary,
+    getStartupData,saveStartupData,updateStartupData,readEggSummary,
     readLifetimeEarnings:()=>readLifetimeEarnings(client,currentUser.id),
     getClient:()=>client,
     subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)}

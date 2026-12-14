@@ -177,6 +177,10 @@ function mount(host){
         .eq("id",user.id).maybeSingle();
       if(account.error)throw account.error;
       if(ticket!==cashRequest||auth.getUser()?.id!==user.id)return;
+      if(!preloaded?.account&&account.data){
+        const cached=auth.getStartupData();
+        if(cached?.account)auth.updateStartupData({account:{...cached.account,...account.data}});
+      }
       const cash=Number(account.data?.igm_balance??0);
       if(!Number.isFinite(cash))throw Error("Invalid VCard Cash balance.");
       cashAmount.textContent=numberText(cash)+" IGM";
@@ -266,8 +270,8 @@ function mount(host){
   store?.subscribe(update);
   window.VHouseAuth?.subscribe(updateLogin);
   if(showCash){
-    window.addEventListener("vhouse:cash-updated",()=>{void refreshCash();});
-    window.addEventListener("pageshow",event=>{if(event.persisted)void refreshCash();});
+    window.addEventListener("vhouse:cash-updated",event=>{void refreshCash({startup:event.detail?.useGameData===true});});
+    window.addEventListener("pageshow",event=>{if(event.persisted)void refreshCash({startup:true});});
   }
   window.VHouseAuth?.ready.then(updateLogin).catch(e=>console.warn("Placeholder login unavailable:",e));
   updateLogin();update();

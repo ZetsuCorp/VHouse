@@ -70,7 +70,9 @@ async function loadForPlayer(options={}){
   activeSnapshot=snapshot?.id===assigned&&snapshot.external?copy(snapshot):null;
   if(!getActive())activeId=null;
   loadedPlayerId=id;
-  journeyStates=new Map((data.vcardStates||statusResponse?.data||[]).map(row=>[
+  const stateRows=data.vcardStates||statusResponse?.data||[];
+  service.updateStartupData({vcardRows:rows||[],vcardStates:stateRows});
+  journeyStates=new Map(stateRows.map(row=>[
     key(row.card_id),{
       status:row.status,missionId:row.mission_id,stageId:row.stage_id,activity:row.activity
     }

@@ -617,31 +617,38 @@ async function loadShopPlayer(){
   try{
     const auth=window.VHouseAuth;
     await auth.ready;
-    const player=await auth.loadPlayerData();
+    const player=auth.getStartupData();
+    const user=auth.getUser();
     if(readId!==shopReadId)return;
-    if(!player){
+    if(!user){
       shopStatus="Sign in to view your inventory and buy items.";
       return;
     }
-    shopPlayerId=player.playerId;
-    shopCash=Number(player.account?.igm_balance);
-    if(!Number.isFinite(shopCash)||shopCash<0)throw Error("Invalid VCARD CASH balance.");
-    for(const item of player.inventory){
-      if(item.type==="Item"&&purchasedItemNames.has(item.thing)){
-        shopInventory.set(item.thing,Number(item.quantity)||0);
-      }
-    }
-    const [journeyResult,raidResult]=await Promise.all([
-      auth.getClient().from("vhouse_journey_records")
-        .select("card_id,snapshot").eq("player_id",player.playerId)
-        .eq("status","ON_JOURNEY"),
-      auth.getClient().from("vhouse_raid_records")
-        .select("card_snapshot").eq("player_id",player.playerId)
-        .in("status",["ACTIVE","RESULTS_READY"]).limit(1).maybeSingle()
+    const client=auth.getClient();
+    const menu=activeShop;
+    // Only read the current item quantities and activity for the selected menu.
+    const names=menu==="Mission Boosts"?boosts.map(item=>item.name):services.map(item=>item.name);
+    const [accountResult,itemResult,journeyResult,raidResult]=await Promise.all([
+      player?.account?{data:player.account,error:null}:client.from("vhouse_accounts")
+        .select("igm_balance,reward_bags_total").eq("id",user.id).maybeSingle(),
+      client.from("vhouse_player_inventory").select("thing,type,quantity,state,updated_at")
+        .eq("player_id",user.id).eq("type","Item").in("thing",names),
+      menu==="Journey Service"?client.from("vhouse_journey_records")
+        .select("card_id,snapshot").eq("player_id",user.id).eq("status","ON_JOURNEY"):{data:[],error:null},
+      menu==="Mission Boosts"?client.from("vhouse_raid_records")
+        .select("card_snapshot").eq("player_id",user.id)
+        .in("status",["ACTIVE","RESULTS_READY"]).limit(1).maybeSingle():{data:null,error:null}
     ]);
-    if(journeyResult.error)throw journeyResult.error;
-    if(raidResult.error)throw raidResult.error;
-    if(readId!==shopReadId||auth.getUser()?.id!==player.playerId)return;
+    for(const result of [accountResult,itemResult,journeyResult,raidResult])if(result.error)throw result.error;
+    if(readId!==shopReadId||auth.getUser()?.id!==user.id)return;
+    shopPlayerId=user.id;
+    shopCash=Number(accountResult.data?.igm_balance);
+    if(!Number.isFinite(shopCash)||shopCash<0)throw Error("Invalid VCARD CASH balance.");
+    for(const item of itemResult.data||[])shopInventory.set(item.thing,Number(item.quantity)||0);
+    if(player){
+      const inventory=(player.inventory||[]).filter(item=>item.type!=="Item"||!names.includes(item.thing));
+      auth.updateStartupData({inventory:[...inventory,...(itemResult.data||[])]});
+    }
     shopActiveJourneys=(journeyResult.data||[]).map(journey=>({
       id:journey.card_id,name:journey.snapshot?.card?.name||"VCard"
     }));
@@ -786,7 +793,14 @@ async function buyShopItem(item){
     shopCash=balance;
     shopInventory.set(item.name,quantity);
     shopStatus=(item.label||item.name)+" purchased.";
-    window.dispatchEvent(new Event("vhouse:cash-updated"));
+    const cached=auth.getStartupData();
+    if(cached?.account){
+      const inventory=(cached.inventory||[]).filter(row=>row.type!=="Item"||row.thing!==item.name);
+      const previous=(cached.inventory||[]).find(row=>row.type==="Item"&&row.thing===item.name);
+      if(quantity>0)inventory.push({...previous,thing:item.name,type:"Item",quantity});
+      auth.updateStartupData({account:{...cached.account,igm_balance:balance},inventory});
+    }
+    window.dispatchEvent(new CustomEvent("vhouse:cash-updated",{detail:{useGameData:true}}));
     window.dispatchEvent(new Event("vhouse:inventory-updated"));
   }catch(error){
     console.error("Shop purchase:",error);
@@ -941,7 +955,6 @@ async function recallShopJourneys(all){
     shopStatus=data.recalledCount+" VCard"+(data.recalledCount===1?"":"s")+" recalled. Results ready.";
     recordRecallVisual(visual,Number(data.recalledCount)||0);
     window.dispatchEvent(new Event("vhouse:inventory-updated"));
-    window.dispatchEvent(new Event("vhouse:cash-updated"));
     shopBusy=false;
     await loadShopPlayer();
   }catch(error){
@@ -1123,14 +1136,7 @@ document.querySelectorAll(".shop-hotspot[data-menu]").forEach(button=>{
     }
   });
 });
-window.VHouseAuth?.subscribe(()=>{
-  ++shopReadId;
-  shopCash=null;shopInventory=new Map();shopReservedStones=0;shopPlayerId=null;shopActiveJourneys=[];
-  if(!shopMenuOverlay.hidden&&activeShop!=="Trade Scraps")void loadShopPlayer();
-});
-window.addEventListener("pageshow",()=>{
-  if(!shopMenuOverlay.hidden&&activeShop!=="Trade Scraps")void loadShopPlayer();
-});
+
 function closeShopMenu(){
   if(shopMenuOverlay.hidden)return;
   resetBoostCard();
@@ -1152,6 +1158,15 @@ document.addEventListener("keydown",event=>{
 </script>
 <script src="assets/vhouse-public-config.js"></script>
 <script src="assets/vhouse-auth.js"></script>
+<script>
+window.VHouseAuth?.subscribe(user=>{
+  if(!shopPlayerId||user?.id===shopPlayerId)return;
+  ++shopReadId;
+  shopCash=null;shopInventory=new Map();shopReservedStones=0;shopPlayerId=null;shopActiveJourneys=[];
+  shopLoading=false;
+  if(!shopMenuOverlay.hidden)renderShop();
+});
+</script>
 <script src="assets/vhouse-cards.js"></script>
 <script src="assets/vhouse-player.js"></script>
 <script src="assets/vhouse-info.js"></script>
@@ -1201,7 +1216,7 @@ document.addEventListener("keydown",event=>{
  new MutationObserver(place).observe(hud,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
  render();place();void refresh();
  setInterval(()=>{if(!document.hidden)void refresh()},api.refreshMs);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});
+
 })();
 </script>
 
