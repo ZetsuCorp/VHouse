@@ -16,9 +16,9 @@ const SOL="So11111111111111111111111111111111111111112";
 const PUMP="6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const AMM="pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
 const allowed=new Set(["ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump","BGf97TZtX7SezpJs21B3DchsonwHvw8DiekDALXLpump","rdWAk8U5Zx3L5TjLtL7sb3XhEPmXhqcMLxVBDi3pump"]);
-async function withConnection(web3,fn,rpcUrls=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){
+async function withConnection(web3,fn){
  let last;
- for(const url of rpcUrls){
+ for(const url of ["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){
   try{return await fn(new web3.Connection(url,{commitment:"confirmed",disableRetryOnRateLimit:true}))}
   catch(e){last=e;if(!/fetch|network|429|403|502|503|504|timeout|failed to get/i.test(String(e?.message)))throw e}
  }
@@ -112,10 +112,10 @@ async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side,
  if(BigInt(sol)<BigInt(fee.value)+(buying?limit:0n))throw Error("Insufficient SOL for network fee.");
  return {tx,connection,lastValidBlockHeight,route,expected:expected.toString(),limit:limit.toString(),networkFee:String(fee.value),tradeFee,sol,token};
 }
-async function quote(mint,wallet,rawAmount,side,{walletApproval=false,rpcUrls}={}){
+async function quote(mint,wallet,rawAmount,side,{walletApproval=false}={}){
  walletApproval=walletApproval===true&&side==="BUY";
  const [web3,bn,spl,pump,amm]=await sdk();
- return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet,walletApproval),rawAmount,side,walletApproval}),rpcUrls);
+ return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet,walletApproval),rawAmount,side,walletApproval}));
 }
 async function simulate(result){
  const response=await result.connection.simulateTransaction(result.tx,{sigVerify:false,replaceRecentBlockhash:true,commitment:"confirmed"});
