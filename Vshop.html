@@ -629,6 +629,7 @@ let shopReservedStones=0;
 let shopReadId=0, shopPlayerId=null;
 let shopActiveJourneys=[];
 let shopEntryLoad=null;
+let shopMarket,shopTradeModule;
 const shopSafe=value=>String(value??"").replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
@@ -760,12 +761,11 @@ function shopReceivedText(item){
 async function purchaseCommunityToken(currency,usd,itemFlow){
   const phantom=window.phantom?.solana||window.solana;
   if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)throw Error("Connect Phantom to purchase "+currency+".");
-  const connection=await phantom.connect();
-  const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
+  const wallet=phantom.isConnected&&phantom.publicKey?phantom.publicKey.toBase58():(await phantom.connect())?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
   if(!wallet)throw Error("PHANTOM_WALLET_NOT_CONNECTED");
   const quote=await itemFlow.quote(wallet);
-  const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
-  const engine=createPumpTradeModule();
+  if(!shopTradeModule)shopTradeModule=import("./assets/vhouse-pump-trade.js").then(m=>m.createPumpTradeModule()).catch(e=>{shopTradeModule=null;throw e});
+  const engine=await shopTradeModule;
   const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY",{walletApproval:itemFlow.walletApproval===true});
   let tx=trade.tx;
   if(quote.memo){
@@ -799,10 +799,12 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
   if(tokenOnly){
     return purchaseCommunityToken(item.currency,item.price,{
       walletApproval:true,
-      async quote(wallet){
-        const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100)});
-        if(quote.walletAddress!==wallet||quote.mint!==shopTokenMints[item.currency]||quote.usdCents!==Math.round(item.price*100)||!/^\d+$/.test(quote.lamports)||BigInt(quote.lamports)<=0n)throw Error("ATM_QUOTE_FAILED");
-        return quote;
+      quote(wallet){
+        if(!buyer||auth.getStartupData()?.account?.wallet_address!==wallet)throw Error("SHOP_WALLET_MISMATCH");
+        const price=shopMarket?.displayPrice(window.VHouseMarketData.assets[0]);
+        const lamports=Math.ceil(item.price*1e9/price);
+        if(!(price>0)||!Number.isSafeInteger(lamports)||lamports<=0)throw Error("SOL price unavailable.");
+        return {mint:shopTokenMints[item.currency],lamports:String(lamports)};
       },
       sameBuyer:()=>auth.getUser()?.id===buyer,
       beforeApproval:()=>report("Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.")
@@ -1324,7 +1326,7 @@ window.addEventListener("pageshow",event=>{if(event.persisted)void refreshShopEn
  const groups=ticker.querySelectorAll(".ticker-group");
  const api=window.VHouseMarketData;
  if(!api)return;
- const market=api.create({sessionCache:true});
+ const market=shopMarket=api.create({sessionCache:true});
  let busy=false,stale=false,account=null;
  const resize=new ResizeObserver(place);
  function place(){
