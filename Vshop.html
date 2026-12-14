@@ -156,6 +156,9 @@ html, body {
 .zatm-token[data-token="SCRAPS"]{left:13.3%;top:66.9%}
 .zatm-token[data-token="AMALIE"]{left:52%;top:66.9%}
 .zatm-token:is(:hover,:focus-visible){outline:2px solid #ffdc89;box-shadow:0 0 8px #ffb82b}
+.zatm-amount{background:linear-gradient(#60447d,#2e2043);border:1px solid #e5bd6d;color:#ffe2ab;font:900 clamp(12px,4cqw,36px)/1 Arial,sans-serif}
+.zatm-amount-title{position:absolute;left:13.3%;right:13.4%;top:32%;text-align:center;color:#ffe2ab;background:#2e2043;font:800 clamp(10px,2.5cqw,20px)/1.3 Arial,sans-serif}
+.zatm-error{position:absolute;left:4%;right:4%;bottom:1%;background:#2e2043;color:#ffe2ab;text-align:center;font:700 clamp(9px,1.8cqw,14px)/1.2 Arial,sans-serif}
 .zshop{font-family:Arial,sans-serif;color:#f7ead4;width:100%;height:100%;
   display:flex;flex-direction:column;border:1px solid #bc9357;border-radius:.65cqw;
   background:linear-gradient(135deg,#292135,#141423);overflow:hidden}
@@ -1109,13 +1112,36 @@ function closeBoostCard(){
   shopMenuContent.querySelector('.zmb-item[data-index="'+selectedBoost+'"]')?.focus({preventScroll:true});
 }
 
+async function buyAtmToken(atm,usd){
+  const buttons=atm.querySelectorAll(".zatm-amount");
+  for(const button of buttons)button.disabled=true;
+  atm.querySelector(".zatm-error")?.remove();
+  try{
+    const phantom=window.phantom?.solana||window.solana;
+    const connection=await phantom.connect();
+    const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey.toBase58();
+    const price=await window.VHouseMarketData.solPrice();
+    const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
+    const trade=await createPumpTradeModule().quote(shopTokenMints[atm.dataset.purchaseToken],wallet,String(Math.floor(usd*1e9/price)),"BUY");
+    await phantom.signAndSendTransaction(trade.tx,{skipPreflight:false});
+  }catch(error){
+    const message=document.createElement("div");
+    message.className="zatm-error";
+    message.setAttribute("role","alert");
+    message.textContent=error?.message||String(error);
+    atm.append(message);
+  }finally{
+    for(const button of buttons)button.disabled=false;
+  }
+}
 function renderShop(){
   if(activeShop==="ATM"){
+    if(shopMenuContent.querySelector(".zatm"))return;
     shopMenuContent.innerHTML='<div class="zatm" role="group" aria-label="ATM">'+
       '<a class="zatm-token" data-token="SOL" href="https://app.topperpay.com/" target="_blank" rel="noopener noreferrer" aria-label="SOL"></a>'+
-      '<button type="button" class="zatm-token" data-token="AWT" aria-label="AWT"></button>'+
-      '<button type="button" class="zatm-token" data-token="SCRAPS" aria-label="Scraps"></button>'+
-      '<button type="button" class="zatm-token" data-token="AMALIE" aria-label="Amalie"></button></div>';
+      '<button type="button" class="zatm-token" data-token="AWT" data-shop-action="atm-token" aria-label="AWT"></button>'+
+      '<button type="button" class="zatm-token" data-token="SCRAPS" data-shop-action="atm-token" aria-label="Scraps"></button>'+
+      '<button type="button" class="zatm-token" data-token="AMALIE" data-shop-action="atm-token" aria-label="Amalie"></button></div>';
     shopMenuWindow.setAttribute("aria-label","ATM");
     return;
   }
@@ -1168,6 +1194,155 @@ shopMenuContent.addEventListener("click",event=>{
   if(!button||button.disabled)return;
   const action=button.dataset.shopAction;
   const index=button.dataset.index;
+  if(action==="atm-token"){
+    const atm=button.closest(".zatm");
+    atm.dataset.purchaseToken=button.dataset.token;
+    atm.innerHTML='<div class="zatm-amount-title">BUY '+button.getAttribute("aria-label")+'</div>'+
+      [1,5,10,25].map((usd,i)=>'<button type="button" class="zatm-token zatm-amount" data-token="'+
+        ["SOL","AWT","SCRAPS","AMALIE"][i]+'" data-shop-action="atm-amount" data-index="'+usd+'">
+  shopStatus="";
+  if(action==="select-boost"){
+    openBoostCard(button,Number(index));
+    const item=boosts[Number(index)];
+    if(item)void loadShopPlayer({item});
+    return;
+  }
+  if(action==="select-service"){
+    selectedService=Number(index);
+    const item=services[selectedService];
+    if(item)void loadShopPlayer({item});
+  }
+  if(action==="select-player")tradeFrom=index;
+  if(action==="select-stock")tradeTo=index;
+  if(action==="recall-one"||action==="recall-all"){
+    void recallShopJourneys(action==="recall-all");
+    return;
+  }
+  if(action==="buy-boost"||action==="use-service"){
+    if(index!==undefined){if(action==="buy-boost")selectedBoost=Number(index);else selectedService=Number(index);}
+    const item=action==="buy-boost"?boosts[selectedBoost]:services[selectedService];
+    void buyShopItem(item);
+    return;
+  }
+  if(action==="confirm-trade"){
+    const count=Math.ceil(tradeCatalog[tradeTo].value/tradeCatalog[tradeFrom].value);
+    if(ownedScraps[tradeFrom]>=count&&shopStock[tradeTo]>0){
+      ownedScraps[tradeFrom]-=count;
+      shopStock[tradeFrom]+=count;
+      shopStock[tradeTo]--;
+      ownedScraps[tradeTo]++;
+      shopStatus="Trade complete.";
+    }
+  }
+  renderShop();
+});
+document.querySelectorAll(".shop-hotspot[data-menu]").forEach(button=>{
+  button.addEventListener("click",()=>{
+    shopMenuTrigger=button;
+    resetBoostCard();
+    activeShop=button.dataset.menu;
+    if(activeShop==="Journey Service"&&!recallVisualBusy())recallVisual=null;
+    shopStatus="";
+    shopMenuOverlay.hidden=false;
+    renderShop();
+    if(activeShop==="Mission Boosts"||activeShop==="Journey Service"){
+      void loadShopPlayer();
+    }
+  });
+});
+
+function closeShopMenu(){
+  if(shopMenuOverlay.hidden)return;
+  resetBoostCard();
+  shopMenuOverlay.hidden=true;
+  shopMenuContent.replaceChildren();
+  if(shopMenuTrigger)shopMenuTrigger.focus();
+}
+shopMenuOverlay.addEventListener("click",event=>{
+  // Only the actual backdrop closes the menu; clicking rebuilt shop buttons does not.
+  if(event.target===shopMenuOverlay)closeShopMenu();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){
+    if(activeShop==="Mission Boosts"&&boostCardOpen&&!shopMenuOverlay.hidden){closeBoostCard();return;}
+    closeShopMenu();
+  }
+});
+</script>
+<script src="assets/vhouse-public-config.js"></script>
+<script src="assets/vhouse-auth.js"></script>
+<script>
+window.VHouseAuth?.subscribe(user=>{
+  if(!shopPlayerId||user?.id===shopPlayerId)return;
+  ++shopReadId;
+  shopCash=null;shopInventory=new Map();shopReservedStones=0;shopPlayerId=null;shopActiveJourneys=[];
+  shopLoading=false;
+  if(!shopMenuOverlay.hidden)renderShop();
+});
+void refreshShopEntry();
+window.addEventListener("pageshow",event=>{if(event.persisted)void refreshShopEntry();});
+</script>
+<script src="assets/vhouse-cards.js"></script>
+<script src="assets/vhouse-player.js"></script>
+<script src="assets/vhouse-info.js"></script>
+<script src="assets/vhouse-message.js"></script>
+<script src="assets/vhouse-market-data.js"></script>
+<script>
+(()=>{
+ const ticker=document.getElementById("townMarketTicker");
+ const stage=ticker.closest(".map-container");
+ const hud=stage.querySelector(".shop-player-hud");
+ const groups=ticker.querySelectorAll(".ticker-group");
+ const api=window.VHouseMarketData;
+ if(!api)return;
+ const market=api.create({sessionCache:true});
+ let busy=false,stale=false,account=null;
+ const resize=new ResizeObserver(place);
+ function place(){
+  const next=hud.querySelector(".vhouse-player-account-box");
+  if(next!==account){if(account)resize.unobserve(account);account=next;if(account)resize.observe(account);}
+  const b=account?.getBoundingClientRect(),frame=stage.getBoundingClientRect();
+  if(!b||!b.width||!b.height||!frame.width){ticker.hidden=true;return;}
+  const gap=Math.max(5,frame.width*.006);
+  const left=b.right-frame.left+gap;
+  if(frame.width*.9344-left<90){ticker.hidden=true;return;}
+  ticker.style.left=left+"px";ticker.style.top=(b.top-frame.top)+"px";
+  ticker.hidden=false;
+ }
+ function render(){
+  const parts=api.assets.map(a=>{
+   const row=document.createElement("span");row.className="ticker-item";
+   const sym=document.createElement("span");sym.className="ticker-symbol";sym.textContent=a.symbol;
+   const price=document.createElement("span");price.textContent=api.money(market.displayPrice(a));
+   const c=market.changeFor(a),change=document.createElement("span");
+   change.className=c===null?"ticker-neutral":c>0?"ticker-up":c<0?"ticker-down":"ticker-neutral";change.textContent=api.percent(c);
+   row.append(sym,price,change);return row;
+  });
+  if(stale){const notice=document.createElement("span");notice.className="ticker-neutral";notice.textContent="Market refresh unavailable";parts.push(notice);}
+  groups[0].replaceChildren(...parts);
+  groups[1].replaceChildren(...parts.map(p=>p.cloneNode(true)));
+ }
+ async function refresh(){
+  if(busy)return;busy=true;
+  try{await market.refresh();stale=false}catch{stale=true}
+  finally{busy=false;render()}
+ }
+ resize.observe(stage);resize.observe(hud);
+ new MutationObserver(place).observe(hud,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+ render();place();void refresh();
+ setInterval(()=>{if(!document.hidden)void refresh()},api.refreshMs);
+
+})();
+</script>
+
+</body>
+</html>+usd+'</button>').join("");
+    return;
+  }
+  if(action==="atm-amount"){
+    void buyAtmToken(button.closest(".zatm"),Number(index));
+    return;
+  }
   if(action==="close-boost"){closeBoostCard();return;}
   shopStatus="";
   if(action==="select-boost"){
