@@ -403,33 +403,6 @@ async function loadChart(){
 function choose(i){if(!assets[i])return;selected=i;renderList();renderDetail();void loadChart();void loadSupply(assets[i])}
 // Trade controls and SDK loading are independent of the selected chart.
 let tradeAsset=null,tradeMode="BUY",tradeGeneration=0,tradeRevision=0,tradeQuoteData=null,tradeBusy=false,tradeReturnFocus=null,tradeTimer=null,tradeBalances=null,tradeBalanceRevision=0,tradeWalletAddress=null,tradeModule=null;
-const raidStonePurchase=new URLSearchParams(location.search).get("shopItem")==="raid-stone";
-let raidStoneQuote=null,raidStoneReceipt=null;
-async function raidStoneRequest(body){
- const auth=window.VHouseAuth;
- await auth.ready;
- if(!auth.getUser()?.id)throw Error("Sign in to VHouse to receive a Raid Stone.");
- const {data,error}=await auth.getClient().functions.invoke("vhouse-shop-awt",{body:{thing:"Lucky Stone",...body}});
- if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
- if(data?.error)throw Error(data.error);
- return data;
-}
-async function confirmRaidStone(quoteId,signature){
- let unavailable=0;
- for(let attempt=0;attempt<12;attempt++){
-  tradeReceipt(signature,"AWT purchase submitted. Checking blockchain confirmation.");
-  try{
-   const data=await raidStoneRequest({action:"verify",quoteId,signature});
-   if(data?.verified===true)return true;
-   unavailable=0;
-  }catch(error){
-   if(!["SHOP_RECEIPT_RPC_UNAVAILABLE","SOLANA_RPC_UNAVAILABLE","Failed to send a request to the Edge Function","Failed to fetch"].includes(error?.message))throw error;
-   unavailable++;
-  }
-  if(attempt<11)await new Promise(resolve=>setTimeout(resolve,unavailable?Math.min(10000,3000+unavailable*1000):3000));
- }
- return false;
-}
 function getMarketTradePhantom(){const p=window.phantom?.solana||window.solana;return p?.isPhantom?p:null}
 function currentTradeAddress(){const p=getMarketTradePhantom();return p?.isConnected&&p.publicKey?p.publicKey.toBase58():null}
 function pumpTradeModule(){
@@ -585,7 +558,7 @@ function setTradeBalance(){
  $("tradeBalance").textContent=amount===null?"—":displayTradeUnits(amount,tradeInputDecimals())+" "+$("tradeInputSymbol").textContent;
  for(const b of $("tradeShortcuts").querySelectorAll("button")){
   b.hidden=tradeMode==="BUY"&&b.dataset.percent==="100";
-  b.disabled=raidStonePurchase||tradeBusy||amount===null||BigInt(amount)<=0n;
+  b.disabled=tradeBusy||amount===null||BigInt(amount)<=0n;
  }
 }
 function syncTradeWallet(){
@@ -593,16 +566,15 @@ function syncTradeWallet(){
  $("tradeWallet").textContent=address?"Phantom · "+address:"Phantom";
  $("tradeConnect").hidden=!!address;$("tradeConnect").disabled=tradeBusy;
  if(tradeQuoteData&&tradeQuoteData.user!==address)clearTradeQuote();
- $("tradeSubmit").disabled=tradeBusy||(!(raidStonePurchase&&raidStoneReceipt)&&(!tradeQuoteData||!address));
- if(raidStonePurchase&&raidStoneReceipt)$("tradeSubmit").textContent="CHECK CONFIRMATION";
+ $("tradeSubmit").disabled=tradeBusy||!tradeQuoteData||!address;
  setTradeBalance();
 }
-function lockTrade(busy){tradeBusy=busy;$("tradeAmount").disabled=busy||raidStonePurchase;$("closeTrade").disabled=busy;syncTradeWallet()}
+function lockTrade(busy){tradeBusy=busy;$("tradeAmount").disabled=busy;$("closeTrade").disabled=busy;syncTradeWallet()}
 function tradeCurrent(generation,revision,user){return generation===tradeGeneration&&revision===tradeRevision&&user===currentTradeAddress()&&!$("tradeLayer").hidden}
 async function refreshTradeBalance(){
  const a=tradeAsset,user=currentTradeAddress(),generation=tradeGeneration,balanceRevision=++tradeBalanceRevision;
  tradeBalances=null;setTradeBalance();
- if(!a||a.native||!user||raidStonePurchase)return;
+ if(!a||a.native||!user)return;
  try{
   const sdk=await pumpTradeModule(),data=await sdk.balances(a.mint,user);
   if(generation!==tradeGeneration||balanceRevision!==tradeBalanceRevision||user!==currentTradeAddress())return;
@@ -627,12 +599,10 @@ async function connectTrade(){
 }
 function closeTrade(){
  if(tradeBusy)return;
- if(raidStonePurchase){location.href="./Vshop.html";return;}
  tradeGeneration++;tradeBalanceRevision++;clearTradeQuote();$("tradeLayer").hidden=true;tradeAsset=null;tradeBalances=null;tradeWalletAddress=null;
  tradeReturnFocus?.focus?.();tradeReturnFocus=null;
 }
 function openTrade(i,mode){
- if(raidStonePurchase){i=assets.findIndex(a=>a.symbol==="AWT");mode="BUY";}
  const a=assets[i];if(!a||tradeBusy)return;
  if(!$("tradeLayer").hidden)closeTrade();
  tradeGeneration++;tradeAsset=a;tradeMode=mode;tradeReturnFocus=document.activeElement;tradeWalletAddress=currentTradeAddress();tradeBalances=null;
@@ -650,14 +620,13 @@ function openTrade(i,mode){
  tradeMessage(a.native?"SOL is the payment asset for Pump.fun token trades.":"");
  if(!a.native)void refreshTradeBalance();
  $("closeTrade").focus();
- if(raidStonePurchase){$("tradeAmount").disabled=true;$("tradeTitle").textContent="BUY AWT · RAID STONE · $3.00";scheduleTradeQuote();}
 }
 function scheduleTradeQuote(){
  clearTradeQuote();
- if(tradeBusy||!tradeAsset||tradeAsset.native||$("tradeLayer").hidden||(raidStonePurchase&&raidStoneReceipt))return;
- const value=$("tradeAmount").value.trim();if(!value&&!raidStonePurchase){tradeMessage("");return}
+ if(tradeBusy||!tradeAsset||tradeAsset.native||$("tradeLayer").hidden)return;
+ const value=$("tradeAmount").value.trim();if(!value){tradeMessage("");return}
  const user=currentTradeAddress();if(!user){tradeMessage("Connect Phantom to trade.");return}
- let amount;try{amount=raidStonePurchase?null:tradeUnits(value,tradeInputDecimals())}catch(e){tradeMessage(e.message);return}
+ let amount;try{amount=tradeUnits(value,tradeInputDecimals())}catch(e){tradeMessage(e.message);return}
  const generation=tradeGeneration,revision=tradeRevision;
  tradeMessage("Calculating return…");
  tradeTimer=setTimeout(()=>{void requestTradeQuote({generation,revision,user,amount})},400);
@@ -666,20 +635,10 @@ async function requestTradeQuote({generation,revision,user,amount}){
  if(!tradeCurrent(generation,revision,user)||tradeBusy)return;
  const a=tradeAsset,mode=tradeMode;
  try{
-  if(raidStonePurchase){
-   if(!raidStoneQuote||raidStoneQuote.walletAddress!==user||Date.now()-raidStoneQuote.at>60000){
-    const receipt=await raidStoneRequest({action:"quote",walletAddress:user,paymentFlow:"dex"});
-    if(!tradeCurrent(generation,revision,user)||tradeBusy)return;
-    if(!receipt?.quoteId||receipt.walletAddress!==user||receipt.mint!==a.mint||!/^\d+$/.test(receipt.amountAtomic)||BigInt(receipt.amountAtomic)<=0n)throw Error("SHOP_QUOTE_FAILED");
-    raidStoneQuote={...receipt,at:Date.now()};
-   }
-   amount=raidStoneQuote.amountAtomic;
-   $("tradeAmount").value=displayTradeUnits(amount,9);
-  }
   const sdk=await pumpTradeModule(),q=await sdk.quote(a.mint,user,amount,mode);
   if(!tradeCurrent(generation,revision,user)||tradeBusy)return;
   if(!q.tx||!q.connection||!["Pump.fun","PumpSwap"].includes(q.route)||!/^\d+$/.test(q.expected)||BigInt(q.expected)<=0n)throw Error("Invalid SDK quote.");
-  tradeQuoteData={...q,user,generation,revision,amount,at:Date.now(),mode,...(raidStonePurchase?{raidStoneQuoteId:raidStoneQuote.quoteId}:{})};
+  tradeQuoteData={...q,user,generation,revision,amount,at:Date.now(),mode};
   tradeBalances={sol:q.sol,token:q.token,user};setTradeBalance();
   $("tradeOutput").textContent=displayTradeUnits(q.expected,tradeOutputDecimals());
   $("tradeRoute").textContent=q.route+" · Slippage 1%";
@@ -687,7 +646,7 @@ async function requestTradeQuote({generation,revision,user,amount}){
   $("tradeNetworkFee").textContent=displayTradeUnits(q.networkFee,9)+" SOL";
   $("tradeLimit").textContent=displayTradeUnits(q.limit,9)+" SOL";
   tradeMessage("");syncTradeWallet();
-  if(!raidStonePurchase)tradeTimer=setTimeout(()=>{if(tradeCurrent(generation,revision,user)&&!tradeBusy)scheduleTradeQuote()},15000);
+  tradeTimer=setTimeout(()=>{if(tradeCurrent(generation,revision,user)&&!tradeBusy)scheduleTradeQuote()},15000);
  }catch(e){if(tradeCurrent(generation,revision,user)){clearTradeQuote();tradeMessage(e?.message||"Pump.fun quote unavailable.")}}
 }
 async function confirmTradeSignature(signature){
@@ -703,21 +662,7 @@ async function confirmTradeSignature(signature){
  return "unverified";
 }
 async function submitTrade(){
- if(tradeBusy)return;
- if(raidStonePurchase&&raidStoneReceipt){
-  lockTrade(true);
-  try{
-   const {quoteId,signature}=raidStoneReceipt;
-   if(await confirmRaidStone(quoteId,signature)){raidStoneReceipt=null;tradeReceipt(signature,"Raid Stone granted");location.href="./Vshop.html";}
-   else tradeReceipt(signature,"Confirmation pending. Check confirmation again.");
-  }catch(e){
-   const signature=raidStoneReceipt?.signature;
-   if(e?.message==="SHOP_PAYMENT_FAILED_ONCHAIN"){raidStoneReceipt=null;$("tradeSubmit").textContent="BUY AWT";tradeMessage("Transaction failed. No Raid Stone granted.");}
-   else if(signature)tradeReceipt(signature,e?.message||"Check transaction status before retrying.");
-  }finally{lockTrade(false);if(!raidStoneReceipt)scheduleTradeQuote();}
-  return;
- }
- if(!tradeQuoteData)return;
+ if(tradeBusy||!tradeQuoteData)return;
  const quote=tradeQuoteData,p=getMarketTradePhantom();
  if(!tradeCurrent(quote.generation,quote.revision,quote.user)||Date.now()-quote.at>20000){scheduleTradeQuote();return}
  clearTimeout(tradeTimer);lockTrade(true);let signature=null,confirmed=false;
@@ -731,25 +676,13 @@ async function submitTrade(){
   const result=await p.signAndSendTransaction(quote.tx,{skipPreflight:false});
   signature=result?.signature;
   if(typeof signature!=="string"||!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature)){signature=null;throw Error("No transaction signature returned. Check Phantom activity before retrying.")}
-  tradeReceipt(signature,"Submitted");
-  if(raidStonePurchase){
-   raidStoneReceipt={quoteId:quote.raidStoneQuoteId,signature};
-   if(await confirmRaidStone(quote.raidStoneQuoteId,signature)){
-    raidStoneReceipt=null;confirmed=true;tradeReceipt(signature,"Raid Stone granted");location.href="./Vshop.html";
-   }else tradeReceipt(signature,"Confirmation pending. Check confirmation again.");
-   return;
-  }
-  const status=await confirmTradeSignature(signature);
+  tradeReceipt(signature,"Submitted");const status=await confirmTradeSignature(signature);
   confirmed=status==="confirmed";tradeReceipt(signature,confirmed?"Swap confirmed":status==="failed"?"Transaction failed":"Confirmation unverified. Check Solscan before retrying.");
   if(confirmed)void refreshMarket();
- }catch(e){
-  if(raidStonePurchase&&e?.message==="SHOP_PAYMENT_FAILED_ONCHAIN"){raidStoneReceipt=null;$("tradeSubmit").textContent="BUY AWT";}
-  if(signature)tradeReceipt(signature,raidStonePurchase?(e?.message||"Check transaction status before retrying"):"Check transaction status before retrying");else tradeMessage(e?.message||"Transaction not completed.");
- }
+ }catch(e){if(signature)tradeReceipt(signature,"Check transaction status before retrying");else tradeMessage(e?.message||"Transaction not completed.")}
  finally{
   clearTradeQuote();$("tradeAmount").value="";lockTrade(false);
-  if(!raidStonePurchase&&(confirmed||signature))void refreshTradeBalance();
-  if(raidStonePurchase&&!confirmed&&!raidStoneReceipt)scheduleTradeQuote();
+  if(confirmed||signature)void refreshTradeBalance();
  }
 }
 function initMarketTradeControls(){
@@ -804,7 +737,7 @@ $("features").addEventListener("touchend",e=>{const distance=e.changedTouches[0]
 renderSpotlight();renderList();renderDetail();
 const initialChart=marketData.cachedChart(assets[selected],period);
 if(initialChart)renderChart(initialChart.rows);
-if(!raidStonePurchase)void refreshMarket();
+void refreshMarket();
 let marketRefreshTimer;
 function scheduleMarketRefresh(delay=refreshMs){
  clearInterval(marketRefreshTimer);
@@ -853,7 +786,7 @@ window.addEventListener("load",()=>{
 
 
 // Market renders first. Trading controls cannot block the existing DEX.
-try{initMarketTradeControls();if(raidStonePurchase)openTrade(assets.findIndex(a=>a.symbol==="AWT"),"BUY")}catch(error){console.warn("Trading setup unavailable",error)}
+try{initMarketTradeControls()}catch(error){console.warn("Trading setup unavailable",error)}
 </script>
 <script src="assets/vhouse-scrap-stats.js"></script>
 <script src="assets/vhouse-amalie-stats.js"></script>
