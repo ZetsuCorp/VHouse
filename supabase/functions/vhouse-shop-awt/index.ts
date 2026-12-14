@@ -33,7 +33,7 @@ async function getShopMarket() {
       host.window.VHouseAuth = { ready: Promise.resolve(), getClient: () => client };
       await import("../../../assets/vhouse-market-data.js");
       const api = host.window.VHouseMarketData;
-      return { market: api.create(), asset: api.assets.find((a: {mint:string}) => a.mint === MINT.toBase58()) };
+      return { market: api.create(), asset: api.assets.find((a: {mint:string}) => a.mint === MINT.toBase58()), sol: api.assets.find((a: {native?:boolean}) => a.native) };
     })();
   }
   return sharedMarket;
@@ -50,12 +50,14 @@ async function rpcRead<T>(read:(chain:Connection)=>Promise<T>):Promise<T>{
  }
  throw Error("SOLANA_RPC_UNAVAILABLE");
 }
-async function readReceipt(signature:string){
+async function readReceipt(signature:string,parsed=false):Promise<any>{
  let reachable=false;
  for(const url of rpcUrls){
   if(url.toLowerCase().includes("publicnode"))continue;
   try{
-   const tx=await new Connection(url,"confirmed").getTransaction(signature,{commitment:"finalized",maxSupportedTransactionVersion:0});
+   const chain=new Connection(url,"confirmed");
+   const options={commitment:"finalized" as const,maxSupportedTransactionVersion:0};
+   const tx=parsed?await chain.getParsedTransaction(signature,options):await chain.getTransaction(signature,options);
    reachable=true;
    if(tx)return tx;
   }catch(error){console.warn("[shop-awt] receipt lookup unavailable");}
@@ -63,9 +65,78 @@ async function readReceipt(signature:string){
  if(!reachable)throw Error("SHOP_RECEIPT_RPC_UNAVAILABLE");
  return null;
 }
+// Only Raid Stones use a DEX purchase. Verify the confirmed swap's actual
+// SOL/WSOL transfers and AWT delivery; Phantom and the DEX create the transaction.
+const PUMP_BUY_PROGRAM="6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
+const PUMP_SWAP_PROGRAM="pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
+const SOL_MINT=new PublicKey("So11111111111111111111111111111111111111112");
+function decodeBase58(value:string){
+ const alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+ let n=0n;
+ for(const c of value){const digit=alphabet.indexOf(c);if(digit<0)throw Error("SHOP_PAYMENT_RECEIPT_MISMATCH");n=n*58n+BigInt(digit);}
+ const bytes:number[]=[];
+ while(n>0n){bytes.unshift(Number(n&255n));n>>=8n;}
+ for(const c of value){if(c!=="1")break;bytes.unshift(0);}
+ return Uint8Array.from(bytes);
+}
+async function isBuyInstruction(ix:any){
+ if(typeof ix.data!=="string")return false;
+ const data=decodeBase58(ix.data);
+ if(data.length<24)return false;
+ for(const name of ["buy","buy_exact_sol_in","buy_exact_quote_in","buy_v2","buy_exact_quote_in_v2","buy_v3","buy_exact_quote_in_v3"]){
+  const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("global:"+name)));
+  if(hash.slice(0,8).every((b,i)=>b===data[i]))return true;
+ }
+ return false;
+}
+async function verifyRaidStoneReceipt(q:any,signature:string){
+ const tx=await readReceipt(signature,true);
+ if(!tx)return false;
+ if(!tx.meta||tx.meta.err!==null)throw Error("SHOP_PAYMENT_FAILED_ONCHAIN");
+ const wallet=q.wallet_address,mint=MINT.toBase58();
+ const message=tx.transaction.message;
+ if(message.accountKeys[0]?.pubkey.toBase58()!==wallet||!message.accountKeys[0]?.signer||
+    typeof tx.blockTime!=="number"||tx.blockTime<Math.floor(Date.parse(q.created_at)/1000)||
+    tx.blockTime>Math.floor(Date.parse(q.created_at)/1000)+180)throw Error("SHOP_PAYMENT_RECEIPT_MISMATCH");
+ const candidates=[];
+ for(let i=0;i<message.instructions.length;i++){
+  const ix=message.instructions[i],program=ix.programId.toBase58();
+  if(![PUMP_BUY_PROGRAM,PUMP_SWAP_PROGRAM].includes(program)||!await isBuyInstruction(ix))continue;
+  const accounts=ix.accounts?.map((a:PublicKey)=>a.toBase58())||[];
+  if(accounts.includes(wallet)&&accounts.includes(mint))candidates.push({index:i,program});
+ }
+ if(candidates.length!==1)throw Error("SHOP_PAYMENT_RECEIPT_MISMATCH");
+ const {index,program}=candidates[0];
+ const inner=tx.meta.innerInstructions?.find((row:any)=>row.index===index)?.instructions||[];
+ const wrapped=getAssociatedTokenAddressSync(SOL_MINT,new PublicKey(wallet),false,TOKEN_PROGRAM_ID).toBase58();
+ const tokenAccounts=new Set<string>();
+ let before=0n,after=0n;
+ for(const b of tx.meta.preTokenBalances||[])if(b.owner===wallet&&b.mint===mint)before+=BigInt(b.uiTokenAmount.amount);
+ for(const b of tx.meta.postTokenBalances||[])if(b.owner===wallet&&b.mint===mint){
+  after+=BigInt(b.uiTokenAmount.amount);tokenAccounts.add(message.accountKeys[b.accountIndex].pubkey.toBase58());
+ }
+ let spent=0n,received=0n;
+ for(const ix of inner){
+  const parsed=ix.parsed,info=parsed?.info;
+  if(!info||!["transfer","transferChecked"].includes(parsed.type))continue;
+  const pid=ix.programId.toBase58();
+  if(program===PUMP_BUY_PROGRAM&&pid==="11111111111111111111111111111111"&&info.source===wallet)spent+=BigInt(info.lamports||0);
+  if([TOKEN_PROGRAM_ID.toBase58(),TOKEN_2022_PROGRAM_ID.toBase58()].includes(pid)){
+   const amount=BigInt(info.amount||info.tokenAmount?.amount||0);
+   if(program===PUMP_SWAP_PROGRAM&&info.source===wrapped&&info.authority===wallet)spent+=amount;
+   if(tokenAccounts.has(info.destination))received+=amount;
+  }
+ }
+ const required=BigInt(q.amount_atomic);
+ // The existing DEX uses a one percent slippage tolerance.
+ if(received<=0n||after-before<=0n||spent*100n<required*99n||spent*100n>required*102n)throw Error("SHOP_PAYMENT_RECEIPT_MISMATCH");
+ return true;
+}
 async function settle(db:any,q:any,signature:string){
  if(q.status==="PAID"){
   if(q.signature!==signature)throw Error("SHOP_PAYMENT_ALREADY_ASSIGNED");
+ }else if(q.thing==="Lucky Stone"&&q.token_decimals===9){
+  if(!await verifyRaidStoneReceipt(q,signature))return null;
  }else{
   const tx=await readReceipt(signature);
   if(!tx)return null;
@@ -124,6 +195,16 @@ Deno.serve(async(req)=>{
   if(ae||!account?.wallet_address)throw Error("PLAYER_WALLET_NOT_LINKED");
   if(body.walletAddress!==account.wallet_address)throw Error("SHOP_WALLET_MISMATCH");
   const owner=new PublicKey(account.wallet_address);
+  if(thing==="Lucky Stone"&&body.paymentFlow==="dex"){
+   const {market,sol}=await getShopMarket();
+   await market.refresh();
+   const amount=unitsForUsdCents(300n,market.displayPrice(sol),9);
+   if(amount<=0n||amount>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
+   const {data:q,error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:crypto.randomUUID(),p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:300,p_amount:amount.toString(),p_decimals:9,p_tx:null,p_height:null});
+   if(error)throw Error(error.message);
+   return reply({quoteId:q.id,thing:q.thing,usdCents:300,amountAtomic:q.amount_atomic,decimals:9,mint:MINT.toBase58(),walletAddress:q.wallet_address});
+  }
+  if(thing==="Lucky Stone")return reply({error:"Refresh VHouse to buy AWT for Raid Stones."},409);
   const mintInfo=await rpcRead(c=>c.getAccountInfo(MINT,"confirmed"));
   const program=mintInfo?.owner;
   if(!program||(!program.equals(TOKEN_PROGRAM_ID)&&!program.equals(TOKEN_2022_PROGRAM_ID)))throw Error("AWT_MINT_UNAVAILABLE");
