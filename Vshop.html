@@ -1136,55 +1136,30 @@ function renderAtm(usd){
 async function buyAtmToken(symbol){
   const root=shopMenuContent.querySelector(".zatm");
   if(!root||atmPurchaseBusy||!Object.hasOwn(shopTokenMints,symbol))return;
-  const status=root.querySelector(".zatm-status");
   const usd=Number(root.dataset.usd);
   if(![1,5,10,25].includes(usd))return;
+  const status=root.querySelector(".zatm-status");
   const current=()=>root.isConnected&&!shopMenuOverlay.hidden&&activeShop==="ATM";
-  const setBusy=(view,busy)=>{if(view)for(const control of view.querySelectorAll('button[data-shop-action="atm-buy"],button[data-shop-action="atm-amount"]'))control.disabled=busy;};
-  const user=window.VHouseAuth?.getUser()?.id,phantom=window.phantom?.solana||window.solana;
-  if(!user){status.textContent="Sign in to purchase.";return;}
-  if(!phantom?.isPhantom||!phantom?.signAndSendTransaction){status.textContent="Open Phantom to purchase.";return;}
-  if(shopBusy){status.textContent="Finish the current Shop purchase first.";return;}
+  const setBusy=(view,busy)=>{if(view)for(const control of view.querySelectorAll("button.zatm-buy"))control.disabled=busy;};
+  const phantom=window.phantom?.solana||window.solana;
+  if(!phantom?.isPhantom){status.textContent="Open Phantom to purchase.";return;}
   atmPurchaseBusy=true;setBusy(root,true);
-  let stage="Phantom connection";
-  status.textContent="Preparing purchase…";
   try{
-    const connected=await phantom.connect();
-    const wallet=connected?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
-    if(!current())return;
-    if(!wallet)throw Error("Phantom connection unavailable.");
-    stage="SOL price";
-    const price=await window.VHouseMarketData.solPrice();
+    status.textContent="Preparing purchase…";
+    const wallet=(phantom.isConnected?phantom.publicKey:(await phantom.connect()).publicKey).toBase58();
+    const [price,{createPumpTradeModule}]=await Promise.all([
+      window.VHouseMarketData.solPrice(),
+      import("./assets/vhouse-pump-trade.js")
+    ]);
     const raw=Math.floor(usd*1e9/price);
-    if(!Number.isFinite(price)||price<=0||!Number.isSafeInteger(raw)||raw<=0)throw Error("Live price unavailable.");
-    stage="Purchase quote";
-    const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
-    const engine=createPumpTradeModule(),mint=shopTokenMints[symbol],budget=BigInt(raw);
-    let trade=await engine.quote(mint,wallet,String(raw),"BUY");
-    if(BigInt(trade.limit)>budget){
-      const reduced=budget*budget/BigInt(trade.limit)-1n;
-      if(reduced<=0n)throw Error("Amount too small.");
-      trade=await engine.quote(mint,wallet,String(reduced),"BUY");
-    }
-    if(!trade.tx||BigInt(trade.expected)<=0n||BigInt(trade.limit)<=0n||BigInt(trade.limit)>budget)throw Error("No quote within the selected amount.");
+    const trade=await createPumpTradeModule().quote(shopTokenMints[symbol],wallet,String(raw),"BUY",{deferBalanceChecks:true});
     if(!current())return;
-    stage="Transaction validation";
-    await engine.simulate(trade);
-    if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired.");
-    if(!current())return;
-    if(window.VHouseAuth?.getUser()?.id!==user||(window.phantom?.solana||window.solana)!==phantom||phantom.publicKey?.toBase58()!==wallet)throw Error("Account changed. Select again.");
-    stage="Phantom approval";
+    if(phantom.publicKey?.toBase58()!==wallet)throw Error("Wallet changed.");
     status.textContent="Approve in Phantom.";
-    const result=await phantom.signAndSendTransaction(trade.tx,{skipPreflight:false,preflightCommitment:"confirmed"});
-    const signature=typeof result==="string"?result:result?.signature;
-    if(!signature)throw Error("Submission could not be verified.");
-    if(current())status.textContent="Purchase submitted.";
+    const receipt=await phantom.signAndSendTransaction(trade.tx,{skipPreflight:false});
+    if(current())status.textContent=(typeof receipt==="string"?receipt:receipt?.signature)?"Purchase submitted.":"Check Phantom activity.";
   }catch(error){
-    console.warn("[VHouse ATM] "+stage,error);
-    if(current()){
-      const message=String(error?.message||error);
-      status.textContent=/insufficient|balance|funds/i.test(message) ? stage+" declined before completion." : stage+": "+message;
-    }
+    if(current())status.textContent=error?.message||"Purchase not completed.";
   }finally{
     atmPurchaseBusy=false;setBusy(shopMenuContent.querySelector(".zatm"),false);
   }
