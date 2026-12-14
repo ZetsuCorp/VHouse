@@ -728,7 +728,7 @@ function refreshShopEntry(){
 const shopTokenMints={"AWT":"ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump","SCRAPS":"BGf97TZtX7SezpJs21B3DchsonwHvw8DiekDALXLpump","AMALIE":"rdWAk8U5Zx3L5TjLtL7sb3XhEPmXhqcMLxVBDi3pump"};
 const shopPrice=item=>item.currency==="VCASH"?item.price.toLocaleString()+" VCASH":"BUY $"+item.price.toFixed(2)+" OF "+item.currency;
 const shopPurchaseLabel=item=>item.currency==="VCASH"?"BUY · "+shopPrice(item):'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">BUY '+item.currency+'</span>';
-const shopDisabled=item=>shopBusy||shopLoading||shopCash===null||isShopReceived(item)||
+const shopDisabled=item=>shopBusy||((!boosts.includes(item)||item.currency==="VCASH")&&(shopLoading||shopCash===null))||isShopReceived(item)||
   (item.currency==="VCASH"&&shopCash<item.price)||
   ((item.name==="Lucky Charm"||item.name==="Lucky Stone")&&
     (shopInventory.get(item.name)||0)+(item.name==="Lucky Stone"?shopReservedStones:0)>=5);
@@ -849,7 +849,7 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
   throw Error("Account changed during purchase.");
 }
 async function buyShopItem(item){
-  if(shopBusy||shopLoading)return;
+  if(shopBusy||((!boosts.includes(item)||item.currency==="VCASH")&&shopLoading))return;
   const auth=window.VHouseAuth;
   if(!shopPlayerId||auth?.getUser?.()?.id!==shopPlayerId){
     shopStatus="Sign in to buy items.";
