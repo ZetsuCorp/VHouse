@@ -775,9 +775,6 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
       programId:new web3.PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),keys:[],data:new TextEncoder().encode(quote.memo)
     }));
     tx=new web3.VersionedTransaction(message.compileToV0Message());
-    await engine.simulate({...trade,tx});
-    if(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer())throw Error("SHOP_WALLET_MISMATCH");
-    if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
   }
   if(itemFlow.walletApproval&&(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer()))throw Error("SHOP_WALLET_MISMATCH");
   itemFlow.beforeApproval();
@@ -814,6 +811,7 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
   if(!payment)try{payment=JSON.parse(sessionStorage.getItem(recoveryKey)||"null");}catch{}
   if(!payment){
     payment=await purchaseCommunityToken(item.currency,item.price,{
+      walletApproval:true,
       async quote(wallet){
         const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"token-buy"});
         const expectedMemo=raidStone?"VHOUSE:RAID-STONE:"+quote.quoteId:"VHOUSE:SHOP:"+item.name+":"+quote.quoteId;
