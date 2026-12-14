@@ -42,11 +42,11 @@ async function balances(mint,wallet){
   return {sol,token};
  });
 }
-async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side,deferBalanceChecks=false}){
+async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side}){
  const {mint,user,tokenProgram,ataInfo,sol,token}=state;
  if(!["BUY","SELL"].includes(side)||!/^\d+$/.test(rawAmount)||BigInt(rawAmount)<=0n||BigInt(rawAmount)>18446744073709551615n)throw Error("Invalid trade amount.");
  const buying=side==="BUY",amount=new BN(rawAmount,10),slippage=1;
- if(!deferBalanceChecks&&amount.gt(new BN(buying?sol:token,10)))throw Error("Insufficient balance.");
+ if(amount.gt(new BN(buying?sol:token,10)))throw Error("Insufficient balance.");
  const curveInfo=await connection.getAccountInfo(pump.bondingCurvePda(mint));
  if(!curveInfo||curveInfo.owner.toBase58()!==PUMP)throw Error("Pump.fun bonding curve unavailable.");
  const curve=pump.PUMP_SDK.decodeBondingCurve(curveInfo);
@@ -97,24 +97,19 @@ async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side,
  const bytes=new DataView(tradeIx.data.buffer,tradeIx.data.byteOffset,tradeIx.data.byteLength);
  const limit=bytes.getBigUint64(16,true);
  if(limit<=0n)throw Error("Invalid slippage limit.");
- if(!deferBalanceChecks&&buying&&limit>BigInt(sol))throw Error("Insufficient SOL for maximum trade cost.");
+ if(buying&&limit>BigInt(sol))throw Error("Insufficient SOL for maximum trade cost.");
  const {blockhash,lastValidBlockHeight}=await connection.getLatestBlockhash("confirmed");
  const message=new web3.TransactionMessage({payerKey:user,recentBlockhash:blockhash,instructions:[web3.ComputeBudgetProgram.setComputeUnitLimit({units:route==="PumpSwap"?400000:300000}),...ixs]}).compileToV0Message();
  if(message.header.numRequiredSignatures!==1||!message.staticAccountKeys[0].equals(user))throw Error("Unexpected transaction signer.");
  const tx=new web3.VersionedTransaction(message);
- // Wallet-approval purchases leave balance and fee validation to Phantom.
- let networkFee=null;
- if(!deferBalanceChecks){
-  const fee=await connection.getFeeForMessage(message,"confirmed");
-  if(fee.value===null)throw Error("Network fee unavailable.");
-  if(BigInt(sol)<BigInt(fee.value)+(buying?limit:0n))throw Error("Insufficient SOL for network fee.");
-  networkFee=String(fee.value);
- }
- return {tx,connection,lastValidBlockHeight,route,expected:expected.toString(),limit:limit.toString(),networkFee,tradeFee,sol,token};
+ const fee=await connection.getFeeForMessage(message,"confirmed");
+ if(fee.value===null)throw Error("Network fee unavailable.");
+ if(BigInt(sol)<BigInt(fee.value)+(buying?limit:0n))throw Error("Insufficient SOL for network fee.");
+ return {tx,connection,lastValidBlockHeight,route,expected:expected.toString(),limit:limit.toString(),networkFee:String(fee.value),tradeFee,sol,token};
 }
-async function quote(mint,wallet,rawAmount,side,{deferBalanceChecks=false}={}){
+async function quote(mint,wallet,rawAmount,side){
  const [web3,bn,spl,pump,amm]=await sdk();
- return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet),rawAmount,side,deferBalanceChecks:side==="BUY"&&deferBalanceChecks}));
+ return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet),rawAmount,side}));
 }
 async function simulate(result){
  const response=await result.connection.simulateTransaction(result.tx,{sigVerify:false,replaceRecentBlockhash:true,commitment:"confirmed"});
