@@ -577,7 +577,7 @@ let shopStatus = "";
 
 const boosts = [
   { name:"Lucky Charm", icon:"🍀", image:null, currency:"VCASH", price:2000, desc:"Journey only. Each charm grants 1 Lucky Retry and +1% to player stats. Maximum 5. Consumed when a retry is used." },
-  { name:"Lucky Stone", label:"Raid Stones", icon:"☄️", image:null, currency:"AWT", price:3, desc:"Buy $3 of AWT and keep the tokens to receive one Raid Stone. Each stone grants 1 Lucky Retry and +1% to Raid stats. Maximum 5. Consumed when a Raid retry is used." },
+  { name:"Lucky Stone", label:"Raid Stones", icon:"☄️", image:null, currency:"AWT", price:3, desc:"Raid only. Each stone grants 1 Lucky Retry and +1% to Raid stats. Maximum 5. Consumed when a Raid retry is used." },
   { name:"Swift Boots", icon:"🥾", image:null, currency:"VCASH", price:3000, desc:"Each pair in inventory grants +1 SPEED. Use a pair to reduce Journey time by 15 seconds, once per Stage. Used boots are consumed, reducing SPEED by 1." },
   { name:"Hunt Lantern", icon:"🔮", image:null, currency:"VCASH", price:5000, desc:"Nullifies the Stage's RPS advantage for one encounter, once. The lantern is consumed after use." },
   { name:"Stage Ticket", icon:"🎟️", image:null, currency:"AWT", price:3, desc:"Enter one Stage without paying its entry fee. One ticket is consumed per entry." }
@@ -661,7 +661,7 @@ async function loadShopPlayer(){
   }
 }
 const shopPrice=item=>item.currency==="AWT"?"$"+item.price.toFixed(2)+" IN AWT":item.price.toLocaleString()+" VCASH";
-const shopPurchaseLabel=item=>item.name==="Lucky Stone"?'<span class="zshop-pay-price">$3.00</span><span class="zshop-pay-method">BUY AWT</span>':item.currency==="AWT"?'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">PAY IN AWT</span>':"BUY · "+shopPrice(item);
+const shopPurchaseLabel=item=>item.currency==="AWT"?'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">PAY IN AWT</span>':"BUY · "+shopPrice(item);
 const shopDisabled=item=>shopBusy||shopLoading||shopCash===null||
   (item.currency==="VCASH"&&shopCash<item.price)||
   ((item.name==="Lucky Charm"||item.name==="Lucky Stone")&&
@@ -764,10 +764,6 @@ async function buyShopItem(item){
       (shopInventory.get(item.name)||0)+(item.name==="Lucky Stone"?shopReservedStones:0)>=5){
     shopStatus=item.name==="Lucky Stone"?"Maximum 5 Raid Stones.":"Maximum 5 Lucky Charms.";
     renderShop();
-    return;
-  }
-  if(item.name==="Lucky Stone"){
-    location.href="./VMarketDex.html?shopItem=raid-stone";
     return;
   }
   if(item.currency==='VCASH'&&(shopCash===null||shopCash<item.price)){
