@@ -451,12 +451,17 @@ html, body {
 <link rel="stylesheet" href="assets/vhouse-layout.css">
 <link rel="stylesheet" href="assets/vhouse-frame.css">
 <style>
-.zatm{position:relative;isolation:isolate;background:linear-gradient(145deg,#30133b,#151021);border:1px solid #d3a65e;padding:1.2cqw;gap:1cqw}
+.zatm{position:relative;isolation:isolate;background:linear-gradient(#1b092d38,#1b092d38),url("assets/vhouse-atm.webp") center/100% 100% no-repeat;border:1px solid #d3a65e;padding:1cqw;gap:.65cqw}
+.zatm-amount{display:flex;align-items:center;justify-content:center;gap:.7cqw;color:#ffe2ab;font:700 clamp(10px,1.55cqw,17px)/1.2 Arial,sans-serif}
+.zatm-amount label{background:#21132ee8;padding:.35cqw .65cqw;border-radius:.3cqw}
+.zatm-amount select{color:#ffe2ab;background:#2e2043;border:1px solid #d4ae69;border-radius:.4cqw;padding:.35cqw .8cqw;font:inherit}
+.zatm-status{min-height:1.2em;text-align:center;color:#fff0ce;font:700 clamp(10px,1.35cqw,15px)/1.15 Arial,sans-serif;text-shadow:0 1px 3px #000}
+.zatm-buy:disabled{opacity:.65;cursor:wait}
 .zatm-header{display:flex;align-items:center;justify-content:space-between;gap:1cqw}
 .zatm-header .zshop-title{padding:0}
 .zatm-back{background:#2e2043;color:#ffe2ab;border:1px solid #bc9357;border-radius:.45cqw;padding:.45cqw 1.1cqw;font-size:clamp(10px,1.55cqw,17px);font-weight:800}
-.zatm-grid{display:grid;flex:1;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1cqw}
-.zatm-buy{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.3cqw;min-height:0;border:1px solid #d4ae69;border-radius:.6cqw;background:linear-gradient(145deg,#4c305d,#25192f);color:#ffe2ab;text-decoration:none;text-align:center}
+.zatm-grid{display:grid;flex:1;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:.7cqw;margin:0 9%}
+.zatm-buy{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.3cqw;min-height:0;border:1px solid #d4ae69;border-radius:.6cqw;background:linear-gradient(145deg,#4c305de6,#25192fe6);color:#ffe2ab;text-decoration:none;text-align:center}
 .zatm-buy strong{font:800 clamp(14px,3.2cqw,32px)/1.1 Arial,sans-serif}
 .zatm-buy span{font:700 clamp(10px,1.5cqw,16px)/1.1 Arial,sans-serif;color:#fff0ce}
 .zatm-buy:is(:hover,:focus-visible),.zatm-back:hover{background:linear-gradient(145deg,#62417a,#332140);border-color:#ffe0a2;outline:2px solid #ffe0a2;outline-offset:-2px}
@@ -1112,14 +1117,69 @@ function closeBoostCard(){
   shopMenuContent.querySelector('.zmb-item[data-index="'+selectedBoost+'"]')?.focus({preventScroll:true});
 }
 
+let atmPurchaseBusy=false;
+function renderAtm(){
+  if(shopMenuContent.querySelector(".zatm"))return;
+  const tokenButton=(symbol,label)=>'<button type="button" class="zatm-buy" data-shop-action="atm-buy" data-index="'+symbol+'"'+(atmPurchaseBusy?' disabled':'')+'><strong>'+label+'</strong><span>BUY '+symbol+'</span></button>';
+  shopMenuContent.innerHTML='<div class="zshop zatm"><div class="zatm-header"><h2 class="zshop-title">ATM</h2><button type="button" class="zatm-back" data-shop-action="close-atm">← BACK</button></div>'+
+    '<div class="zatm-amount"><label for="atmAmount">PURCHASE AMOUNT</label><select id="atmAmount"'+(atmPurchaseBusy?' disabled':'')+'><option value="">Select amount</option><option value="5">$5</option><option value="10">$10</option><option value="25">$25</option></select></div>'+
+    '<div class="zatm-grid"><a class="zatm-buy" href="https://app.topperpay.com/" target="_blank" rel="noopener noreferrer" aria-label="Buy SOL with TopperPay"><strong>SOL</strong><span>BUY SOL</span></a>'+
+    tokenButton("AWT","$AWT")+tokenButton("SCRAPS","SCRAPS")+tokenButton("AMALIE","AMALIE")+'</div><div class="zatm-status" role="status"></div></div>';
+}
+async function buyAtmToken(symbol){
+  const root=shopMenuContent.querySelector(".zatm");
+  if(!root||atmPurchaseBusy||!Object.hasOwn(shopTokenMints,symbol))return;
+  const amount=root.querySelector("#atmAmount"),status=root.querySelector(".zatm-status");
+  const usd=Number(amount.value);
+  if(![5,10,25].includes(usd)){status.textContent="Select a purchase amount.";amount.focus();return;}
+  const setBusy=(view,busy)=>{
+    if(!view)return;
+    for(const control of view.querySelectorAll('button[data-shop-action="atm-buy"],#atmAmount'))control.disabled=busy;
+  };
+  const current=()=>root.isConnected&&!shopMenuOverlay.hidden&&activeShop==="ATM";
+  const user=window.VHouseAuth?.getUser()?.id;
+  const phantom=window.phantom?.solana||window.solana;
+  if(!user){status.textContent="Sign in to purchase.";return;}
+  if(!phantom?.isPhantom||!phantom?.signAndSendTransaction){status.textContent="Open Phantom to purchase.";return;}
+  if(shopBusy){status.textContent="Finish the current Shop purchase first.";return;}
+  atmPurchaseBusy=true;setBusy(root,true);
+  status.textContent="Preparing purchase…";
+  try{
+    const connected=await phantom.connect();
+    const wallet=connected?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
+    if(!wallet||!current())return;
+    const price=await window.VHouseMarketData.solPrice();
+    const raw=Math.floor(usd*1e9/price);
+    if(!Number.isFinite(price)||price<=0||!Number.isSafeInteger(raw)||raw<=0)throw Error("Purchase price unavailable.");
+    const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
+    const engine=createPumpTradeModule();
+    const mint=shopTokenMints[symbol],budget=BigInt(raw);
+    let trade=await engine.quote(mint,wallet,String(raw),"BUY");
+    if(BigInt(trade.limit)>budget){
+      const reduced=budget*budget/BigInt(trade.limit)-1n;
+      if(reduced<=0n)throw Error("Purchase amount too small.");
+      trade=await engine.quote(mint,wallet,String(reduced),"BUY");
+    }
+    if(!trade.tx||BigInt(trade.expected)<=0n||BigInt(trade.limit)<=0n||BigInt(trade.limit)>budget)throw Error("Purchase quote unavailable.");
+    if(!current())return;
+    await engine.simulate(trade);
+    if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Purchase quote expired.");
+    if(!current()||window.VHouseAuth?.getUser()?.id!==user||(window.phantom?.solana||window.solana)!==phantom||phantom.publicKey?.toBase58()!==wallet)return;
+    status.textContent="Approve in Phantom.";
+    const result=await phantom.signAndSendTransaction(trade.tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+    const signature=typeof result==="string"?result:result?.signature;
+    if(!signature)throw Error("Purchase submission not verified.");
+    if(current())status.textContent="Purchase submitted.";
+  }catch(error){
+    if(current())status.textContent="Purchase not completed. Check Phantom before retrying.";
+  }finally{
+    atmPurchaseBusy=false;
+    setBusy(shopMenuContent.querySelector(".zatm"),false);
+  }
+}
 function renderShop(){
   if(activeShop==="ATM"){
-    if(!shopMenuContent.querySelector(".zatm")){
-      const tokenLink=(name,label,mint)=>'<a class="zatm-buy" href="https://phantom.com/tokens/solana/'+mint+'" target="_blank" rel="noopener noreferrer" aria-label="Buy '+label+' in Phantom"><strong>'+name+'</strong><span>BUY '+label+'</span></a>';
-      shopMenuContent.innerHTML='<div class="zshop zatm"><div class="zatm-header"><h2 class="zshop-title">ATM</h2><button type="button" class="zatm-back" data-shop-action="close-atm">← BACK</button></div><div class="zatm-grid">'+
-        '<a class="zatm-buy" href="https://app.topperpay.com/" target="_blank" rel="noopener noreferrer" aria-label="Buy SOL with TopperPay"><strong>SOL</strong><span>BUY SOL</span></a>'+
-        tokenLink('$AWT','AWT',shopTokenMints.AWT)+tokenLink('SCRAPS','SCRAPS',shopTokenMints.SCRAPS)+tokenLink('AMALIE','AMALIE',shopTokenMints.AMALIE)+'</div></div>';
-    }
+    renderAtm();
     shopMenuWindow.setAttribute("aria-label","ATM");
     return;
   }
@@ -1173,6 +1233,7 @@ shopMenuContent.addEventListener("click",event=>{
   const action=button.dataset.shopAction;
   const index=button.dataset.index;
   if(action==="close-atm"){closeShopMenu();return;}
+  if(action==="atm-buy"&&activeShop==="ATM"){void buyAtmToken(index);return;}
   if(action==="close-boost"){closeBoostCard();return;}
   shopStatus="";
   if(action==="select-boost"){
