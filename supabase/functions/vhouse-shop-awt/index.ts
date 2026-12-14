@@ -4,7 +4,7 @@ import { Connection, PublicKey, TransactionInstruction, TransactionMessage } fro
 import { TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID,getAssociatedTokenAddressSync,createTransferInstruction,unpackMint } from "npm:@solana/spl-token@0.4.14";
 const MINT=new PublicKey("ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump");
 const TREASURY=new PublicKey("CT1fjjJMaNb2jgwH7rnuyiLcASmtmdRzSw7tQv8VXaRK");
-const PRICES:Record<string,number>={"Lucky Stone":300,"Stage Ticket":300,"Emergency Recall Ticket":500};
+const CATALOG:Record<string,{symbol:string,cents:number,mint:string}>={"Lucky Stone":{"symbol":"AWT","cents":300,"mint":"ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump"},"Swift Boots":{"symbol":"SCRAPS","cents":100,"mint":"BGf97TZtX7SezpJs21B3DchsonwHvw8DiekDALXLpump"},"Hunt Lantern":{"symbol":"AMALIE","cents":200,"mint":"rdWAk8U5Zx3L5TjLtL7sb3XhEPmXhqcMLxVBDi3pump"},"Stage Ticket":{"symbol":"AWT","cents":300,"mint":"ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump"},"Emergency Recall Ticket":{"symbol":"SCRAPS","cents":500,"mint":"BGf97TZtX7SezpJs21B3DchsonwHvw8DiekDALXLpump"}};
 const CORS={"Access-Control-Allow-Origin":"https://zetsucorp.github.io","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...CORS,"Content-Type":"application/json"}});
 function unitsForUsdCents(usdCents: bigint, price: number, decimals: number) {
@@ -67,7 +67,7 @@ const PUMP="6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 const AMM="pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";
 const MEMO="MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 const WSOL=new PublicKey("So11111111111111111111111111111111111111112");
-function raidMemo(id:string){return "VHOUSE:RAID-STONE:"+id;}
+function shopMemo(thing:string,id:string){return thing==="Lucky Stone"?"VHOUSE:RAID-STONE:"+id:"VHOUSE:SHOP:"+thing+":"+id;}
 function base58Bytes(value:string){
  const alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
  let n=0n;
@@ -86,7 +86,10 @@ async function isBuy(data:Uint8Array){
 }
 // The quote binds a specific player, linked wallet and $3 SOL input to one swap.
 // Check the actual successful Pump buy and its inner transfers, not a client-reported balance.
-async function verifyRaidStoneSwap(db:any,q:any,tx:any){
+async function verifyShopSwap(db:any,q:any,tx:any){
+ const item=CATALOG[q.thing];
+ if(!item||q.usd_cents!==item.cents)throw Error("SHOP_QUOTE_MISMATCH");
+ const mint=new PublicKey(item.mint);
  const mismatch=()=>{throw Error("SHOP_PAYMENT_RECEIPT_MISMATCH");};
  const owner=new PublicKey(q.wallet_address);
  const {data:account,error}=await db.from("vhouse_accounts").select("wallet_address").eq("id",q.player_id).single();
@@ -95,23 +98,23 @@ async function verifyRaidStoneSwap(db:any,q:any,tx:any){
  const created=Math.floor(Date.parse(q.created_at)/1000);
  if(!message.payerKey.equals(owner)||tx.transaction.message.header.numRequiredSignatures!==1||
    typeof tx.blockTime!=="number"||tx.blockTime<created-5||tx.blockTime>created+300)mismatch();
- const memos=message.instructions.filter(ix=>ix.programId.toBase58()===MEMO&&new TextDecoder().decode(ix.data)===raidMemo(q.id));
+ const memos=message.instructions.filter(ix=>ix.programId.toBase58()===MEMO&&new TextDecoder().decode(ix.data)===shopMemo(q.thing,q.id));
  if(memos.length!==1)mismatch();
- const mintInfo=await rpcRead(c=>c.getAccountInfo(MINT,"confirmed"));
+ const mintInfo=await rpcRead(c=>c.getAccountInfo(mint,"confirmed"));
  const tokenProgram=mintInfo?.owner;
- if(!tokenProgram||(!tokenProgram.equals(TOKEN_PROGRAM_ID)&&!tokenProgram.equals(TOKEN_2022_PROGRAM_ID)))throw Error("AWT_MINT_UNAVAILABLE");
- const ata=getAssociatedTokenAddressSync(MINT,owner,false,tokenProgram);
+ if(!tokenProgram||(!tokenProgram.equals(TOKEN_PROGRAM_ID)&&!tokenProgram.equals(TOKEN_2022_PROGRAM_ID)))throw Error("SHOP_TOKEN_MINT_UNAVAILABLE");
+ const ata=getAssociatedTokenAddressSync(mint,owner,false,tokenProgram);
  const wsolAta=getAssociatedTokenAddressSync(WSOL,owner,false,TOKEN_PROGRAM_ID);
  const trades=message.instructions.map((ix,index)=>({ix,index})).filter(({ix})=>[PUMP,AMM].includes(ix.programId.toBase58()));
  if(trades.length!==1)mismatch();
  const {ix,index}=trades[0],route=ix.programId.toBase58();
- if(!await isBuy(ix.data)||![MINT,owner,ata].every(key=>ix.keys.some(k=>k.pubkey.equals(key))))mismatch();
+ if(!await isBuy(ix.data)||![mint,owner,ata].every(key=>ix.keys.some(k=>k.pubkey.equals(key))))mismatch();
  if(route===AMM&&!ix.keys.some(k=>k.pubkey.equals(wsolAta)))mismatch();
  const keys=tx.transaction.message.getAccountKeys({accountKeysFromLookups:tx.meta.loadedAddresses});
  const keyAt=(i:number)=>keys.get(i)?.toBase58();
  const ataIndex=Array.from({length:keys.length},(_,i)=>i).find(i=>keyAt(i)===ata.toBase58());
- const before=tx.meta.preTokenBalances?.find((b:any)=>b.accountIndex===ataIndex&&b.mint===MINT.toBase58());
- const after=tx.meta.postTokenBalances?.find((b:any)=>b.accountIndex===ataIndex&&b.mint===MINT.toBase58());
+ const before=tx.meta.preTokenBalances?.find((b:any)=>b.accountIndex===ataIndex&&b.mint===mint.toBase58());
+ const after=tx.meta.postTokenBalances?.find((b:any)=>b.accountIndex===ataIndex&&b.mint===mint.toBase58());
  if(!after||after.owner!==owner.toBase58())mismatch();
  const received=BigInt(after.uiTokenAmount.amount)-BigInt(before?.uiTokenAmount.amount||"0");
  const inner=tx.meta.innerInstructions?.find((group:any)=>group.index===index)?.instructions;
@@ -128,7 +131,7 @@ async function verifyRaidStoneSwap(db:any,q:any,tx:any){
   if(data.length<9||![3,12].includes(data[0]))continue;
   const checked=data[0]===12,dest=keyAt(op.accounts[checked?2:1]),amount=view.getBigUint64(1,true);
   if(route===AMM&&program===TOKEN_PROGRAM_ID.toBase58()&&source===wsolAta.toBase58()&&dest!==source&&(!checked||keyAt(op.accounts[1])===WSOL.toBase58()))spent+=amount;
-  if(program===tokenProgram.toBase58()&&dest===ata.toBase58()&&source!==dest&&(!checked||keyAt(op.accounts[1])===MINT.toBase58()))credited+=amount;
+  if(program===tokenProgram.toBase58()&&dest===ata.toBase58()&&source!==dest&&(!checked||keyAt(op.accounts[1])===mint.toBase58()))credited+=amount;
  }
  const quoted=BigInt(q.amount_atomic);
  // Allow the existing DEX's 1% slippage and rounding, not an unrelated SOL transfer.
@@ -141,8 +144,8 @@ async function settle(db:any,q:any,signature:string){
   const tx=await readReceipt(signature);
   if(!tx)return null;
   if(!tx.meta||tx.meta.err!==null)throw Error("SHOP_PAYMENT_FAILED_ONCHAIN");
-  if(q.thing==="Lucky Stone"&&q.token_decimals===9){
-   await verifyRaidStoneSwap(db,q,tx);
+  if(q.token_decimals===9){
+   await verifyShopSwap(db,q,tx);
   }else{
   const message=TransactionMessage.decompile(tx.transaction.message,{
    accountKeysFromLookups:tx.meta.loadedAddresses
@@ -185,7 +188,8 @@ Deno.serve(async(req)=>{
   const player=user.user.id,db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const body=await req.json();
   const thing=String(body?.thing||"");
-  if(!Object.hasOwn(PRICES,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
+  if(!Object.hasOwn(CATALOG,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
+  const item=CATALOG[thing];
   if(body.action==="verify"){
    const sig=String(body.signature||"");
    if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(sig))return reply({error:"SHOP_INVALID_SIGNATURE"},400);
@@ -199,35 +203,16 @@ Deno.serve(async(req)=>{
   if(ae||!account?.wallet_address)throw Error("PLAYER_WALLET_NOT_LINKED");
   if(body.walletAddress!==account.wallet_address)throw Error("SHOP_WALLET_MISMATCH");
   const owner=new PublicKey(account.wallet_address);
-  if(thing==="Lucky Stone"){
-   if(body.paymentFlow!=="raid-stone-buy")throw Error("RAID_STONE_BUY_REQUIRED");
-   const {freshMarket,solAsset}=await getShopMarket();
-   const market=freshMarket();
-   await market.refresh();
-   const lamports=unitsForUsdCents(300n,market.displayPrice(solAsset),9);
-   if(lamports<=0n||lamports>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
-   const id=crypto.randomUUID();
-   // Existing payment rows store the input amount in its native precision:
-   // SOL (9 decimals) distinguishes this from old AWT transfer quotes (6 decimals).
-   const {error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:id,p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:300,p_amount:lamports.toString(),p_decimals:9,p_tx:null,p_height:null});
-   if(error)throw Error(error.message);
-   return reply({quoteId:id,thing,usdCents:300,lamports:lamports.toString(),mint:MINT.toBase58(),walletAddress:owner.toBase58(),memo:raidMemo(id)});
-  }
-  const mintInfo=await rpcRead(c=>c.getAccountInfo(MINT,"confirmed"));
-  const program=mintInfo?.owner;
-  if(!program||(!program.equals(TOKEN_PROGRAM_ID)&&!program.equals(TOKEN_2022_PROGRAM_ID)))throw Error("AWT_MINT_UNAVAILABLE");
-  const decimals=unpackMint(MINT,mintInfo,program).decimals;
-  if(!Number.isInteger(decimals)||decimals<0||decimals>18)throw Error("AWT_DECIMALS_UNAVAILABLE");
-  const {market,asset}=await getShopMarket();
+  if(body.paymentFlow!=="token-buy"&&!(thing==="Lucky Stone"&&body.paymentFlow==="raid-stone-buy"))throw Error("SHOP_TOKEN_BUY_REQUIRED");
+  const {freshMarket,solAsset}=await getShopMarket();
+  const market=freshMarket();
   await market.refresh();
-  const price=market.displayPrice(asset);
-  const amount=unitsForUsdCents(BigInt(PRICES[thing]),price,decimals);
-  if(amount<=0n||amount>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
+  const lamports=unitsForUsdCents(BigInt(item.cents),market.displayPrice(solAsset),9);
+  if(lamports<=0n||lamports>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
   const id=crypto.randomUUID();
-  const {data:q,error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:id,p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:PRICES[thing],p_amount:amount.toString(),p_decimals:decimals,p_tx:null,p_height:null});
+  const {error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:id,p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:item.cents,p_amount:lamports.toString(),p_decimals:9,p_tx:null,p_height:null});
   if(error)throw Error(error.message);
-  return reply({quoteId:q.id,thing:q.thing,usdCents:q.usd_cents,amountAtomic:q.amount_atomic,
-   decimals:q.token_decimals,mint:MINT.toBase58(),treasury:TREASURY.toBase58(),
-   tokenProgram:program.toBase58(),walletAddress:q.wallet_address});
+  return reply({quoteId:id,thing,usdCents:item.cents,lamports:lamports.toString(),mint:item.mint,walletAddress:owner.toBase58(),memo:shopMemo(thing,id)});
+
  }catch(error){console.error("[shop-awt]",String(error));return reply({error:error instanceof Error?error.message:"SHOP_PAYMENT_UNAVAILABLE"},409);}
 });
