@@ -577,7 +577,7 @@ let shopStatus = "";
 
 const boosts = [
   { name:"Lucky Charm", icon:"🍀", image:null, currency:"VCASH", price:2000, desc:"Journey only. Each charm grants 1 Lucky Retry and +1% to player stats. Maximum 5. Consumed when a retry is used." },
-  { name:"Lucky Stone", label:"Raid Stones", icon:"☄️", image:null, currency:"AWT", price:3, desc:"Raid only. Each stone grants 1 Lucky Retry and +1% to Raid stats. Maximum 5. Consumed when a Raid retry is used." },
+  { name:"Lucky Stone", label:"Raid Stones", icon:"☄️", image:null, currency:"AWT", price:3, desc:"Raid only. Each stone grants 1 Lucky Retry and +1% to Raid stats. Maximum 5. Consumed when a Raid retry is used. Buy $3 of AWT with SOL; keep the AWT and receive one stone after confirmation." },
   { name:"Swift Boots", icon:"🥾", image:null, currency:"VCASH", price:3000, desc:"Each pair in inventory grants +1 SPEED. Use a pair to reduce Journey time by 15 seconds, once per Stage. Used boots are consumed, reducing SPEED by 1." },
   { name:"Hunt Lantern", icon:"🔮", image:null, currency:"VCASH", price:5000, desc:"Nullifies the Stage's RPS advantage for one encounter, once. The lantern is consumed after use." },
   { name:"Stage Ticket", icon:"🎟️", image:null, currency:"AWT", price:3, desc:"Enter one Stage without paying its entry fee. One ticket is consumed per entry." }
@@ -697,8 +697,8 @@ function refreshShopEntry(){
   shopEntryLoad=loadShopPlayer({entry:true}).finally(()=>{shopEntryLoad=null;});
   return shopEntryLoad;
 }
-const shopPrice=item=>item.currency==="AWT"?"$"+item.price.toFixed(2)+" IN AWT":item.price.toLocaleString()+" VCASH";
-const shopPurchaseLabel=item=>item.currency==="AWT"?'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">PAY IN AWT</span>':"BUY · "+shopPrice(item);
+const shopPrice=item=>item.name==="Lucky Stone"?"BUY $3.00 OF AWT":item.currency==="AWT"?"$"+item.price.toFixed(2)+" IN AWT":item.price.toLocaleString()+" VCASH";
+const shopPurchaseLabel=item=>item.name==="Lucky Stone"?'<span class="zshop-pay-price">$3.00</span><span class="zshop-pay-method">BUY AWT</span>':item.currency==="AWT"?'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">PAY IN AWT</span>':"BUY · "+shopPrice(item);
 const shopDisabled=item=>shopBusy||shopLoading||shopCash===null||
   (item.currency==="VCASH"&&shopCash<item.price)||
   ((item.name==="Lucky Charm"||item.name==="Lucky Stone")&&
@@ -718,7 +718,9 @@ async function buyShopAwt(item,auth){
     return data;
   }
   const paymentKey=JSON.stringify([buyer,item.name]);
+  const raidStone=item.name==="Lucky Stone",recoveryKey="vhouse-raid-stone-receipt:"+buyer;
   let payment=pendingShopPayments.get(paymentKey);
+  if(raidStone&&!payment)try{payment=JSON.parse(sessionStorage.getItem(recoveryKey)||"null");}catch{}
   if(!payment){
     const phantom=window.phantom?.solana||window.solana;
     if(!phantom?.isPhantom||!phantom?.signAndSendTransaction)throw Error("Connect Phantom to purchase with AWT.");
@@ -726,6 +728,32 @@ async function buyShopAwt(item,auth){
     const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
     if(!wallet)throw Error("PHANTOM_WALLET_NOT_CONNECTED");
 
+    if(raidStone){
+      const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"raid-stone-buy"});
+      if(!quote.quoteId||quote.walletAddress!==wallet||quote.usdCents!==300||quote.memo!=="VHOUSE:RAID-STONE:"+quote.quoteId||
+        quote.mint!=="ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump"||!/^\d+$/.test(quote.lamports)||BigInt(quote.lamports)<=0n)
+        throw Error("SHOP_QUOTE_FAILED");
+      const [{createPumpTradeModule},web3]=await Promise.all([
+        import("./assets/vhouse-pump-trade.js"),import("https://esm.sh/@solana/web3.js@1.98.4?bundle")
+      ]);
+      const engine=createPumpTradeModule();
+      const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY");
+      const message=web3.TransactionMessage.decompile(trade.tx.message);
+      message.instructions.push(new web3.TransactionInstruction({
+        programId:new web3.PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),keys:[],data:new TextEncoder().encode(quote.memo)
+      }));
+      const tx=new web3.VersionedTransaction(message.compileToV0Message());
+      await engine.simulate({...trade,tx});
+      if(phantom.publicKey?.toBase58()!==wallet||auth.getUser()?.id!==buyer)throw Error("SHOP_WALLET_MISMATCH");
+      if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
+      shopStatus="Buy $3 of AWT in Phantom. The AWT stays in your wallet.";renderShop();
+      const receipt=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
+      const signature=typeof receipt==="string"?receipt:receipt?.signature;
+      if(!signature)throw Error("Phantom did not return the purchase transaction.");
+      payment={quoteId:quote.quoteId,signature};
+      pendingShopPayments.set(paymentKey,payment);
+      try{sessionStorage.setItem(recoveryKey,JSON.stringify(payment));}catch{}
+    }else{
     const {Connection,PublicKey,Transaction}=
       await import("https://esm.sh/@solana/web3.js@1.99.0?bundle");
     const {getAssociatedTokenAddressSync,createTransferInstruction}=
@@ -772,6 +800,7 @@ async function buyShopAwt(item,auth){
     if(!signature)throw Error("Phantom did not return the payment transaction.");
     payment={quoteId:quote.quoteId,signature};
     pendingShopPayments.set(paymentKey,payment);
+    }
   }
   shopPaymentSignature=payment.signature;
   let unavailable=0;
@@ -779,9 +808,13 @@ async function buyShopAwt(item,auth){
     shopStatus="Payment submitted. Checking blockchain confirmation.";renderShop();
     try{
       const data=await request({action:"verify",quoteId:payment.quoteId,signature:payment.signature});
-      if(data?.verified===true){pendingShopPayments.delete(paymentKey);return data;}
+      if(data?.verified===true){pendingShopPayments.delete(paymentKey);if(raidStone)try{sessionStorage.removeItem(recoveryKey);}catch{}return data;}
       unavailable=0;
     }catch(error){
+      if(raidStone&&error?.message==="SHOP_PAYMENT_FAILED_ONCHAIN"){
+        pendingShopPayments.delete(paymentKey);
+        try{sessionStorage.removeItem(recoveryKey);}catch{}
+      }
       if(!["SHOP_RECEIPT_RPC_UNAVAILABLE","SOLANA_RPC_UNAVAILABLE","Failed to send a request to the Edge Function","Failed to fetch"].includes(error?.message))throw error;
       unavailable++;
     }
