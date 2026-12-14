@@ -24,7 +24,7 @@ async function withConnection(web3,fn){
  }
  throw last||Error("Solana RPC unavailable");
 }
-async function mintState(connection,web3,spl,mintAddress,wallet){
+async function mintState(connection,web3,spl,mintAddress,wallet,walletApproval=false){
  if(!allowed.has(mintAddress))throw Error("Unsupported Pump.fun asset.");
  const mint=new web3.PublicKey(mintAddress),user=new web3.PublicKey(wallet);
  const account=await connection.getAccountInfo(mint);
@@ -32,6 +32,10 @@ async function mintState(connection,web3,spl,mintAddress,wallet){
  const tokenProgram=account.owner;
  if(spl.unpackMint(mint,account,tokenProgram).decimals!==6)throw Error("Unexpected token precision.");
  const ata=spl.getAssociatedTokenAddressSync(mint,user,false,tokenProgram);
+ if(walletApproval){
+  const ataInfo=await connection.getAccountInfo(ata);
+  return {mint,user,tokenProgram,ataInfo};
+ }
  const [sol,ataInfo]=await Promise.all([connection.getBalance(user),connection.getAccountInfo(ata)]);
  return {mint,user,tokenProgram,ataInfo,sol:String(sol),token:ataInfo?spl.unpackAccount(ata,ataInfo,tokenProgram).amount.toString():"0"};
 }
@@ -42,11 +46,11 @@ async function balances(mint,wallet){
   return {sol,token};
  });
 }
-async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side}){
+async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side,walletApproval=false}){
  const {mint,user,tokenProgram,ataInfo,sol,token}=state;
  if(!["BUY","SELL"].includes(side)||!/^\d+$/.test(rawAmount)||BigInt(rawAmount)<=0n||BigInt(rawAmount)>18446744073709551615n)throw Error("Invalid trade amount.");
  const buying=side==="BUY",amount=new BN(rawAmount,10),slippage=1;
- if(amount.gt(new BN(buying?sol:token,10)))throw Error("Insufficient balance.");
+ if(!walletApproval&&amount.gt(new BN(buying?sol:token,10)))throw Error("Insufficient balance.");
  const curveInfo=await connection.getAccountInfo(pump.bondingCurvePda(mint));
  if(!curveInfo||curveInfo.owner.toBase58()!==PUMP)throw Error("Pump.fun bonding curve unavailable.");
  const curve=pump.PUMP_SDK.decodeBondingCurve(curveInfo);
@@ -97,19 +101,21 @@ async function buildFromState({web3,BN,pump,amm,connection,state,rawAmount,side}
  const bytes=new DataView(tradeIx.data.buffer,tradeIx.data.byteOffset,tradeIx.data.byteLength);
  const limit=bytes.getBigUint64(16,true);
  if(limit<=0n)throw Error("Invalid slippage limit.");
- if(buying&&limit>BigInt(sol))throw Error("Insufficient SOL for maximum trade cost.");
+ if(!walletApproval&&buying&&limit>BigInt(sol))throw Error("Insufficient SOL for maximum trade cost.");
  const {blockhash,lastValidBlockHeight}=await connection.getLatestBlockhash("confirmed");
  const message=new web3.TransactionMessage({payerKey:user,recentBlockhash:blockhash,instructions:[web3.ComputeBudgetProgram.setComputeUnitLimit({units:route==="PumpSwap"?400000:300000}),...ixs]}).compileToV0Message();
  if(message.header.numRequiredSignatures!==1||!message.staticAccountKeys[0].equals(user))throw Error("Unexpected transaction signer.");
  const tx=new web3.VersionedTransaction(message);
+ if(walletApproval)return {tx,connection,lastValidBlockHeight,route,expected:expected.toString(),limit:limit.toString(),tradeFee};
  const fee=await connection.getFeeForMessage(message,"confirmed");
  if(fee.value===null)throw Error("Network fee unavailable.");
  if(BigInt(sol)<BigInt(fee.value)+(buying?limit:0n))throw Error("Insufficient SOL for network fee.");
  return {tx,connection,lastValidBlockHeight,route,expected:expected.toString(),limit:limit.toString(),networkFee:String(fee.value),tradeFee,sol,token};
 }
-async function quote(mint,wallet,rawAmount,side){
+async function quote(mint,wallet,rawAmount,side,{walletApproval=false}={}){
+ walletApproval=walletApproval===true&&side==="BUY";
  const [web3,bn,spl,pump,amm]=await sdk();
- return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet),rawAmount,side}));
+ return withConnection(web3,async connection=>buildFromState({web3,BN:bn.default,pump,amm,connection,state:await mintState(connection,web3,spl,mint,wallet,walletApproval),rawAmount,side,walletApproval}));
 }
 async function simulate(result){
  const response=await result.connection.simulateTransaction(result.tx,{sigVerify:false,replaceRecentBlockhash:true,commitment:"confirmed"});
