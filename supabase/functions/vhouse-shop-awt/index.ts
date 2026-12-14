@@ -189,9 +189,9 @@ Deno.serve(async(req)=>{
   const body=await req.json();
   const thing=String(body?.thing||"");
   const atm=body.paymentFlow==="atm-token-buy";
-  const token=atm?Object.values(CATALOG).find(entry=>entry.symbol===body.currency):null;
-  if(atm?(!token||![100,500,1000,2500].includes(body.usdCents)):!Object.hasOwn(CATALOG,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
-  const item=atm?{...token!,cents:body.usdCents}:CATALOG[thing];
+  const atmToken=atm?Object.values(CATALOG).find(entry=>entry.symbol===body.currency):null;
+  if(atm?(!atmToken||![100,500,1000,2500].includes(body.usdCents)):!Object.hasOwn(CATALOG,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
+  const item=atm?{...atmToken!,cents:body.usdCents}:CATALOG[thing];
   if(!atm&&body.action==="verify"){
    const sig=String(body.signature||"");
    if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(sig))return reply({error:"SHOP_INVALID_SIGNATURE"},400);
