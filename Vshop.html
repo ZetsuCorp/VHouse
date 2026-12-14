@@ -600,65 +600,90 @@ let shopCash=null, shopInventory=new Map(), shopBusy=false, shopLoading=false;
 let shopReservedStones=0;
 let shopReadId=0, shopPlayerId=null;
 let shopActiveJourneys=[];
+let shopEntryLoad=null;
 const shopSafe=value=>String(value??"").replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
 const purchasedItemNames=new Set([...boosts,...services].map(item=>item.name));
 
-async function loadShopPlayer(){
+async function loadShopPlayer({entry=false,item=null,refreshAccount=false}={}){
+  const menu=activeShop;
+  // Finish the entry read before handling a more specific click.
+  if(!entry&&shopEntryLoad)await shopEntryLoad;
   const readId=++shopReadId;
-  shopCash=null;
-  shopInventory=new Map();
-  shopReservedStones=0;
-  shopPlayerId=null;
-  shopActiveJourneys=[];
   shopLoading=true;
   if(!shopMenuOverlay.hidden)renderShop();
   try{
     const auth=window.VHouseAuth;
     await auth.ready;
-    const player=auth.getStartupData();
     const user=auth.getUser();
     if(readId!==shopReadId)return;
     if(!user){
       shopStatus="Sign in to view your inventory and buy items.";
       return;
     }
+    const player=auth.getStartupData();
+    if(shopPlayerId!==user.id){
+      shopPlayerId=user.id;
+      const balance=player?.account?.igm_balance;
+      shopCash=balance!=null&&Number.isFinite(Number(balance))?Number(balance):null;
+      shopInventory=new Map((player?.inventory||[]).filter(row=>row.type==="Item"&&purchasedItemNames.has(row.thing))
+        .map(row=>[row.thing,Number(row.quantity)||0]));
+      shopReservedStones=0;
+      shopActiveJourneys=[];
+      if(!shopMenuOverlay.hidden)renderShop();
+    }
     const client=auth.getClient();
-    const menu=activeShop;
-    // Only read the current item quantities and activity for the selected menu.
-    const names=menu==="Mission Boosts"?boosts.map(item=>item.name):services.map(item=>item.name);
+    const names=entry?[...purchasedItemNames]:item?[item.name]:
+      (menu==="Mission Boosts"?boosts:services).map(row=>row.name);
+    const readAccount=entry||refreshAccount||item?.currency==="VCASH"||shopCash===null;
+    const readJourneys=!entry&&(item?item.name==="Emergency Recall Ticket":menu==="Journey Service");
+    const readRaid=!entry&&(item?item.name==="Lucky Stone":menu==="Mission Boosts");
     const [accountResult,itemResult,journeyResult,raidResult]=await Promise.all([
-      player?.account?{data:player.account,error:null}:client.from("vhouse_accounts")
-        .select("igm_balance,reward_bags_total").eq("id",user.id).maybeSingle(),
+      readAccount?client.from("vhouse_accounts")
+        .select("igm_balance,reward_bags_total").eq("id",user.id).maybeSingle():null,
       client.from("vhouse_player_inventory").select("thing,type,quantity,state,updated_at")
         .eq("player_id",user.id).eq("type","Item").in("thing",names),
-      menu==="Journey Service"?client.from("vhouse_journey_records")
-        .select("card_id,snapshot").eq("player_id",user.id).eq("status","ON_JOURNEY"):{data:[],error:null},
-      menu==="Mission Boosts"?client.from("vhouse_raid_records")
+      readJourneys?client.from("vhouse_journey_records")
+        .select("card_id,snapshot").eq("player_id",user.id).eq("status","ON_JOURNEY"):null,
+      readRaid?client.from("vhouse_raid_records")
         .select("card_snapshot").eq("player_id",user.id)
-        .in("status",["ACTIVE","RESULTS_READY"]).limit(1).maybeSingle():{data:null,error:null}
+        .in("status",["ACTIVE","RESULTS_READY"]).limit(1).maybeSingle():null
     ]);
-    for(const result of [accountResult,itemResult,journeyResult,raidResult])if(result.error)throw result.error;
     if(readId!==shopReadId||auth.getUser()?.id!==user.id)return;
-    shopPlayerId=user.id;
-    shopCash=Number(accountResult.data?.igm_balance);
-    if(!Number.isFinite(shopCash)||shopCash<0)throw Error("Invalid VCARD CASH balance.");
-    for(const item of itemResult.data||[])shopInventory.set(item.thing,Number(item.quantity)||0);
-    if(player){
-      const inventory=(player.inventory||[]).filter(item=>item.type!=="Item"||!names.includes(item.thing));
-      auth.updateStartupData({inventory:[...inventory,...(itemResult.data||[])]});
+    // Apply successful reads independently; a failed activity read must not erase valid inventory or cash.
+    const cached=auth.getStartupData();
+    const patch={};
+    if(accountResult&&!accountResult.error){
+      const balance=accountResult.data?.igm_balance;
+      if(balance==null||!Number.isFinite(Number(balance))||Number(balance)<0)throw Error("Invalid VCARD CASH balance.");
+      shopCash=Number(balance);
+      if(cached?.account)patch.account={...cached.account,...accountResult.data};
     }
-    shopActiveJourneys=(journeyResult.data||[]).map(journey=>({
-      id:journey.card_id,name:journey.snapshot?.card?.name||"VCard"
-    }));
-    const raidSnapshot=raidResult.data?.card_snapshot;
-    shopReservedStones=raidSnapshot?.raidLuckyStonesReserved===true
-      ?Math.max(0,Math.floor(Number(raidSnapshot.raidLuckyStones)||0)):0;
+    if(!itemResult.error){
+      for(const name of names)shopInventory.delete(name);
+      for(const row of itemResult.data||[])shopInventory.set(row.thing,Number(row.quantity)||0);
+      if(cached){
+        const inventory=(cached.inventory||[]).filter(row=>row.type!=="Item"||!names.includes(row.thing));
+        patch.inventory=[...inventory,...(itemResult.data||[])];
+      }
+    }
+    if(cached&&Object.keys(patch).length)auth.updateStartupData(patch);
+    if(patch.account)window.dispatchEvent(new CustomEvent("vhouse:cash-updated",{detail:{useGameData:true}}));
+    if(journeyResult&&!journeyResult.error){
+      shopActiveJourneys=(journeyResult.data||[]).map(journey=>({
+        id:journey.card_id,name:journey.snapshot?.card?.name||"VCard"
+      }));
+    }
+    if(raidResult&&!raidResult.error){
+      const raidSnapshot=raidResult.data?.card_snapshot;
+      shopReservedStones=raidSnapshot?.raidLuckyStonesReserved===true
+        ?Math.max(0,Math.floor(Number(raidSnapshot.raidLuckyStones)||0)):0;
+    }
+    for(const result of [accountResult,itemResult,journeyResult,raidResult])if(result?.error)throw result.error;
   }catch(error){
     if(readId!==shopReadId)return;
     console.error("Shop account load:",error);
-    shopCash=null;
     shopStatus="Unable to load player inventory.";
   }finally{
     if(readId===shopReadId){
@@ -666,6 +691,11 @@ async function loadShopPlayer(){
       if(!shopMenuOverlay.hidden)renderShop();
     }
   }
+}
+function refreshShopEntry(){
+  if(shopEntryLoad)return shopEntryLoad;
+  shopEntryLoad=loadShopPlayer({entry:true}).finally(()=>{shopEntryLoad=null;});
+  return shopEntryLoad;
 }
 const shopPrice=item=>item.currency==="AWT"?"$"+item.price.toFixed(2)+" IN AWT":item.price.toLocaleString()+" VCASH";
 const shopPurchaseLabel=item=>item.currency==="AWT"?'<span class="zshop-pay-price">$'+item.price.toFixed(2)+'</span><span class="zshop-pay-method">PAY IN AWT</span>':"BUY · "+shopPrice(item);
@@ -812,7 +842,7 @@ async function buyShopItem(item){
       item.currency==="AWT"?message||"AWT purchase could not be verified.": "Purchase unsuccessful. No items granted.";
     // Fetch authoritative state again if the connection failed after the server processed a purchase.
     shopBusy=false;
-    await loadShopPlayer();
+    await loadShopPlayer({item,refreshAccount:true});
   }finally{
     shopBusy=false;
     if(!shopMenuOverlay.hidden)renderShop();
@@ -956,7 +986,7 @@ async function recallShopJourneys(all){
     recordRecallVisual(visual,Number(data.recalledCount)||0);
     window.dispatchEvent(new Event("vhouse:inventory-updated"));
     shopBusy=false;
-    await loadShopPlayer();
+    await loadShopPlayer({item:services[0]});
   }catch(error){
     console.error("Journey recall:",error);
     const message=String(error?.message||"");
@@ -1096,8 +1126,17 @@ shopMenuContent.addEventListener("click",event=>{
   const index=button.dataset.index;
   if(action==="close-boost"){closeBoostCard();return;}
   shopStatus="";
-  if(action==="select-boost"){openBoostCard(button,Number(index));return;}
-  if(action==="select-service")selectedService=Number(index);
+  if(action==="select-boost"){
+    openBoostCard(button,Number(index));
+    const item=boosts[Number(index)];
+    if(item)void loadShopPlayer({item});
+    return;
+  }
+  if(action==="select-service"){
+    selectedService=Number(index);
+    const item=services[selectedService];
+    if(item)void loadShopPlayer({item});
+  }
   if(action==="select-player")tradeFrom=index;
   if(action==="select-stock")tradeTo=index;
   if(action==="recall-one"||action==="recall-all"){
@@ -1141,7 +1180,6 @@ function closeShopMenu(){
   if(shopMenuOverlay.hidden)return;
   resetBoostCard();
   shopMenuOverlay.hidden=true;
-  ++shopReadId;
   shopMenuContent.replaceChildren();
   if(shopMenuTrigger)shopMenuTrigger.focus();
 }
@@ -1166,6 +1204,8 @@ window.VHouseAuth?.subscribe(user=>{
   shopLoading=false;
   if(!shopMenuOverlay.hidden)renderShop();
 });
+void refreshShopEntry();
+window.addEventListener("pageshow",event=>{if(event.persisted)void refreshShopEntry();});
 </script>
 <script src="assets/vhouse-cards.js"></script>
 <script src="assets/vhouse-player.js"></script>
