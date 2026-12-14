@@ -158,7 +158,7 @@ html, body {
 .zatm-token:is(:hover,:focus-visible){outline:2px solid #ffdc89;box-shadow:0 0 8px #ffb82b}
 .zatm-amount{background:linear-gradient(#60447d,#2e2043);border:1px solid #e5bd6d;color:#ffe2ab;font:900 clamp(12px,4cqw,36px)/1 Arial,sans-serif}
 .zatm-amount-title{position:absolute;left:13.3%;right:13.4%;top:32%;text-align:center;color:#ffe2ab;background:#2e2043;font:800 clamp(10px,2.5cqw,20px)/1.3 Arial,sans-serif}
-.zatm-error{position:absolute;left:4%;right:4%;bottom:1%;background:#2e2043;color:#ffe2ab;text-align:center;font:700 clamp(9px,1.8cqw,14px)/1.2 Arial,sans-serif}
+.zatm .zshop-status{position:absolute;left:4%;right:4%;bottom:1%}
 .zshop{font-family:Arial,sans-serif;color:#f7ead4;width:100%;height:100%;
   display:flex;flex-direction:column;border:1px solid #bc9357;border-radius:.65cqw;
   background:linear-gradient(135deg,#292135,#141423);overflow:hidden}
@@ -763,15 +763,12 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
   const connection=await phantom.connect();
   const wallet=connection?.publicKey?.toBase58?.()||phantom.publicKey?.toBase58?.();
   if(!wallet)throw Error("PHANTOM_WALLET_NOT_CONNECTED");
-  const quote=itemFlow?await itemFlow.quote(wallet):{
-    mint:shopTokenMints[currency],
-    lamports:String(Math.floor(usd*1e9/await window.VHouseMarketData.solPrice()))
-  };
+  const quote=await itemFlow.quote(wallet);
   const {createPumpTradeModule}=await import("./assets/vhouse-pump-trade.js");
   const engine=createPumpTradeModule();
   const trade=await engine.quote(quote.mint,wallet,quote.lamports,"BUY");
   let tx=trade.tx;
-  if(itemFlow){
+  if(quote.memo){
     const web3=await import("https://esm.sh/@solana/web3.js@1.98.4?bundle");
     const message=web3.TransactionMessage.decompile(trade.tx.message);
     message.instructions.push(new web3.TransactionInstruction({
@@ -781,14 +778,14 @@ async function purchaseCommunityToken(currency,usd,itemFlow){
     await engine.simulate({...trade,tx});
     if(phantom.publicKey?.toBase58()!==wallet||!itemFlow.sameBuyer())throw Error("SHOP_WALLET_MISMATCH");
     if(await trade.connection.getBlockHeight("confirmed")>=trade.lastValidBlockHeight)throw Error("Quote expired. Try again.");
-    itemFlow.beforeApproval();
   }
+  itemFlow.beforeApproval();
   const receipt=await phantom.signAndSendTransaction(tx,{skipPreflight:false,preflightCommitment:"confirmed"});
   const signature=typeof receipt==="string"?receipt:receipt?.signature;
   if(!signature)throw Error("Phantom did not return the purchase transaction.");
   return {quoteId:quote.quoteId,signature};
 }
-async function buyShopToken(item,auth){
+async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
   const buyer=auth.getUser()?.id;
   const client=auth.getClient();
   async function request(body){
@@ -797,6 +794,12 @@ async function buyShopToken(item,auth){
     if(data?.error)throw Error(data.error);
     if(auth.getUser()?.id!==buyer)throw Error("Account changed during purchase.");
     return data;
+  }
+  if(tokenOnly){
+    return purchaseCommunityToken(item.currency,item.price,{
+      quote:wallet=>request({action:"quote",walletAddress:wallet,paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100)}),
+      beforeApproval:()=>report("Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.")
+    });
   }
   const paymentKey=JSON.stringify([buyer,item.name]);
   const raidStone=item.name==="Lucky Stone",recoveryKey=raidStone?"vhouse-raid-stone-receipt:"+buyer:"vhouse-shop-token-receipt:"+paymentKey;
@@ -1199,13 +1202,20 @@ shopMenuContent.addEventListener("click",event=>{
     const atm=button.closest(".zatm");
     const buttons=atm.querySelectorAll(".zatm-amount");
     for(const control of buttons)control.disabled=true;
-    atm.querySelector(".zatm-error")?.remove();
-    void purchaseCommunityToken(atm.dataset.purchaseToken,Number(index)).catch(error=>{
-      const message=document.createElement("div");
-      message.className="zatm-error";
-      message.setAttribute("role","alert");
-      message.textContent=error?.message||String(error);
+    let message=atm.querySelector(".zshop-status");
+    if(!message){
+      message=document.createElement("div");
+      message.className="zshop-status";
+      message.setAttribute("role","status");
       atm.append(message);
+    }
+    const report=text=>{message.textContent=text;};
+    const item={currency:atm.dataset.purchaseToken,price:Number(index)};
+    report("Buy $"+item.price.toFixed(2)+" of "+item.currency);
+    void buyShopToken(item,window.VHouseAuth,true,report).then(()=>{
+      report("Payment submitted.");
+    }).catch(error=>{
+      report(error?.message||String(error));
     }).finally(()=>{
       for(const control of buttons)control.disabled=false;
     });

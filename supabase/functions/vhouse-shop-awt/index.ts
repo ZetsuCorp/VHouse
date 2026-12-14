@@ -188,9 +188,11 @@ Deno.serve(async(req)=>{
   const player=user.user.id,db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const body=await req.json();
   const thing=String(body?.thing||"");
-  if(!Object.hasOwn(CATALOG,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
-  const item=CATALOG[thing];
-  if(body.action==="verify"){
+  const atm=body.paymentFlow==="atm-token-buy";
+  const token=atm?Object.values(CATALOG).find(entry=>entry.symbol===body.currency):null;
+  if(atm?(!token||![100,500,1000,2500].includes(body.usdCents)):!Object.hasOwn(CATALOG,thing))return reply({error:"ITEM_NOT_FOR_SALE"},400);
+  const item=atm?{...token!,cents:body.usdCents}:CATALOG[thing];
+  if(!atm&&body.action==="verify"){
    const sig=String(body.signature||"");
    if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(sig))return reply({error:"SHOP_INVALID_SIGNATURE"},400);
    const {data:q,error}=await db.from("vhouse_shop_awt_payments").select("*").eq("id",body.quoteId).eq("player_id",player).eq("thing",thing).maybeSingle();
@@ -203,12 +205,13 @@ Deno.serve(async(req)=>{
   if(ae||!account?.wallet_address)throw Error("PLAYER_WALLET_NOT_LINKED");
   if(body.walletAddress!==account.wallet_address)throw Error("SHOP_WALLET_MISMATCH");
   const owner=new PublicKey(account.wallet_address);
-  if(body.paymentFlow!=="token-buy"&&!(thing==="Lucky Stone"&&body.paymentFlow==="raid-stone-buy"))throw Error("SHOP_TOKEN_BUY_REQUIRED");
+  if(!atm&&body.paymentFlow!=="token-buy"&&!(thing==="Lucky Stone"&&body.paymentFlow==="raid-stone-buy"))throw Error("SHOP_TOKEN_BUY_REQUIRED");
   const {freshMarket,solAsset}=await getShopMarket();
   const market=freshMarket();
   await market.refresh();
   const lamports=unitsForUsdCents(BigInt(item.cents),market.displayPrice(solAsset),9);
   if(lamports<=0n||lamports>18446744073709551615n)throw Error("SHOP_AMOUNT_INVALID");
+  if(atm)return reply({usdCents:item.cents,lamports:lamports.toString(),mint:item.mint,walletAddress:owner.toBase58()});
   const id=crypto.randomUUID();
   const {error}=await db.rpc("vhouse_shop_awt_reserve",{p_id:id,p_player:player,p_thing:thing,p_wallet:owner.toBase58(),p_cents:item.cents,p_amount:lamports.toString(),p_decimals:9,p_tx:null,p_height:null});
   if(error)throw Error(error.message);
