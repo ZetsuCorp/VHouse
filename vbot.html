@@ -269,6 +269,38 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     };
   }
   let timedRecord=null,timedBusy=false,timedMessage="",timedPoll=null,timedView=0,timedReady=false;
+  let timedRun=null,timedSummary="";
+  function timedAmount(calculation,index){
+    const cents=BigInt(calculation.amountFor(index));
+    return (cents/100n).toString()+"."+(cents%100n).toString().padStart(2,"0");
+  }
+  function finishTimedRun(message){
+    clear();clearTimedPoll();timedView++;timedRun=null;timedSetup=false;awtSetup=false;awtConfirm=false;awtQuote=null;awtApprovedQuote=null;awtReceipt=null;awtMessage="";
+    timedSummary=message;stage=5;render();
+    later(()=>{timedSummary="";standby();},1000);
+  }
+  async function haltTimedRun(message){
+    if(!timedRun)return;
+    clearTimedPoll();timedBusy=true;render();
+    try{if(timedRecord?.status==="running")applyTimedRecord(await timeManager.stop(timedRun.id));}
+    catch(error){message+=" Timer stop: "+(error?.message||"Unavailable");}
+    finally{timedBusy=false;finishTimedRun(message);}
+  }
+  async function advanceTimed(){
+    if(!timedRun||stage!==5||timedBusy||awtSubmitting||awtReceipt)return;
+    if(timedRecord?.id!==timedRun.id||timedRecord.status==="stopped"){finishTimedRun("Timed purchase stopped.");return;}
+    if(timedRun.reported>=timedRun.count){finishTimedRun("Purchases complete: "+timedRun.reported+" / "+timedRun.count);return;}
+    if(Number(timedRecord.elapsed_count)<=timedRun.reported)return;
+    clearTimedPoll();
+    timedRun.reportedCurrent=false;awtAmount=timedAmount(timedRun.calculation,timedRun.reported);
+    awtSetup=true;awtConfirm=false;awtQuote=null;awtApprovedQuote=null;awtMessage="";stage=2;render();
+    await quoteAwt();
+    if(!canBuyAwt()){await haltTimedRun(awtMessage||"Purchase quote unavailable.");return;}
+    awtConfirm=true;
+    await approveAwt();
+    if(!awtReceipt){await haltTimedRun(awtMessage||"Purchase submission unavailable.");return;}
+    if(["confirmed","failed"].includes(awtReceipt.status))later(finishAwt,1000);
+  }
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
   let awtConfirm=false,awtApprovedQuote=null,awtSubmitting=false,awtReceipt=null;
   function canBuyAwt(){
@@ -311,10 +343,19 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       if(attempt<11)await new Promise(resolve=>setTimeout(resolve,2000));
     }
     stage=4;
+    if(timedRun&&awtReceipt.status==="confirmed"&&!timedRun.reportedCurrent){timedRun.reported++;timedRun.reportedCurrent=true;}
     try{const data=await walletRequest({action:"evaluate"});if(data?.address===walletInfo?.address&&data?.balances)walletInfo=data;}catch{}
     render();
   }
   function finishAwt(){
+    if(timedRun){
+      if(!awtReceipt||!["confirmed","failed"].includes(awtReceipt.status))return;
+      clear();const failed=awtReceipt.status==="failed";
+      awtReceipt=null;awtQuote=null;awtApprovedQuote=null;awtMessage="";awtConfirm=false;awtSetup=false;
+      if(failed){void haltTimedRun(purchaseToken+" purchase failed.");return;}
+      if(timedRun.reported>=timedRun.count){finishTimedRun("Purchases complete: "+timedRun.reported+" / "+timedRun.count);return;}
+      stage=5;render();scheduleTimedPoll();return;
+    }
     awtReceipt=null;awtQuote=null;awtApprovedQuote=null;awtMessage="";stage=5;render();later(standby,1000);
   }
   function openPurchaseMode(token){
@@ -338,20 +379,20 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   }
   function scheduleTimedPoll(){
     clearTimedPoll();
-    if(timedSetup&&timedRecord?.status==="running")timedPoll=setTimeout(()=>void refreshTimed(),1000);
+    if((timedRun&&stage===5)||(timedSetup&&timedRecord?.status==="running"))timedPoll=setTimeout(()=>void refreshTimed(),1000);
   }
   async function refreshTimed(initial=false){
-    if(!timedSetup||timedBusy)return;
+    if((!timedSetup&&!timedRun)||timedBusy)return;
     const view=timedView;
     timedBusy=true;
     if(initial)render();
     try{
       const record=await timeManager.status();
       if(view!==timedView)return;
-      if(initial||record?.status==="running"||timedRecord?.id===record?.id)applyTimedRecord(record);
+      if(timedRun||initial||record?.status==="running"||timedRecord?.id===record?.id)applyTimedRecord(record);
       timedReady=true;timedMessage="";
     }catch(error){if(view===timedView)timedMessage=error?.message||"Timer status unavailable.";}
-    finally{if(view===timedView){timedBusy=false;render();scheduleTimedPoll();}}
+    finally{if(view===timedView){timedBusy=false;render();if(timedRun&&!timedMessage)void advanceTimed();scheduleTimedPoll();}}
   }
   function openTimedSetup(){
     purchaseModeOpen=false;timedSetup=true;purchaseModeSelected=1;timedView++;timedRecord=null;timedReady=false;timedMessage="";timedBusy=false;render();void refreshTimed(true);
@@ -364,9 +405,19 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     if(!timedSetup||timedBusy||!timedReady)return;
     if(action==="start"&&timedRecord?.status==="running")return;
     if(action==="stop"&&timedRecord?.status!=="running")return;
+    const settings=timeManager.settings(),calculation=action==="start"?calculateTimedPurchase(settings):null;
+    if(action==="start"&&(!calculation||BigInt(calculation.baseCents)<=0n)){
+      timedMessage="Enter at least $0.01 per purchase and a valid duration.";render();return;
+    }
     clearTimedPoll();timedBusy=true;timedMessage="";render();
     try{
-      applyTimedRecord(action==="start"?await timeManager.start(purchaseToken):await timeManager.stop(timedRecord.id));
+      const record=action==="start"?await timeManager.start(purchaseToken):await timeManager.stop(timedRecord.id);
+      applyTimedRecord(record);
+      if(action==="start"){
+        if(!record?.id||record.purchase_count!==Number(settings.count)||record.status!=="running")throw Error("Invalid started timer.");
+        timedRun={id:record.id,count:Number(settings.count),calculation,reported:0,reportedCurrent:false};
+        timedSetup=false;chosen=actions[selected];stage=5;
+      }
     }catch(error){timedMessage=error?.message||"Timer request failed.";}
     finally{timedBusy=false;render();scheduleTimedPoll();}
   }
@@ -403,10 +454,10 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
         pane.append(profileRow("Remaining",remaining+"s"),profileRow("Next event",next+"s"));
       }
     }
-    const note=document.createElement("div");note.className="lcd-purchase-note";note.textContent=timedMessage||(timedBusy?"Reading server timer…":"Timer test only — no purchases.");pane.append(note);
+    const note=document.createElement("div");note.className="lcd-purchase-note";note.textContent=timedMessage||(timedBusy?"Reading server timer…":"Confirm to start scheduled purchases.");pane.append(note);
     const controls=document.createElement("div");controls.className="lcd-purchase-controls confirm";
     const back=document.createElement("button");back.type="button";back.textContent="BACK";back.disabled=timedBusy;back.onclick=closeTimedSetup;
-    const action=document.createElement("button");action.type="button";action.textContent=active?"STOP TIMER":timedReady?"START TIMER":"CHECK TIMER";action.disabled=timedBusy;action.onclick=()=>{if(!timedReady)void refreshTimed(true);else void changeTimed(active?"stop":"start");};
+    const action=document.createElement("button");action.type="button";action.textContent=active?"STOP TIMER":timedReady?"START PURCHASES":"CHECK TIMER";action.disabled=timedBusy;action.onclick=()=>{if(!timedReady)void refreshTimed(true);else void changeTimed(active?"stop":"start");};
     controls.append(back,action);pane.append(controls);main.append(pane);
   }
   function openAwtSetup(token){
@@ -505,10 +556,10 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const body=stage===0
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
       : stage===1?(walletError||"Initializing wallet and retrieving balances...")
-      : stage===2?(purchaseModeOpen?"Choose purchase type:":timedSetup?"Set purchase schedule:":awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
+      : stage===2?(timedRun?(awtMessage||"Preparing "+purchaseToken+" purchase…"):purchaseModeOpen?"Choose purchase type:":timedSetup?"Set purchase schedule:":awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
       : stage===3?(awtReceipt?"Verifying "+purchaseToken+" purchase…":"Simulating verification: "+chosen)
       : stage===4?(awtReceipt?(awtReceipt.status==="confirmed"?purchaseToken+" purchase confirmed.":awtReceipt.status==="failed"?purchaseToken+" purchase failed.":purchaseToken+" transaction pending. Check its status before another purchase.") :chosen+" — simulation complete. No live transaction.")
-      :"Returning to standby.";
+      :(timedSummary||(timedRun?(timedMessage||"Waiting for next scheduled purchase…"):"Returning to standby."));
     for(const child of [...screen.children])if(child!==topline&&child!==profile)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
@@ -516,13 +567,15 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const title=document.createElement("div");title.className="lcd-stage";title.textContent=(awtSetup||purchaseModeOpen||timedSetup)?"BUY "+purchaseToken:(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
+    if(timedRun){main.append(profileRow("Purchases",timedRun.reported+" / "+timedRun.count));if(stage===2)main.append(profileRow("Spend (USD)",awtAmount));}
     if(awtReceipt&&(stage===3||stage===4)){
       const link=document.createElement("a");link.href="https://solscan.io/tx/"+encodeURIComponent(awtReceipt.signature);link.target="_blank";link.rel="noopener noreferrer";link.textContent="VIEW TRANSACTION";link.style.color="inherit";main.append(link);
       if(stage===4&&!awtSubmitting){
         const controls=document.createElement("div");controls.className="lcd-purchase";
-        const button=document.createElement("button");button.type="button";const pending=!["confirmed","failed"].includes(awtReceipt.status);button.textContent=pending?"CHECK STATUS":"CONTINUE";button.onclick=()=>{if(!pending){finishAwt();return;}if(awtSubmitting)return;awtSubmitting=true;stage=3;render();void verifyAwt().finally(()=>{awtSubmitting=false;render();});};controls.append(button);main.append(controls);
+        const button=document.createElement("button");button.type="button";const pending=!["confirmed","failed"].includes(awtReceipt.status);button.textContent=pending?"CHECK STATUS":"CONTINUE";button.onclick=()=>{if(!pending){finishAwt();return;}if(awtSubmitting)return;awtSubmitting=true;stage=3;render();void verifyAwt().finally(()=>{awtSubmitting=false;render();if(timedRun&&["confirmed","failed"].includes(awtReceipt?.status))later(finishAwt,1000);});};controls.append(button);main.append(controls);
       }
-    }else if(stage===2&&purchaseModeOpen){renderPurchaseMode(main);}
+    }else if(stage===2&&timedRun){/* Execute uses the existing purchase operation. */}
+    else if(stage===2&&purchaseModeOpen){renderPurchaseMode(main);}
     else if(stage===2&&timedSetup){renderTimedSetup(main);}
     else if(stage===2&&awtSetup){renderAwtSetup(main);}
     else if(stage===2){
@@ -535,7 +588,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       });main.append(list);
     }
     const footer=document.createElement("div");footer.className="lcd-footer";
-    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":purchaseModeOpen?"A: SELECT  B: BACK":timedSetup?(timedRecord?.status==="running"?"A: STOP  B: BACK":"A: START  B: BACK"):awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
+    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":timedRun?"B: STOP":purchaseModeOpen?"A: SELECT  B: BACK":timedSetup?(timedRecord?.status==="running"?"A: STOP  B: BACK":"A: START  B: BACK"):awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
     const progress=document.createElement("span");progress.className="lcd-progress";progress.setAttribute("aria-label","Stage "+(stage+1)+" of 6");
     stages.forEach((_,i)=>{const mark=document.createElement("i");if(i<=stage)mark.className="done";progress.append(mark)});
     footer.append(hint,progress);screen.append(header,title,main,footer);
@@ -570,12 +623,12 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     }
   }
   function start(){if(running)return;running=true;standby();}
-  function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(purchaseModeOpen){purchaseModeOpen=false;timeManager.reset();render();return;}if(timedSetup){closeTimedSetup();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
-  function move(delta){if(!profile.hidden||awtSetup||timedSetup||stage!==2)return;if(purchaseModeOpen){purchaseModeSelected=(purchaseModeSelected+delta+2)%2;render();return;}selected=(selected+delta+actions.length)%actions.length;render();}
+  function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(timedRun){if(!awtBusy&&!timedBusy)void haltTimedRun("Timed purchase stopped: "+timedRun.reported+" / "+timedRun.count);return;}if(purchaseModeOpen){purchaseModeOpen=false;timeManager.reset();render();return;}if(timedSetup){closeTimedSetup();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
+  function move(delta){if(!profile.hidden||awtSetup||timedSetup||timedRun||stage!==2)return;if(purchaseModeOpen){purchaseModeSelected=(purchaseModeSelected+delta+2)%2;render();return;}selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
     if(!profile.hidden||awtSubmitting)return;
     if(awtReceipt){if(stage===4&&["confirmed","failed"].includes(awtReceipt.status))finishAwt();return;}
-    if(stage!==2)return;
+    if(timedRun||stage!==2)return;
     if(purchaseModeOpen){if(purchaseModeSelected===0)openAwtSetup(purchaseToken);else openTimedSetup();return;}
     if(timedSetup){if(!timedReady)void refreshTimed(true);else void changeTimed(timedRecord?.status==="running"?"stop":"start");return;}
     if(awtSetup){if(awtConfirm)approveAwt();else if(awtQuote)continueAwt();else void quoteAwt();return;}
