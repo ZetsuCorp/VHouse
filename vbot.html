@@ -218,7 +218,12 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     profileTotal.replaceChildren(profileRow("TOTAL",walletBalance.textContent));
     profileTokens.replaceChildren(...["SOL","AWT","SCRAPS","AMALIE"].map(symbol=>{
       const qty=walletInfo?.balances?.[symbol];
-      return profileRow(symbol,qty===undefined?"—":qty);
+      const quantity=Number(qty);
+      const asset=api?.assets.find(a=>a.symbol===symbol);
+      const price=asset&&market?market.displayPrice(asset):null;
+      const value=Number.isFinite(quantity)&&quantity>=0&&(quantity===0||Number.isFinite(price)&&price>0)?quantity*(quantity===0?0:price):null;
+      const usd=value===null||!Number.isFinite(value)?"—":value.toLocaleString("en-US",{style:"currency",currency:"USD"});
+      return profileRow(symbol,qty===undefined?"—":qty+"  ("+usd+")");
     }));
   }
   function closeProfile(){
