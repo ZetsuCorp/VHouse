@@ -84,7 +84,15 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .lcd-profile-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #344b2c;padding-bottom:.5cqw;gap:6px}
 .lcd-profile-head strong{font-size:clamp(13px,2cqw,22px)}
 .lcd-profile button{font:inherit;color:#e4efd5;background:#344b2c;padding:.4cqw .8cqw;border-radius:2px}
-.lcd-profile-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.lcd-profile-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#526a45 #9eb28a;padding-right:.5cqw}
+.lcd-profile-scroll::-webkit-scrollbar{width:5px}
+.lcd-profile-scroll::-webkit-scrollbar-track{background:#9eb28a}
+.lcd-profile-scroll::-webkit-scrollbar-thumb{background:#526a45;border-radius:8px}
+.lcd-profile-scroll::-webkit-scrollbar-button{display:none}
+.lcd-history-amounts{font-weight:900;margin:.2cqw 0}
+.lcd-profile-history .lcd-profile-row>div{min-width:0}
+.lcd-profile-history .lcd-profile-row>span{flex-shrink:0}
+.lcd-profile-history .lcd-profile-row{padding:.6cqw 0}
 .lcd-profile-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #344b2c55;padding:.4cqw 0}
 .lcd-profile-row span:last-child{text-align:right;overflow-wrap:anywhere}
 .lcd-profile-title{margin:.7cqw 0 .3cqw;font-weight:900}
@@ -159,6 +167,19 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
         link.href="https://solscan.io/tx/"+encodeURIComponent(entry.signature);link.target="_blank";link.rel="noopener noreferrer";
         link.textContent=entry.signature.slice(0,10)+"…"+entry.signature.slice(-6);
         date.textContent=entry.blockTime===null?"Slot "+entry.slot:new Date(entry.blockTime*1000).toLocaleString();
+        const details=entry.details;
+        if(details){
+          const heading=document.createElement("strong");heading.textContent=details.type;
+          const amounts=document.createElement("div");amounts.className="lcd-history-amounts";
+          const signed=value=>value==="0"?"0":value.startsWith("-")?value:"+"+value;
+          for(const change of details.tokenChanges??[]){
+            const amount=document.createElement("div");amount.textContent=signed(change.amount)+" "+change.symbol;amounts.append(amount);
+          }
+          const sol=document.createElement("div");sol.textContent=signed(details.solChange)+" SOL (net, excl. fee)";amounts.append(sol);
+          const fee=document.createElement("small");fee.textContent="Wallet fee: "+details.fee+" SOL";
+          info.append(heading,amounts,fee);
+          if(details.tokenDataAvailable===false){const note=document.createElement("small");note.textContent="Token amounts unavailable";info.append(note);}
+        }else{const note=document.createElement("small");note.textContent="Transaction amounts unavailable";info.append(note);}
         info.append(link,date);const status=document.createElement("span");status.textContent=entry.success?"Confirmed":"Failed";row.append(info,status);return row;
       });
       profileHistory.replaceChildren(...rows);
