@@ -124,13 +124,18 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
 
 .vboy-boot{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;background:linear-gradient(135deg,#b8c8a0,#91a67c);padding:1em;text-align:center}
 .vboy-boot[hidden],.vboy-pin[hidden]{display:none!important}
-.vboy-boot-logo{font-size:clamp(28px,6cqw,65px);font-weight:900;letter-spacing:-.08em;animation:vboyBoot .95s ease-out both}
-@keyframes vboyBoot{from{transform:translateY(-65%);opacity:0}to{transform:translateY(0);opacity:1}}
+.vboy-boot-brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.28em;width:100%}
+.vboy-boot-logo{display:block;width:min(80%,22cqw);height:auto;overflow:visible;color:#243b1b;animation:vboyBoot 1.65s steps(32,end) both}
+.vboy-boot-subtitle{font:700 clamp(10px,1.4cqw,16px)/1.25 monospace;letter-spacing:.035em;animation:vboySubtitle .35s 1.65s both}
+@keyframes vboyBoot{0%{transform:translateY(-180%)}100%{transform:translateY(0)}}
+@keyframes vboySubtitle{from{opacity:0}to{opacity:1}}
+.vboy-boot:has(.vboy-pin:not([hidden])) .vboy-boot-logo{width:min(65%,15cqw)}
+@media(max-width:600px) and (orientation:portrait){.vboy-boot-logo{width:78%}.vboy-boot:has(.vboy-pin:not([hidden])) .vboy-boot-logo{width:55%}}
 .vboy-pin{display:flex;flex-direction:column;align-items:center;gap:.55em;width:100%;font-size:clamp(11px,1.5cqw,17px)}
 .vboy-pin input{width:min(100%,11em);padding:.4em;background:#d0dfbb;border:1px solid #344b2c;color:inherit;font:inherit;text-align:center;letter-spacing:.3em}
 .vboy-pin button{padding:.4em 1.3em;background:#344b2c;color:#e4efd5;font:inherit;border-radius:2px}
 #vboyPinStatus{font-size:.85em;min-height:1.2em}
-@media(prefers-reduced-motion:reduce){.vboy-boot-logo{animation:none}}
+@media(prefers-reduced-motion:reduce){.vboy-boot-logo,.vboy-boot-subtitle{animation:none}}
 
 </style>
 </head>
@@ -161,7 +166,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   let unlockToken="",unlockExpires=0;
   const boot=document.createElement("section");
   boot.className="vboy-boot";
-  boot.innerHTML='<div class="vboy-boot-logo">VBoy</div><small>VHOUSE</small><form class="vboy-pin" hidden><label for="vboyPin">ENTER PIN</label><input id="vboyPin" type="password" maxlength="5" pattern="[0-9]{4}[A-Za-z]" placeholder="•••••" autocomplete="off" autocapitalize="characters" required><button type="submit">UNLOCK</button><div id="vboyPinStatus" role="status"></div></form>';
+  boot.innerHTML='<div class="vboy-boot-brand"><svg class="vboy-boot-logo" viewBox="0 0 288 76" role="img" aria-label="VBoy" xmlns="http://www.w3.org/2000/svg"><g fill="currentColor" transform="skewX(-9) translate(13 0)"><path d="M0 8H19L34 47L50 8H69L42 68H25Z"/><path fill-rule="evenodd" d="M75 8H111Q133 8 133 24Q133 34 122 38Q137 41 137 53Q137 68 114 68H75ZM92 21V32H108Q116 32 116 26Q116 21 108 21ZM92 44V55H111Q120 55 120 50Q120 44 111 44Z"/><path fill-rule="evenodd" d="M164 23Q188 23 188 46Q188 69 164 69Q140 69 140 46Q140 23 164 23ZM164 36Q156 36 156 46Q156 56 164 56Q172 56 172 46Q172 36 164 36Z"/><path d="M190 24H207L218 48L228 24H245L220 76H202L210 60Z"/></g><path d="M252 9H259V16H252ZM262 9H269V16H262ZM272 9H279V16H272Z" fill="currentColor"/></svg><div class="vboy-boot-subtitle">VHouse Blockchain Controller</div></div><form class="vboy-pin" hidden><label for="vboyPin">ENTER PIN</label><input id="vboyPin" type="password" maxlength="5" pattern="[0-9]{4}[A-Za-z]" placeholder="•••••" autocomplete="off" autocapitalize="characters" required><button type="submit">UNLOCK</button><div id="vboyPinStatus" role="status"></div></form>';
   const pinForm=boot.querySelector("form"),pinInput=boot.querySelector("input"),pinButton=boot.querySelector("button"),pinStatus=boot.querySelector("#vboyPinStatus");
   const hardware=[...shell.querySelectorAll(".dpad button,.actions button,.system button")];
   const setLocked=locked=>hardware.forEach(button=>button.disabled=locked);
@@ -188,7 +193,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     finally{pinButton.disabled=false;}
   });
   screen.append(boot);
-  setTimeout(()=>{pinForm.hidden=false;},1000);
+  setTimeout(()=>{pinForm.hidden=false;},2750);
   window.addEventListener("pagehide",()=>{unlockToken="";unlockExpires=0;});
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
 
