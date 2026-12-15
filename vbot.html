@@ -417,15 +417,18 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     }finally{awtSubmitting=false;render();}
   }
   async function verifyAwt(){
-    for(let attempt=0;attempt<12;attempt++){
+    const waits=[0,2000,4000,8000,16000];
+    for(let attempt=0;attempt<waits.length;attempt++){
       if(awtReceipt.status==="confirmed"||awtReceipt.status==="failed")break;
+      if(waits[attempt])await new Promise(resolve=>setTimeout(resolve,waits[attempt]));
       try{const result=await walletRequest({action:"verify-token",signature:awtReceipt.signature});awtReceipt.status=result.status;}catch{}
       if(awtReceipt.status==="confirmed"||awtReceipt.status==="failed")break;
-      if(attempt<11)await new Promise(resolve=>setTimeout(resolve,2000));
     }
     stage=4;
     if(timedRun&&awtReceipt.status==="confirmed"&&!timedRun.reportedCurrent){timedRun.reported++;timedRun.reportedCurrent=true;}
-    try{const data=await walletRequest({action:"evaluate"});if(data?.address===walletInfo?.address&&data?.balances)walletInfo=data;}catch{}
+    if(awtReceipt.status==="confirmed"||awtReceipt.status==="failed"){
+      try{const data=await walletRequest({action:"evaluate"});if(data?.address===walletInfo?.address&&data?.balances)walletInfo=data;}catch{}
+    }
     render();
   }
   function finishAwt(){
@@ -460,7 +463,11 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   }
   function scheduleTimedPoll(){
     clearTimedPoll();
-    if((timedRun&&stage===5)||(timedSetup&&timedRecord?.status==="running"))timedPoll=setTimeout(()=>void refreshTimed(),1000);
+    if(!((timedRun&&stage===5)||(timedSetup&&timedRecord?.status==="running")))return;
+    const due=Date.parse(timedRecord?.next_due_at||"");
+    const pending=timedRun&&Number(timedRecord?.elapsed_count)>timedRun.reported;
+    const delay=timedMessage?5000:pending?0:Number.isFinite(due)?Math.max(1500,due-Date.now()+1200):5000;
+    timedPoll=setTimeout(()=>void refreshTimed(),Math.min(delay,2147483647));
   }
   async function refreshTimed(initial=false){
     if((!timedSetup&&!timedRun)||timedBusy)return;
@@ -741,7 +748,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
       ticker.hidden=false;
       renderTicker();
     }
-    render();void refreshTicker();
+    render();
     function tick(){countdown--;if(countdown<=0)evaluate();else{render();later(tick,1000);}}
     later(tick,1000);
   }
@@ -760,7 +767,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
       walletError="Wallet: "+(error?.message||"Unavailable");render();
     }
   }
-  function start(){if(!unlockToken||Date.now()>=unlockExpires){showLock();return;}if(running)return;running=true;standby();}
+  function start(){if(!unlockToken||Date.now()>=unlockExpires){showLock();return;}if(running)return;running=true;standby();void refreshTicker();}
   function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(timedRun){if(!awtBusy&&!timedBusy)void haltTimedRun("Timed "+tradeWord()+" stopped: "+timedRun.reported+" / "+timedRun.count);return;}if(purchaseModeOpen){purchaseModeOpen=false;timeManager.reset();render();return;}if(timedSetup){closeTimedSetup();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
   function move(delta){if(!profile.hidden||awtSetup||timedSetup||timedRun||stage!==2)return;if(purchaseModeOpen){purchaseModeSelected=(purchaseModeSelected+delta+2)%2;render();return;}selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
