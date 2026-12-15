@@ -509,6 +509,19 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     function updateCalculations(){
       const result=calculateTimedPurchase(timeManager.settings());
       calculationRows.replaceChildren(profileRow("Per "+tradeWord(),result?.perPurchase??"—"),profileRow(saleMode?"Sell per time unit":"Spend per time unit",result?.perUnit??"—"),profileRow(saleMode?"Sale interval":"Purchase interval",result?.interval??"—"));
+      let frequency="—";
+      if(result){
+        let seconds=parseFloat(result.interval);
+        const parts=[];
+        for(const [unit,size] of [["day",86400],["hour",3600],["minute",60]]){
+          const n=Math.floor(seconds/size);
+          if(n){parts.push(n+" "+unit+(n===1?"":"s"));seconds-=n*size;}
+        }
+        seconds=Number(seconds.toFixed(3));
+        if(seconds||!parts.length)parts.push(seconds+" second"+(seconds===1?"":"s"));
+        frequency="Every "+parts.join(" ");
+      }
+      calculationRows.append(profileRow("Amount",result?result.perPurchase+" per "+tradeWord():"—"),profileRow(saleMode?"Sale Frequency":"Purchase Frequency",frequency));
     }
     function numberField(key,text,min,step){
       const label=document.createElement("label");label.textContent=text;
