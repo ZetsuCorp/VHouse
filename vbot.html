@@ -83,7 +83,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 <body>
 <main class="vbot" aria-label="VBoy handheld control interface">
   <div class="top">VHOUSE</div>
-  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div class="lcd-topline" id="vboyTopline" hidden><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div><section class="lcd-wallet" id="vboyWalletPanel" aria-label="VBoy SOL balance" hidden><span class="lcd-wallet-label">SOL BALANCE</span><strong id="vboyWalletBalance" aria-live="polite">—</strong></section></div></div></div>
+  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div class="lcd-topline" id="vboyTopline" hidden><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div><section class="lcd-wallet" id="vboyWalletPanel" aria-label="VBoy wallet balance" hidden><span class="lcd-wallet-label">WALLET BALANCE</span><strong id="vboyWalletBalance" aria-live="polite">—</strong></section></div></div></div>
   <div class="brand">VBoy <small>VHOUSE</small></div>
   <div class="dpad" aria-label="Directional controls">
     <button type="button" class="up" aria-label="Up">▴</button>
@@ -127,13 +127,31 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     if(!running)return Promise.resolve();
     if(!market){renderTicker(true);return Promise.resolve();}
     if(marketRefresh)return marketRefresh;
-    marketRefresh=market.refresh().then(()=>renderTicker()).catch(()=>renderTicker(true)).finally(()=>{marketRefresh=null;});
+    marketRefresh=market.refresh().then(()=>renderTicker()).catch(()=>renderTicker(true)).finally(()=>{marketRefresh=null;renderWalletBalance();});
     return marketRefresh;
   }
   const stages=["Standby","Evaluate","Execute","Verify","Report","Repeat"];
   const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg"];
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
   let walletInfo=null,walletError="",evaluationId=0;
+  function walletTotal(){
+    if(!walletInfo)return null;
+    let total=0;
+    for(const symbol of ["SOL","AWT","SCRAPS","AMALIE"]){
+      const quantity=Number(walletInfo.balances[symbol]);
+      if(!Number.isFinite(quantity)||quantity<0)return null;
+      if(quantity===0)continue;
+      const asset=api?.assets.find(a=>a.symbol===symbol);
+      const price=asset&&market?market.displayPrice(asset):null;
+      if(!Number.isFinite(price)||price<=0)return null;
+      total+=quantity*price;
+    }
+    return Number.isFinite(total)?total:null;
+  }
+  function renderWalletBalance(){
+    const total=walletTotal();
+    walletBalance.textContent=walletError?"Unavailable":!walletInfo?"Reading…":total===null?(marketRefresh?"Pricing…":"Price unavailable"):total.toLocaleString("en-US",{style:"currency",currency:"USD"});
+  }
   function render(){
     const body=stage===0
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
@@ -144,7 +162,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       :"Returning to standby.";
     for(const child of [...screen.children])if(child!==topline)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
-    walletBalance.textContent=walletInfo?walletInfo.balances.SOL+" SOL":walletError?"Unavailable":"Reading…";
+    renderWalletBalance();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span><span>DEMO</span>";
     const title=document.createElement("div");title.className="lcd-stage";title.textContent=(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
@@ -185,7 +203,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body:{action:"evaluate"}});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
-      if(data?.address!=="9NNkw2LLC9Xx9vxzTxfUj3hYvopMLNnfeL3A5uXjbJtT"||!["SOL","AWT","SCRAPS","AMALIE"].every(k=>typeof data.balances?.[k]==="string"&&/^\\d+(?:\\.\\d+)?$/.test(data.balances[k])))throw Error("Invalid wallet response");
+      if(data?.address!=="9NNkw2LLC9Xx9vxzTxfUj3hYvopMLNnfeL3A5uXjbJtT"||!["SOL","AWT","SCRAPS","AMALIE"].every(k=>typeof data.balances?.[k]==="string"&&/^[0-9]+(?:[.][0-9]+)?$/.test(data.balances[k])))throw Error("Invalid wallet response");
       if(!running||id!==evaluationId)return;
       walletInfo=data;stage=2;selected=0;render();
     }catch(error){
