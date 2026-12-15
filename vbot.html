@@ -104,7 +104,14 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .lcd-purchase button{background:#344b2c;color:#e4efd5;font:inherit;padding:.5cqw .8cqw;border-radius:2px}
 .lcd-purchase button:disabled{opacity:.5;cursor:default}
 .lcd-purchase .lcd-profile-row{font-size:clamp(10px,1.25cqw,15px)}
-.lcd-purchase-controls{display:flex;justify-content:space-between;gap:8px}
+.lcd-purchase-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:8px}
+.lcd-purchase-controls[hidden],.lcd-purchase-controls button[hidden]{display:none!important}
+.lcd-purchase-controls.confirm{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lcd-purchase-controls button{white-space:nowrap}
+.lcd-purchase-controls button:first-child{justify-self:start}
+.lcd-purchase-controls button:last-child{justify-self:end;grid-column:3}
+.lcd-purchase-controls.confirm button:last-child{grid-column:2}
+.lcd-purchase-controls:not(.confirm) button:nth-child(2){grid-column:2;justify-self:center}
 .lcd-purchase-note{font-size:clamp(10px,1.25cqw,15px)}
 </style>
 </head>
@@ -221,12 +228,27 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
   let walletInfo=null,walletError="",evaluationId=0;
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
+  let awtConfirm=false,awtApprovedQuote=null;
+  function canBuyAwt(){
+    return !!(awtQuote&&walletInfo&&balanceLamports(walletInfo.balances.SOL)>=BigInt(awtQuote.solLimitLamports)+BigInt(awtQuote.networkFeeLamports));
+  }
+  function continueAwt(){
+    if(!awtSetup||!awtQuote||awtBusy)return;
+    awtConfirm=true;awtApprovedQuote=null;render();
+  }
+  function cancelAwt(){
+    awtConfirm=false;awtApprovedQuote=null;render();
+  }
+  function approveAwt(){
+    if(!awtConfirm||!canBuyAwt()||awtApprovedQuote)return;
+    awtApprovedQuote={...awtQuote,usd:awtAmount};render();
+  }
   function openAwtSetup(){
-    awtRequest++;awtSetup=true;awtAmount="";awtQuote=null;awtBusy=false;awtMessage="";render();
+    awtRequest++;awtSetup=true;awtConfirm=false;awtApprovedQuote=null;awtAmount="";awtQuote=null;awtBusy=false;awtMessage="";render();
     document.getElementById("vboyAwtAmount")?.focus();
   }
   function closeAwtSetup(){
-    awtRequest++;awtSetup=false;awtQuote=null;awtBusy=false;awtMessage="";render();
+    awtRequest++;awtSetup=false;awtConfirm=false;awtApprovedQuote=null;awtQuote=null;awtBusy=false;awtMessage="";render();
   }
   function rawDecimal(raw,decimals){
     const s=String(raw).padStart(decimals+1,"0");
@@ -238,7 +260,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     return BigInt(whole)*1000000000n+BigInt(fraction.padEnd(9,"0").slice(0,9));
   }
   async function quoteAwt(){
-    if(!awtSetup||awtBusy)return;
+    if(!awtSetup||awtBusy||awtConfirm)return;
     const usd=Number(awtAmount);
     if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(awtAmount)||!Number.isFinite(usd)||usd<=0){awtMessage="Enter an amount greater than $0.";render();return;}
     const solAsset=api?.assets.find(a=>a.symbol==="SOL"),solPrice=solAsset&&market?market.displayPrice(solAsset):null;
@@ -262,8 +284,8 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   function renderAwtSetup(main){
     const pane=document.createElement("div");pane.className="lcd-purchase";
     const label=document.createElement("label");label.textContent="Spend (USD)";
-    const input=document.createElement("input");input.id="vboyAwtAmount";input.type="number";input.min="0.01";input.step="0.01";input.inputMode="decimal";input.placeholder="0.00";input.value=awtAmount;input.disabled=awtBusy;
-    input.addEventListener("input",()=>{awtAmount=input.value;awtQuote=null;awtMessage="";quoteRows.replaceChildren();note.textContent="";});
+    const input=document.createElement("input");input.id="vboyAwtAmount";input.type="number";input.min="0.01";input.step="0.01";input.inputMode="decimal";input.placeholder="0.00";input.value=awtAmount;input.disabled=awtBusy||awtConfirm;
+    input.addEventListener("input",()=>{awtAmount=input.value;awtQuote=null;awtApprovedQuote=null;awtMessage="";quoteRows.replaceChildren();note.textContent="";next.hidden=true;});
     input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void quoteAwt();}});
     label.append(input);pane.append(label,profileRow("Available SOL",walletInfo?.balances?.SOL??"—"));
     const quoteRows=document.createElement("div");
@@ -275,11 +297,19 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
         profileRow("Slippage",String(awtQuote.slippagePercent)+"%"));
     }
     pane.append(quoteRows);
-    const note=document.createElement("div");note.className="lcd-purchase-note";note.setAttribute("aria-live","polite");note.textContent=awtMessage;pane.append(note);
+    const note=document.createElement("div");note.className="lcd-purchase-note";note.setAttribute("aria-live","polite");note.textContent=awtApprovedQuote?"Purchase approved. Wallet execution is not connected yet.":awtMessage;pane.append(note);
     const controls=document.createElement("div");controls.className="lcd-purchase-controls";
     const back=document.createElement("button");back.type="button";back.textContent="BACK";back.onclick=closeAwtSetup;
     const quote=document.createElement("button");quote.type="button";quote.textContent=awtBusy?"QUOTING…":"GET QUOTE";quote.disabled=awtBusy;quote.onclick=()=>void quoteAwt();
-    controls.append(back,quote);pane.append(controls);main.append(pane);
+    const next=document.createElement("button");next.type="button";next.textContent="CONTINUE";next.hidden=!awtQuote||awtBusy;next.onclick=continueAwt;
+    controls.append(back,next,quote);
+    if(awtConfirm){
+      controls.classList.add("confirm");
+      const cancel=document.createElement("button");cancel.type="button";cancel.textContent=awtApprovedQuote?"BACK":"CANCEL";cancel.onclick=cancelAwt;
+      const buy=document.createElement("button");buy.type="button";buy.textContent=awtApprovedQuote?"APPROVED":"BUY";buy.disabled=!!awtApprovedQuote||!canBuyAwt();buy.onclick=approveAwt;
+      controls.replaceChildren(cancel,buy);
+    }
+    pane.append(controls);main.append(pane);
   }
 
   function walletTotal(){
@@ -305,7 +335,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const body=stage===0
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
       : stage===1?(walletError||"Initializing wallet and retrieving balances...")
-      : stage===2?(awtSetup?"Set purchase amount:":"Choose an operation:")
+      : stage===2?(awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
       : stage===3?"Simulating verification: "+chosen
       : stage===4?chosen+" — simulation complete. No live transaction."
       :"Returning to standby.";
@@ -327,7 +357,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       });main.append(list);
     }
     const footer=document.createElement("div");footer.className="lcd-footer";
-    const hint=document.createElement("span");hint.textContent=awtSetup?"A: QUOTE  B: BACK":stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
+    const hint=document.createElement("span");hint.textContent=awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
     const progress=document.createElement("span");progress.className="lcd-progress";progress.setAttribute("aria-label","Stage "+(stage+1)+" of 6");
     stages.forEach((_,i)=>{const mark=document.createElement("i");if(i<=stage)mark.className="done";progress.append(mark)});
     footer.append(hint,progress);screen.append(header,title,main,footer);
@@ -362,11 +392,11 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     }
   }
   function start(){if(running)return;running=true;standby();}
-  function stop(){if(!profile.hidden){closeProfile();return;}if(awtSetup){closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
+  function stop(){if(!profile.hidden){closeProfile();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
   function move(delta){if(!profile.hidden||awtSetup||stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
     if(!profile.hidden||stage!==2)return;
-    if(awtSetup){void quoteAwt();return;}
+    if(awtSetup){if(awtConfirm)approveAwt();else if(awtQuote)continueAwt();else void quoteAwt();return;}
     if(actions[selected]==="Buy AWT"){openAwtSetup();return;}
     chosen=actions[selected];stage=3;render();
     later(()=>{stage=4;render();later(()=>{stage=5;render();later(standby,1000)},3000)},1400);
