@@ -33,6 +33,20 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .system button:active{background:#17131d}
 .speaker{position:absolute;right:9%;bottom:7%;width:23%;height:6%;display:flex;justify-content:space-between;transform:rotate(-28deg)}
 .speaker i{width:6%;height:100%;border-radius:999px;background:#2a203a;box-shadow:inset 1px 1px 2px #17101f}
+
+/* VBot LCD demo */
+.screen{display:flex;flex-direction:column;padding:3cqw;color:#24351f;font:700 3.4cqw/1.25 monospace}
+.lcd-header{display:flex;justify-content:space-between;gap:4px;font-size:2.5cqw;letter-spacing:.04em;border-bottom:1px solid #344b2c;padding-bottom:1.5cqw}
+.lcd-stage{font-size:5.2cqw;line-height:1.15;margin:2cqw 0 1.2cqw;text-transform:uppercase}
+.lcd-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.5cqw}
+.lcd-body p{margin:0}
+.lcd-option{font:inherit;line-height:1.2;display:block;text-align:left;background:none;color:inherit;padding:.4cqw 1cqw;width:100%;border-radius:0}
+.lcd-option[aria-selected="true"]{background:#344b2c;color:#afc198}
+.lcd-footer{border-top:1px solid #344b2c;padding-top:1.3cqw;font-size:2.6cqw;display:flex;justify-content:space-between;gap:3px}
+.lcd-progress{display:flex;gap:3px;align-items:center}
+.lcd-progress i{width:2cqw;height:1.2cqw;border:1px solid #344b2c}
+.lcd-progress i.done{background:#344b2c}
+.vbot.running .power{background:#f45a56;box-shadow:0 0 6px #ff655b}
 </style>
 </head>
 <body>
@@ -51,5 +65,64 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   <div class="system"><label><button type="button" aria-label="Select"></button>SELECT</label><label><button type="button" aria-label="Start"></button>START</label></div>
   <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </main>
+
+<script>
+(() => {
+  const shell=document.querySelector(".vbot");
+  const screen=document.getElementById("vbot-screen");
+  const stages=["Standby","Evaluate","Execute","Verify","Report","Repeat"];
+  const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg"];
+  let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
+  function render(){
+    const body=stage===0
+      ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
+      : stage===1?"Checking wallet, token prices and pool... (demo)"
+      : stage===2?"Choose an operation:"
+      : stage===3?"Simulating verification: "+chosen
+      : stage===4?chosen+" — demo complete. No live transaction."
+      :"Returning to standby.";
+    screen.replaceChildren();
+    const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span><span>DEMO</span>";
+    const title=document.createElement("div");title.className="lcd-stage";title.textContent=(stage+1)+". "+stages[stage];
+    const main=document.createElement("div");main.className="lcd-body";
+    const message=document.createElement("p");message.textContent=body;main.append(message);
+    if(stage===2){
+      const list=document.createElement("div");list.setAttribute("role","listbox");list.setAttribute("aria-label","Operation");
+      actions.forEach((action,i)=>{
+        const option=document.createElement("button");option.type="button";option.className="lcd-option";
+        option.setAttribute("role","option");option.setAttribute("aria-selected",String(i===selected));
+        option.textContent=(i===selected?"▶ ":"  ")+action;
+        option.onclick=()=>{selected=i;render();};list.append(option);
+      });main.append(list);
+    }
+    const footer=document.createElement("div");footer.className="lcd-footer";
+    const hint=document.createElement("span");hint.textContent=stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
+    const progress=document.createElement("span");progress.className="lcd-progress";progress.setAttribute("aria-label","Stage "+(stage+1)+" of 6");
+    stages.forEach((_,i)=>{const mark=document.createElement("i");if(i<=stage)mark.className="done";progress.append(mark)});
+    footer.append(hint,progress);screen.append(header,title,main,footer);
+    shell.classList.toggle("running",running);
+  }
+  function clear(){if(timer!==null){clearTimeout(timer);timer=null;}}
+  function later(fn,ms){clear();timer=setTimeout(()=>{timer=null;if(running)fn()},ms);}
+  function standby(){
+    stage=0;countdown=5;render();
+    function tick(){countdown--;if(countdown<=0)evaluate();else{render();later(tick,1000);}}
+    later(tick,1000);
+  }
+  function evaluate(){stage=1;render();later(()=>{stage=2;selected=0;render()},1100);}
+  function start(){if(running)return;running=true;standby();}
+  function stop(){clear();running=false;stage=0;chosen="";render();}
+  function move(delta){if(stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
+  function execute(){
+    if(stage!==2)return;
+    chosen=actions[selected];stage=3;render();
+    later(()=>{stage=4;render();later(()=>{stage=5;render();later(standby,1000)},3000)},1400);
+  }
+  const bind=(label,fn)=>shell.querySelector('button[aria-label="'+label+'"]').addEventListener("click",fn);
+  bind("Start",start);bind("A",execute);bind("B",stop);
+  bind("Up",()=>move(-1));bind("Left",()=>move(-1));bind("Down",()=>move(1));bind("Right",()=>move(1));bind("Select",()=>move(1));
+  render();
+})();
+</script>
 </body>
 </html>
