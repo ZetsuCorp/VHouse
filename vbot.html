@@ -227,6 +227,8 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg"];
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
   let walletInfo=null,walletError="",evaluationId=0;
+  const purchaseTokens={"Buy AWT":"AWT","Buy Scraps":"SCRAPS","Buy Amalie":"AMALIE"};
+  let purchaseToken="AWT";
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
   let awtConfirm=false,awtApprovedQuote=null,awtSubmitting=false,awtReceipt=null;
   function canBuyAwt(){
@@ -250,11 +252,11 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   async function approveAwt(){
     if(!awtConfirm||!canBuyAwt()||awtSubmitting)return;
     if(Date.now()>awtQuote.expiresAt){awtConfirm=false;awtQuote=null;awtMessage="Quote expired. Get a new quote.";render();return;}
-    awtApprovedQuote={...awtQuote,usd:awtAmount};awtSubmitting=true;awtMessage="Submitting AWT purchase…";render();
+    awtApprovedQuote={...awtQuote,usd:awtAmount};awtSubmitting=true;awtMessage="Submitting "+purchaseToken+" purchase…";render();
     try{
-      const data=await walletRequest({action:"buy-awt",quote:awtApprovedQuote});
+      const data=await walletRequest({action:"buy-token",quote:awtApprovedQuote});
       if(typeof data?.signature!=="string"||!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(data.signature))throw Error("No transaction signature returned.");
-      awtReceipt={signature:data.signature,status:data.status};chosen="Buy AWT";awtSetup=false;awtConfirm=false;stage=3;render();
+      awtReceipt={signature:data.signature,status:data.status};chosen=actions[selected];awtSetup=false;awtConfirm=false;stage=3;render();
       await verifyAwt();
     }catch(error){
       awtMessage=error?.message||"Purchase unavailable.";
@@ -264,7 +266,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   async function verifyAwt(){
     for(let attempt=0;attempt<12;attempt++){
       if(awtReceipt.status==="confirmed"||awtReceipt.status==="failed")break;
-      try{const result=await walletRequest({action:"verify-awt",signature:awtReceipt.signature});awtReceipt.status=result.status;}catch{}
+      try{const result=await walletRequest({action:"verify-token",signature:awtReceipt.signature});awtReceipt.status=result.status;}catch{}
       if(awtReceipt.status==="confirmed"||awtReceipt.status==="failed")break;
       if(attempt<11)await new Promise(resolve=>setTimeout(resolve,2000));
     }
@@ -275,7 +277,8 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   function finishAwt(){
     awtReceipt=null;awtQuote=null;awtApprovedQuote=null;awtMessage="";stage=5;render();later(standby,1000);
   }
-  function openAwtSetup(){
+  function openAwtSetup(token){
+    purchaseToken=token;
     awtRequest++;awtSetup=true;awtConfirm=false;awtApprovedQuote=null;awtAmount="";awtQuote=null;awtBusy=false;awtMessage="";render();
     document.getElementById("vboyAwtAmount")?.focus();
   }
@@ -299,13 +302,13 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     if(!Number.isFinite(solPrice)||solPrice<=0){awtMessage="SOL price unavailable.";render();return;}
     const lamports=Math.floor(usd/solPrice*1e9);
     if(!Number.isSafeInteger(lamports)||lamports<=0){awtMessage="Invalid purchase amount.";render();return;}
-    const id=++awtRequest;awtBusy=true;awtQuote=null;awtMessage="Retrieving AWT quote…";render();
+    const id=++awtRequest;awtBusy=true;awtQuote=null;awtMessage="Retrieving "+purchaseToken+" quote…";render();
     try{
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke("vboy-dex-controller",{body:{action:"quote",token:"AWT",lamports:String(lamports)}});
+      const {data,error}=await auth.getClient().functions.invoke("vboy-dex-controller",{body:{action:"quote",token:purchaseToken,lamports:String(lamports)}});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
-      if(data?.token!=="AWT"||data?.wallet!==walletInfo?.address||data?.inputLamports!==String(lamports)||data?.tokenDecimals!==6||!["expectedTokenRaw","solLimitLamports","networkFeeLamports","maxWalletDebitLamports","accountRentLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!data.transaction||!Number.isSafeInteger(data.expiresAt)||!(/^[0-9a-f]{64}$/).test(data.approvalProof||""))throw Error("Invalid AWT quote.");
+      if(data?.token!==purchaseToken||data?.wallet!==walletInfo?.address||data?.inputLamports!==String(lamports)||(!Number.isInteger(data?.tokenDecimals)||data.tokenDecimals<0||data.tokenDecimals>255)||!["expectedTokenRaw","solLimitLamports","networkFeeLamports","maxWalletDebitLamports","accountRentLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!data.transaction||!Number.isSafeInteger(data.expiresAt)||!(/^[0-9a-f]{64}$/).test(data.approvalProof||""))throw Error("Invalid "+purchaseToken+" quote.");
       if(id!==awtRequest||!awtSetup)return;
       awtQuote=data;
       const required=BigInt(data.maxWalletDebitLamports);
@@ -322,7 +325,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     label.append(input);pane.append(label,profileRow("Available SOL",walletInfo?.balances?.SOL??"—"));
     const quoteRows=document.createElement("div");
     if(awtQuote){
-      quoteRows.append(profileRow("Expected AWT",rawDecimal(awtQuote.expectedTokenRaw,6)),
+      quoteRows.append(profileRow("Expected "+purchaseToken,rawDecimal(awtQuote.expectedTokenRaw,awtQuote.tokenDecimals)),
         profileRow("Route",awtQuote.route),profileRow("SOL limit",rawDecimal(awtQuote.solLimitLamports,9)),
         profileRow("Network fee",rawDecimal(awtQuote.networkFeeLamports,9)+" SOL"),
         profileRow("Trading fee",typeof awtQuote.tradeFeeLamports==="string"&&/^[0-9]+$/.test(awtQuote.tradeFeeLamports)?rawDecimal(awtQuote.tradeFeeLamports,9)+" SOL":"Included in quote"),
@@ -370,14 +373,14 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
       : stage===1?(walletError||"Initializing wallet and retrieving balances...")
       : stage===2?(awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
-      : stage===3?(awtReceipt?"Verifying AWT purchase…":"Simulating verification: "+chosen)
-      : stage===4?(awtReceipt?(awtReceipt.status==="confirmed"?"AWT purchase confirmed.":awtReceipt.status==="failed"?"AWT purchase failed.":"AWT transaction pending. Check its status before another purchase.") :chosen+" — simulation complete. No live transaction.")
+      : stage===3?(awtReceipt?"Verifying "+purchaseToken+" purchase…":"Simulating verification: "+chosen)
+      : stage===4?(awtReceipt?(awtReceipt.status==="confirmed"?purchaseToken+" purchase confirmed.":awtReceipt.status==="failed"?purchaseToken+" purchase failed.":purchaseToken+" transaction pending. Check its status before another purchase.") :chosen+" — simulation complete. No live transaction.")
       :"Returning to standby.";
     for(const child of [...screen.children])if(child!==topline&&child!==profile)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span>";
-    const title=document.createElement("div");title.className="lcd-stage";title.textContent=awtSetup?"BUY AWT":(stage+1)+". "+stages[stage];
+    const title=document.createElement("div");title.className="lcd-stage";title.textContent=awtSetup?"BUY "+purchaseToken:(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
     if(awtReceipt&&(stage===3||stage===4)){
@@ -393,7 +396,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
         const option=document.createElement("button");option.type="button";option.className="lcd-option";
         option.setAttribute("role","option");option.setAttribute("aria-selected",String(i===selected));
         option.textContent=(i===selected?"▶ ":"  ")+action;
-        option.onclick=()=>{selected=i;if(action==="Buy AWT")openAwtSetup();else render();};list.append(option);
+        option.onclick=()=>{selected=i;if(purchaseTokens[action])openAwtSetup(purchaseTokens[action]);else render();};list.append(option);
       });main.append(list);
     }
     const footer=document.createElement("div");footer.className="lcd-footer";
@@ -439,7 +442,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     if(awtReceipt){if(stage===4&&["confirmed","failed"].includes(awtReceipt.status))finishAwt();return;}
     if(stage!==2)return;
     if(awtSetup){if(awtConfirm)approveAwt();else if(awtQuote)continueAwt();else void quoteAwt();return;}
-    if(actions[selected]==="Buy AWT"){openAwtSetup();return;}
+    if(purchaseTokens[actions[selected]]){openAwtSetup(purchaseTokens[actions[selected]]);return;}
     chosen=actions[selected];stage=3;render();
     later(()=>{stage=4;render();later(()=>{stage=5;render();later(standby,1000)},3000)},1400);
   }
