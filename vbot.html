@@ -229,34 +229,26 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   let walletInfo=null,walletError="",evaluationId=0;
   const purchaseTokens={"Buy AWT":"AWT","Buy Scraps":"SCRAPS","Buy Amalie":"AMALIE"};
   let purchaseToken="AWT",purchaseModeOpen=false,purchaseModeSelected=0,timedSetup=false;
-  function createTimeManager(clock={now:()=>Date.now(),set:(fn,ms)=>setTimeout(fn,ms),clear:id=>clearTimeout(id)}){
-  let settings={amount:"",count:"",duration:"",unit:"minutes"},timer=null,generation=0,active=false;
-  function stop(){generation++;active=false;if(timer!==null){clock.clear(timer);timer=null;}}
-  function start(offsets,onDue,onFinish=()=>{}){
-    if(!Array.isArray(offsets)||!offsets.length||offsets.some((ms,i)=>!Number.isSafeInteger(ms)||ms<0||(i>0&&ms<offsets[i-1])))throw Error("Invalid schedule.");
-    if(typeof onDue!=="function")throw Error("Missing scheduled operation.");
-    stop();active=true;
-    const run=generation,started=clock.now(),schedule=offsets.slice();
-    let index=0;
-    function arm(){
-      if(run!==generation)return;
-      timer=clock.set(tick,Math.min(2147483647,Math.max(0,started+schedule[index]-clock.now())));
+  function createTimeManager(){
+    let settings={amount:"",count:"",duration:"",unit:"minutes"};
+    async function request(body){
+      const auth=window.VHouseAuth;await auth.ready;
+      const {data,error}=await auth.getClient().functions.invoke("vboy-time-manager",{body});
+      if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
+      if(data?.error)throw Error(data.error);
+      return data?.timer??null;
     }
-    async function tick(){
-      timer=null;if(run!==generation)return;
-      if(clock.now()<started+schedule[index]){arm();return;}
-      try{await onDue(index,started+schedule[index]);}
-      catch(error){if(run===generation){stop();onFinish(error);}return;}
-      if(run!==generation)return;
-      index++;
-      if(index===schedule.length){active=false;onFinish();return;}
-      arm();
-    }
-    arm();
+    return {
+      settings:()=>({...settings}),
+      update:(key,value)=>{settings={...settings,[key]:value};},
+      reset:()=>{settings={amount:"",count:"",duration:"",unit:"minutes"};},
+      start:token=>request({action:"start",token,settings:{...settings}}),
+      status:()=>request({action:"status"}),
+      stop:id=>request({action:"stop",id})
+    };
   }
-  return {settings:()=>({...settings}),update:(key,value)=>{if(Object.hasOwn(settings,key))settings={...settings,[key]:value};},reset:()=>{stop();settings={amount:"",count:"",duration:"",unit:"minutes"};},start,stop,isRunning:()=>active};
-}
   const timeManager=createTimeManager();
+  let timedRecord=null,timedBusy=false,timedMessage="",timedPoll=null,timedView=0,timedReady=false;
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
   let awtConfirm=false,awtApprovedQuote=null,awtSubmitting=false,awtReceipt=null;
   function canBuyAwt(){
@@ -313,30 +305,83 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const timed=document.createElement("button");timed.type="button";timed.className="lcd-option";timed.setAttribute("aria-selected",String(purchaseModeSelected===1));timed.textContent=(purchaseModeSelected===1?"▶ ":"  ")+"Timed Purchase";timed.onclick=openTimedSetup;
     main.append(single,timed);
   }
+  function clearTimedPoll(){if(timedPoll!==null){clearTimeout(timedPoll);timedPoll=null;}}
+  function applyTimedRecord(record){
+    timedRecord=record;
+    if(record){
+      purchaseToken=record.token;
+      timeManager.update("amount",String(record.amount_usd));
+      timeManager.update("count",String(record.purchase_count));
+      timeManager.update("duration",String(record.duration));
+      timeManager.update("unit",record.time_unit);
+    }
+  }
+  function scheduleTimedPoll(){
+    clearTimedPoll();
+    if(timedSetup&&timedRecord?.status==="running")timedPoll=setTimeout(()=>void refreshTimed(),1000);
+  }
+  async function refreshTimed(initial=false){
+    if(!timedSetup||timedBusy)return;
+    const view=timedView;
+    timedBusy=true;
+    if(initial)render();
+    try{
+      const record=await timeManager.status();
+      if(view!==timedView)return;
+      if(initial||record?.status==="running"||timedRecord?.id===record?.id)applyTimedRecord(record);
+      timedReady=true;timedMessage="";
+    }catch(error){if(view===timedView)timedMessage=error?.message||"Timer status unavailable.";}
+    finally{if(view===timedView){timedBusy=false;render();scheduleTimedPoll();}}
+  }
   function openTimedSetup(){
-    purchaseModeOpen=false;timedSetup=true;purchaseModeSelected=1;render();
+    purchaseModeOpen=false;timedSetup=true;purchaseModeSelected=1;timedView++;timedRecord=null;timedReady=false;timedMessage="";timedBusy=false;render();void refreshTimed(true);
   }
   function closeTimedSetup(){
-    timeManager.stop();timedSetup=false;purchaseModeOpen=true;render();
+    if(timedBusy)return;
+    clearTimedPoll();timedView++;timedSetup=false;purchaseModeOpen=true;render();
+  }
+  async function changeTimed(action){
+    if(!timedSetup||timedBusy||!timedReady)return;
+    if(action==="start"&&timedRecord?.status==="running")return;
+    if(action==="stop"&&timedRecord?.status!=="running")return;
+    clearTimedPoll();timedBusy=true;timedMessage="";render();
+    try{
+      applyTimedRecord(action==="start"?await timeManager.start(purchaseToken):await timeManager.stop(timedRecord.id));
+    }catch(error){timedMessage=error?.message||"Timer request failed.";}
+    finally{timedBusy=false;render();scheduleTimedPoll();}
   }
   function renderTimedSetup(main){
     const pane=document.createElement("div");pane.className="lcd-purchase";
-    const settings=timeManager.settings();
+    const settings=timeManager.settings(),active=timedRecord?.status==="running",locked=active||timedBusy||!timedReady;
+    main.style.justifyContent="flex-start";
     function numberField(key,text,min,step){
       const label=document.createElement("label");label.textContent=text;
-      const input=document.createElement("input");input.type="number";input.min=min;input.step=step;input.value=settings[key];input.inputMode=step==="1"?"numeric":"decimal";
+      const input=document.createElement("input");input.type="number";input.min=min;input.step=step;input.value=settings[key];input.inputMode=step==="1"?"numeric":"decimal";input.disabled=locked;
       input.addEventListener("input",()=>timeManager.update(key,input.value));
       label.append(input);pane.append(label);
     }
-    numberField("amount","Total spend (USD)","0.01","0.01");
-    numberField("count","Purchases","1","1");
-    numberField("duration","Duration","1","1");
-    const label=document.createElement("label");label.textContent="Time unit";
-    const unit=document.createElement("select");
-    for(const name of ["seconds","minutes","hours","days"]){const option=document.createElement("option");option.value=name;option.textContent=name;unit.append(option);}
-    unit.value=settings.unit;unit.addEventListener("change",()=>timeManager.update("unit",unit.value));label.append(unit);pane.append(label);
-    const back=document.createElement("button");back.type="button";back.textContent="BACK";back.onclick=closeTimedSetup;pane.append(back);
-    main.append(pane);
+    if(!active){
+      numberField("amount","Total spend (USD)","0.01","0.01");
+      numberField("count","Purchases","1","1");
+      numberField("duration","Duration","1","1");
+      const label=document.createElement("label");label.textContent="Time unit";
+      const unit=document.createElement("select");unit.disabled=locked;
+      for(const name of ["seconds","minutes","hours","days"]){const option=document.createElement("option");option.value=name;option.textContent=name;unit.append(option);}
+      unit.value=settings.unit;unit.addEventListener("change",()=>timeManager.update("unit",unit.value));label.append(unit);pane.append(label);
+    }
+    if(timedRecord){
+      pane.append(profileRow("Timer",timedRecord.status.toUpperCase()),profileRow("Events triggered",timedRecord.elapsed_count+" / "+timedRecord.purchase_count));
+      if(active){
+        const remaining=Math.max(0,Math.ceil((Date.parse(timedRecord.ends_at)-Date.now())/1000));
+        const next=Math.max(0,Math.ceil((Date.parse(timedRecord.next_due_at)-Date.now())/1000));
+        pane.append(profileRow("Remaining",remaining+"s"),profileRow("Next event",next+"s"));
+      }
+    }
+    const note=document.createElement("div");note.className="lcd-purchase-note";note.textContent=timedMessage||(timedBusy?"Reading server timer…":"Timer test only — no purchases.");pane.append(note);
+    const controls=document.createElement("div");controls.className="lcd-purchase-controls confirm";
+    const back=document.createElement("button");back.type="button";back.textContent="BACK";back.disabled=timedBusy;back.onclick=closeTimedSetup;
+    const action=document.createElement("button");action.type="button";action.textContent=active?"STOP TIMER":timedReady?"START TIMER":"CHECK TIMER";action.disabled=timedBusy;action.onclick=()=>{if(!timedReady)void refreshTimed(true);else void changeTimed(active?"stop":"start");};
+    controls.append(back,action);pane.append(controls);main.append(pane);
   }
   function openAwtSetup(token){
     purchaseModeOpen=false;purchaseModeSelected=0;purchaseToken=token;
@@ -464,7 +509,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       });main.append(list);
     }
     const footer=document.createElement("div");footer.className="lcd-footer";
-    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":purchaseModeOpen?"A: SELECT  B: BACK":timedSetup?"B: BACK":awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
+    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":purchaseModeOpen?"A: SELECT  B: BACK":timedSetup?(timedRecord?.status==="running"?"A: STOP  B: BACK":"A: START  B: BACK"):awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
     const progress=document.createElement("span");progress.className="lcd-progress";progress.setAttribute("aria-label","Stage "+(stage+1)+" of 6");
     stages.forEach((_,i)=>{const mark=document.createElement("i");if(i<=stage)mark.className="done";progress.append(mark)});
     footer.append(hint,progress);screen.append(header,title,main,footer);
@@ -506,7 +551,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     if(awtReceipt){if(stage===4&&["confirmed","failed"].includes(awtReceipt.status))finishAwt();return;}
     if(stage!==2)return;
     if(purchaseModeOpen){if(purchaseModeSelected===0)openAwtSetup(purchaseToken);else openTimedSetup();return;}
-    if(timedSetup)return;
+    if(timedSetup){if(!timedReady)void refreshTimed(true);else void changeTimed(timedRecord?.status==="running"?"stop":"start");return;}
     if(awtSetup){if(awtConfirm)approveAwt();else if(awtQuote)continueAwt();else void quoteAwt();return;}
     if(purchaseTokens[actions[selected]]){openPurchaseMode(purchaseTokens[actions[selected]]);return;}
     chosen=actions[selected];stage=3;render();
