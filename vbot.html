@@ -84,11 +84,19 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .lcd-profile-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #344b2c;padding-bottom:.5cqw;gap:6px}
 .lcd-profile-head strong{font-size:clamp(13px,2cqw,22px)}
 .lcd-profile button{font:inherit;color:#e4efd5;background:#344b2c;padding:.4cqw .8cqw;border-radius:2px}
-.lcd-profile-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#526a45 #9eb28a;padding-right:.5cqw}
-.lcd-profile-scroll::-webkit-scrollbar{width:5px}
-.lcd-profile-scroll::-webkit-scrollbar-track{background:#9eb28a}
-.lcd-profile-scroll::-webkit-scrollbar-thumb{background:#526a45;border-radius:8px}
-.lcd-profile-scroll::-webkit-scrollbar-button{display:none}
+.lcd-profile-scroll{flex:1;min-height:0;overflow:auto;padding-right:.5cqw}
+/* Slim, matching scrollbars throughout the VBoy LCD. */
+html{scrollbar-width:thin;scrollbar-color:#ac884d #261740}
+html::-webkit-scrollbar{width:5px;height:5px}
+html::-webkit-scrollbar-track{background:#261740}
+html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
+.screen,.screen *{scrollbar-width:thin;scrollbar-color:#526a45 transparent}
+.screen::-webkit-scrollbar,.screen *::-webkit-scrollbar{width:5px;height:5px}
+.screen::-webkit-scrollbar-track,.screen *::-webkit-scrollbar-track{background:transparent}
+.screen::-webkit-scrollbar-thumb,.screen *::-webkit-scrollbar-thumb{background:#526a45;border:1px solid transparent;background-clip:padding-box;border-radius:999px}
+.screen::-webkit-scrollbar-thumb:hover,.screen *::-webkit-scrollbar-thumb:hover{background:#344b2c}
+.screen::-webkit-scrollbar-button,.screen *::-webkit-scrollbar-button,html::-webkit-scrollbar-button{display:none}
+.screen::-webkit-scrollbar-corner,.screen *::-webkit-scrollbar-corner{background:transparent}
 .lcd-history-amounts{font-weight:900;margin:.2cqw 0}
 .lcd-profile-history .lcd-profile-row>div{min-width:0}
 .lcd-profile-history .lcd-profile-row>span{flex-shrink:0}
