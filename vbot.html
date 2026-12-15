@@ -158,12 +158,12 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       : stage===1?(walletError||"Initializing wallet and retrieving balances...")
       : stage===2?"Choose an operation:"
       : stage===3?"Simulating verification: "+chosen
-      : stage===4?chosen+" — demo complete. No live transaction."
+      : stage===4?chosen+" — simulation complete. No live transaction."
       :"Returning to standby.";
     for(const child of [...screen.children])if(child!==topline)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
-    const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span><span>DEMO</span>";
+    const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span>";
     const title=document.createElement("div");title.className="lcd-stage";title.textContent=(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
