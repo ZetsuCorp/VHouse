@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VBot | VHouse</title>
+<title>VBoy | VHouse</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;width:100%}
@@ -60,13 +60,28 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
  .screen{padding:1.7cqw;font-size:clamp(12px,3cqw,15px)}
  .lcd-stage{font-size:clamp(16px,4cqw,21px)}
 }
+
+/* Shared VHouse market ticker in the handheld's upper bezel. */
+#vboyMarketTicker{left:19%;right:19%;top:2%;height:5%;padding:0 .7cqw;overflow:hidden;display:flex;align-items:center;white-space:nowrap;background:#241832;border:1px solid #ac884d;border-radius:4px;color:#f6eefb;font:600 clamp(10px,1.35cqw,16px)/1 Arial,sans-serif;letter-spacing:0}
+#vboyMarketTicker:after{display:none}
+#vboyMarketTicker .ticker-track{display:flex;align-items:center;width:max-content;flex:none;animation:vboy-market-scroll 30s linear infinite}
+#vboyMarketTicker .ticker-group{display:flex;align-items:center;flex:none;gap:1.8cqw;padding-right:1.8cqw}
+#vboyMarketTicker .ticker-item{display:inline-flex;align-items:center;gap:.55cqw}
+#vboyMarketTicker .ticker-symbol{color:#f4d79f}
+#vboyMarketTicker .ticker-up{color:#59e0a2}
+#vboyMarketTicker .ticker-down{color:#fa8497}
+#vboyMarketTicker .ticker-neutral{color:#ad9fbc}
+#vboyMarketTicker:hover .ticker-track{animation-play-state:paused}
+@keyframes vboy-market-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){#vboyMarketTicker .ticker-track{animation:none}#vboyMarketTicker{overflow-x:auto}}
+@media(max-width:600px) and (orientation:portrait){#vboyMarketTicker{left:16%;right:16%;top:1.5%;height:5%}}
 </style>
 </head>
 <body>
-<main class="vbot" aria-label="VBot handheld control interface">
-  <div class="top">VHOUSE</div>
-  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBot display"></div></div>
-  <div class="brand">VBot <small>VHOUSE</small></div>
+<main class="vbot" aria-label="VBoy handheld control interface">
+  <div class="top" id="vboyMarketTicker" aria-label="VHouse live market prices"><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div>
+  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"></div></div>
+  <div class="brand">VBoy <small>VHOUSE</small></div>
   <div class="dpad" aria-label="Directional controls">
     <button type="button" class="up" aria-label="Up">▴</button>
     <button type="button" class="left" aria-label="Left">◂</button>
@@ -78,11 +93,36 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   <div class="system"><label><button type="button" aria-label="Select"></button>SELECT</label><label><button type="button" aria-label="Start"></button>START</label></div>
   <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </main>
+<script src="assets/vhouse-public-config.js"></script>
+<script src="assets/vhouse-auth.js"></script>
+<script src="assets/vhouse-market-data.js"></script>
 
 <script>
 (() => {
   const shell=document.querySelector(".vbot");
   const screen=document.getElementById("vbot-screen");
+  const api=window.VHouseMarketData;
+  const market=api?.create({sessionCache:true});
+  const groups=shell.querySelectorAll("#vboyMarketTicker .ticker-group");
+  let marketRefresh=null;
+  function renderTicker(stale=false){
+    const rows=api ? api.assets.map(asset=>{
+      const row=document.createElement("span");row.className="ticker-item";
+      const symbol=document.createElement("span");symbol.className="ticker-symbol";symbol.textContent=asset.symbol;
+      const price=document.createElement("span");price.textContent=api.money(market.displayPrice(asset));
+      const change=document.createElement("span"),value=market.changeFor(asset);
+      change.className=value===null?"ticker-neutral":value>0?"ticker-up":value<0?"ticker-down":"ticker-neutral";change.textContent=api.percent(value);
+      row.append(symbol,price,change);return row;
+    }):[];
+    if(stale||!api){const notice=document.createElement("span");notice.className="ticker-neutral";notice.textContent="Market refresh unavailable";rows.push(notice);}
+    groups[0].replaceChildren(...rows);groups[1].replaceChildren(...rows.map(row=>row.cloneNode(true)));
+  }
+  function refreshTicker(){
+    if(!market)return Promise.resolve();
+    if(marketRefresh)return marketRefresh;
+    marketRefresh=market.refresh().then(()=>renderTicker()).catch(()=>renderTicker(true)).finally(()=>{marketRefresh=null;});
+    return marketRefresh;
+  }
   const stages=["Standby","Evaluate","Execute","Verify","Report","Repeat"];
   const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg"];
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
@@ -118,7 +158,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   function clear(){if(timer!==null){clearTimeout(timer);timer=null;}}
   function later(fn,ms){clear();timer=setTimeout(()=>{timer=null;if(running)fn()},ms);}
   function standby(){
-    stage=0;countdown=5;render();
+    stage=0;countdown=5;render();void refreshTicker();
     function tick(){countdown--;if(countdown<=0)evaluate();else{render();later(tick,1000);}}
     later(tick,1000);
   }
@@ -134,7 +174,8 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   const bind=(label,fn)=>shell.querySelector('button[aria-label="'+label+'"]').addEventListener("click",fn);
   bind("Start",start);bind("A",execute);bind("B",stop);
   bind("Up",()=>move(-1));bind("Left",()=>move(-1));bind("Down",()=>move(1));bind("Right",()=>move(1));bind("Select",()=>move(1));
-  render();
+  render();renderTicker();void refreshTicker();
+  if(api)setInterval(()=>{if(!document.hidden)void refreshTicker()},api.refreshMs);
 })();
 </script>
 </body>
