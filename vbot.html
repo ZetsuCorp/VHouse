@@ -224,7 +224,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     return marketRefresh;
   }
   const stages=["Standby","Evaluate","Execute","Verify","Report","Repeat"];
-  const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg","Sell AWT","Sell Scraps","Sell Amalie"];
+  const actions=["Buy AWT","Sell AWT","Buy Scraps","Sell Scraps","Buy Amalie","Sell Amalie","Manage liquidity","Power up Egg"];
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
   let walletInfo=null,walletError="",evaluationId=0;
   const purchaseTokens={"Buy AWT":"AWT","Buy Scraps":"SCRAPS","Buy Amalie":"AMALIE"};
