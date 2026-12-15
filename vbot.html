@@ -245,7 +245,8 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     if(!profile.hidden){closeProfile();return;}
     profile.hidden=false;walletPanel.setAttribute("aria-expanded","true");updateProfile();
     const id=++profileRequest;profileHistory.textContent="Loading history…";
-    void refreshProfileBalances(id);
+    await refreshProfileBalances(id);
+    if(id!==profileRequest||profile.hidden)return;
     try{
       const auth=window.VHouseAuth;await auth.ready;
       const {data,error}=await invokeVBoy("vboy-wallet-controller",{body:{action:"history"}});
