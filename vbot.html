@@ -305,7 +305,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const id=++awtRequest;awtBusy=true;awtQuote=null;awtMessage="Retrieving "+purchaseToken+" quote…";render();
     try{
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke("vboy-dex-controller",{body:{action:"quote",token:purchaseToken,lamports:String(lamports)}});
+      const {data,error}=await auth.getClient().functions.invoke(purchaseToken==="SCRAPS"?"vboy-dex-scraps":"vboy-dex-controller",{body:{action:"quote",token:purchaseToken,lamports:String(lamports)}});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
       if(data?.token!==purchaseToken||data?.wallet!==walletInfo?.address||data?.inputLamports!==String(lamports)||(!Number.isInteger(data?.tokenDecimals)||data.tokenDecimals<0||data.tokenDecimals>255)||!["expectedTokenRaw","solLimitLamports","networkFeeLamports","maxWalletDebitLamports","accountRentLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!data.transaction||!Number.isSafeInteger(data.expiresAt)||!(/^[0-9a-f]{64}$/).test(data.approvalProof||""))throw Error("Invalid "+purchaseToken+" quote.");
