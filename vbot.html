@@ -72,6 +72,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 #vboyMarketTicker:hover .ticker-track{animation-play-state:paused}
 @keyframes vboy-market-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#vboyMarketTicker .ticker-track{animation:none}#vboyMarketTicker{overflow-x:auto}}
+.lcd-wallet{white-space:nowrap;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -124,16 +125,18 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   const stages=["Standby","Evaluate","Execute","Verify","Report","Repeat"];
   const actions=["Buy AWT","Buy Scraps","Buy Amalie","Manage liquidity","Power up Egg"];
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
+  let walletInfo=null,walletError="",evaluationId=0;
   function render(){
     const body=stage===0
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
-      : stage===1?"Checking wallet, token prices and pool... (demo)"
+      : stage===1?(walletError||"Initializing wallet and retrieving balances...")
       : stage===2?"Choose an operation:"
       : stage===3?"Simulating verification: "+chosen
       : stage===4?chosen+" — demo complete. No live transaction."
       :"Returning to standby.";
     for(const child of [...screen.children])if(child!==ticker)child.remove();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span><span>DEMO</span>";
+    if(walletInfo){const balance=document.createElement("span");balance.className="lcd-wallet";balance.textContent=walletInfo.balances.SOL+" SOL";header.lastElementChild.replaceWith(balance);}
     const title=document.createElement("div");title.className="lcd-stage";title.textContent=(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
@@ -166,9 +169,23 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     function tick(){countdown--;if(countdown<=0)evaluate();else{render();later(tick,1000);}}
     later(tick,1000);
   }
-  function evaluate(){stage=1;render();later(()=>{stage=2;selected=0;render()},1100);}
+  async function evaluate(){
+    const id=++evaluationId;stage=1;walletError="";walletInfo=null;render();
+    try{
+      const auth=window.VHouseAuth;await auth.ready;
+      const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body:{action:"evaluate"}});
+      if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
+      if(data?.error)throw Error(data.error);
+      if(data?.address!=="9NNkw2LLC9Xx9vxzTxfUj3hYvopMLNnfeL3A5uXjbJtT"||!["SOL","AWT","SCRAPS","AMALIE"].every(k=>typeof data.balances?.[k]==="string"&&/^\\d+(?:\\.\\d+)?$/.test(data.balances[k])))throw Error("Invalid wallet response");
+      if(!running||id!==evaluationId)return;
+      walletInfo=data;stage=2;selected=0;render();
+    }catch(error){
+      if(!running||id!==evaluationId)return;
+      walletError="Wallet: "+(error?.message||"Unavailable");render();
+    }
+  }
   function start(){if(running)return;running=true;standby();}
-  function stop(){clear();running=false;stage=0;chosen="";ticker.hidden=true;render();}
+  function stop(){clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;render();}
   function move(delta){if(stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
     if(stage!==2)return;
