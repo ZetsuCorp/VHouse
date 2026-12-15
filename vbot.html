@@ -72,13 +72,18 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 #vboyMarketTicker:hover .ticker-track{animation-play-state:paused}
 @keyframes vboy-market-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#vboyMarketTicker .ticker-track{animation:none}#vboyMarketTicker{overflow-x:auto}}
-.lcd-wallet{white-space:nowrap;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+.lcd-topline{display:flex;align-items:stretch;gap:.7cqw;flex-shrink:0;margin-bottom:.65cqw}
+.lcd-topline[hidden],.lcd-wallet[hidden]{display:none!important}
+.lcd-topline #vboyMarketTicker{flex:1 1 0;min-width:0;margin-bottom:0}
+.lcd-wallet{flex:0 0 auto;min-width:13cqw;max-width:58%;margin-left:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:.2cqw;border:1px solid #344b2c;background:#344b2c18;border-radius:2px;padding:.45cqw .8cqw;text-align:right;font-variant-numeric:tabular-nums}
+.lcd-wallet-label{font-size:clamp(9px,1.05cqw,13px);letter-spacing:.04em;white-space:nowrap}
+.lcd-wallet strong{font-size:clamp(11px,1.65cqw,19px);line-height:1.2;overflow-wrap:anywhere;max-width:100%}
 </style>
 </head>
 <body>
 <main class="vbot" aria-label="VBoy handheld control interface">
   <div class="top">VHOUSE</div>
-  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div></div></div>
+  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div class="lcd-topline" id="vboyTopline" hidden><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div><section class="lcd-wallet" id="vboyWalletPanel" aria-label="VBoy SOL balance" hidden><span class="lcd-wallet-label">SOL BALANCE</span><strong id="vboyWalletBalance" aria-live="polite">—</strong></section></div></div></div>
   <div class="brand">VBoy <small>VHOUSE</small></div>
   <div class="dpad" aria-label="Directional controls">
     <button type="button" class="up" aria-label="Up">▴</button>
@@ -101,6 +106,9 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   const screen=document.getElementById("vbot-screen");
   const api=window.VHouseMarketData;
   const ticker=document.getElementById("vboyMarketTicker");
+  const topline=document.getElementById("vboyTopline");
+  const walletPanel=document.getElementById("vboyWalletPanel");
+  const walletBalance=document.getElementById("vboyWalletBalance");
   const groups=ticker.querySelectorAll(".ticker-group");
   let market=null,marketRefresh=null;
   function renderTicker(stale=false){
@@ -134,9 +142,10 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       : stage===3?"Simulating verification: "+chosen
       : stage===4?chosen+" — demo complete. No live transaction."
       :"Returning to standby.";
-    for(const child of [...screen.children])if(child!==ticker)child.remove();
+    for(const child of [...screen.children])if(child!==topline)child.remove();
+    walletPanel.hidden=!running||(stage===0&&!walletInfo);
+    walletBalance.textContent=walletInfo?walletInfo.balances.SOL+" SOL":walletError?"Unavailable":"Reading…";
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span><span>DEMO</span>";
-    if(walletInfo){const balance=document.createElement("span");balance.className="lcd-wallet";balance.textContent=walletInfo.balances.SOL+" SOL";header.lastElementChild.replaceWith(balance);}
     const title=document.createElement("div");title.className="lcd-stage";title.textContent=(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
@@ -159,7 +168,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   function clear(){if(timer!==null){clearTimeout(timer);timer=null;}}
   function later(fn,ms){clear();timer=setTimeout(()=>{timer=null;if(running)fn()},ms);}
   function standby(){
-    stage=0;countdown=5;
+    stage=0;countdown=5;topline.hidden=false;
     if(ticker.hidden){
       if(!market)market=api?.create({sessionCache:true})??null;
       ticker.hidden=false;
@@ -185,7 +194,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     }
   }
   function start(){if(running)return;running=true;standby();}
-  function stop(){clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;render();}
+  function stop(){clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
   function move(delta){if(stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
     if(stage!==2)return;
