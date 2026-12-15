@@ -100,7 +100,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .lcd-profile-history small{display:block;font-weight:400}
 .lcd-purchase{display:flex;flex-direction:column;gap:.55cqw;font-size:clamp(11px,1.5cqw,17px)}
 .lcd-purchase label{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.lcd-purchase input{width:55%;min-width:0;background:#d0dfbb;border:1px solid #344b2c;color:inherit;font:inherit;padding:.45cqw .7cqw;border-radius:2px;text-align:right}
+.lcd-purchase input,.lcd-purchase select{width:55%;min-width:0;background:#d0dfbb;border:1px solid #344b2c;color:inherit;font:inherit;padding:.45cqw .7cqw;border-radius:2px;text-align:right}
 .lcd-purchase button{background:#344b2c;color:#e4efd5;font:inherit;padding:.5cqw .8cqw;border-radius:2px}
 .lcd-purchase button:disabled{opacity:.5;cursor:default}
 .lcd-purchase .lcd-profile-row{font-size:clamp(10px,1.25cqw,15px)}
@@ -228,7 +228,35 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   let stage=0,selected=0,chosen="",running=false,timer=null,countdown=0;
   let walletInfo=null,walletError="",evaluationId=0;
   const purchaseTokens={"Buy AWT":"AWT","Buy Scraps":"SCRAPS","Buy Amalie":"AMALIE"};
-  let purchaseToken="AWT",purchaseModeOpen=false;
+  let purchaseToken="AWT",purchaseModeOpen=false,purchaseModeSelected=0,timedSetup=false;
+  function createTimeManager(clock={now:()=>Date.now(),set:(fn,ms)=>setTimeout(fn,ms),clear:id=>clearTimeout(id)}){
+  let settings={amount:"",count:"",duration:"",unit:"minutes"},timer=null,generation=0,active=false;
+  function stop(){generation++;active=false;if(timer!==null){clock.clear(timer);timer=null;}}
+  function start(offsets,onDue,onFinish=()=>{}){
+    if(!Array.isArray(offsets)||!offsets.length||offsets.some((ms,i)=>!Number.isSafeInteger(ms)||ms<0||(i>0&&ms<offsets[i-1])))throw Error("Invalid schedule.");
+    if(typeof onDue!=="function")throw Error("Missing scheduled operation.");
+    stop();active=true;
+    const run=generation,started=clock.now(),schedule=offsets.slice();
+    let index=0;
+    function arm(){
+      if(run!==generation)return;
+      timer=clock.set(tick,Math.min(2147483647,Math.max(0,started+schedule[index]-clock.now())));
+    }
+    async function tick(){
+      timer=null;if(run!==generation)return;
+      if(clock.now()<started+schedule[index]){arm();return;}
+      try{await onDue(index,started+schedule[index]);}
+      catch(error){if(run===generation){stop();onFinish(error);}return;}
+      if(run!==generation)return;
+      index++;
+      if(index===schedule.length){active=false;onFinish();return;}
+      arm();
+    }
+    arm();
+  }
+  return {settings:()=>({...settings}),update:(key,value)=>{if(Object.hasOwn(settings,key))settings={...settings,[key]:value};},reset:()=>{stop();settings={amount:"",count:"",duration:"",unit:"minutes"};},start,stop,isRunning:()=>active};
+}
+  const timeManager=createTimeManager();
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
   let awtConfirm=false,awtApprovedQuote=null,awtSubmitting=false,awtReceipt=null;
   function canBuyAwt(){
@@ -278,15 +306,40 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     awtReceipt=null;awtQuote=null;awtApprovedQuote=null;awtMessage="";stage=5;render();later(standby,1000);
   }
   function openPurchaseMode(token){
-    purchaseToken=token;purchaseModeOpen=true;render();
+    purchaseToken=token;purchaseModeSelected=0;purchaseModeOpen=true;timeManager.reset();render();
   }
   function renderPurchaseMode(main){
-    const single=document.createElement("button");single.type="button";single.className="lcd-option";single.setAttribute("aria-selected","true");single.textContent="▶ Single Purchase";single.onclick=()=>openAwtSetup(purchaseToken);
-    const timed=document.createElement("button");timed.type="button";timed.className="lcd-option";timed.textContent="  Timed Purchase";timed.disabled=true;timed.style.opacity=".5";
+    const single=document.createElement("button");single.type="button";single.className="lcd-option";single.setAttribute("aria-selected",String(purchaseModeSelected===0));single.textContent=(purchaseModeSelected===0?"▶ ":"  ")+"Single Purchase";single.onclick=()=>openAwtSetup(purchaseToken);
+    const timed=document.createElement("button");timed.type="button";timed.className="lcd-option";timed.setAttribute("aria-selected",String(purchaseModeSelected===1));timed.textContent=(purchaseModeSelected===1?"▶ ":"  ")+"Timed Purchase";timed.onclick=openTimedSetup;
     main.append(single,timed);
   }
+  function openTimedSetup(){
+    purchaseModeOpen=false;timedSetup=true;purchaseModeSelected=1;render();
+  }
+  function closeTimedSetup(){
+    timeManager.stop();timedSetup=false;purchaseModeOpen=true;render();
+  }
+  function renderTimedSetup(main){
+    const pane=document.createElement("div");pane.className="lcd-purchase";
+    const settings=timeManager.settings();
+    function numberField(key,text,min,step){
+      const label=document.createElement("label");label.textContent=text;
+      const input=document.createElement("input");input.type="number";input.min=min;input.step=step;input.value=settings[key];input.inputMode=step==="1"?"numeric":"decimal";
+      input.addEventListener("input",()=>timeManager.update(key,input.value));
+      label.append(input);pane.append(label);
+    }
+    numberField("amount","Total spend (USD)","0.01","0.01");
+    numberField("count","Purchases","1","1");
+    numberField("duration","Duration","1","1");
+    const label=document.createElement("label");label.textContent="Time unit";
+    const unit=document.createElement("select");
+    for(const name of ["seconds","minutes","hours","days"]){const option=document.createElement("option");option.value=name;option.textContent=name;unit.append(option);}
+    unit.value=settings.unit;unit.addEventListener("change",()=>timeManager.update("unit",unit.value));label.append(unit);pane.append(label);
+    const back=document.createElement("button");back.type="button";back.textContent="BACK";back.onclick=closeTimedSetup;pane.append(back);
+    main.append(pane);
+  }
   function openAwtSetup(token){
-    purchaseModeOpen=false;purchaseToken=token;
+    purchaseModeOpen=false;purchaseModeSelected=0;purchaseToken=token;
     awtRequest++;awtSetup=true;awtConfirm=false;awtApprovedQuote=null;awtAmount="";awtQuote=null;awtBusy=false;awtMessage="";render();
     document.getElementById("vboyAwtAmount")?.focus();
   }
@@ -381,7 +434,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const body=stage===0
       ? (running?"Next cycle in "+countdown+"s":"Press START to begin.")
       : stage===1?(walletError||"Initializing wallet and retrieving balances...")
-      : stage===2?(purchaseModeOpen?"Choose purchase type:":awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
+      : stage===2?(purchaseModeOpen?"Choose purchase type:":timedSetup?"Set purchase schedule:":awtSetup?(awtConfirm?"Confirm purchase:":"Set purchase amount:"):"Choose an operation:")
       : stage===3?(awtReceipt?"Verifying "+purchaseToken+" purchase…":"Simulating verification: "+chosen)
       : stage===4?(awtReceipt?(awtReceipt.status==="confirmed"?purchaseToken+" purchase confirmed.":awtReceipt.status==="failed"?purchaseToken+" purchase failed.":purchaseToken+" transaction pending. Check its status before another purchase.") :chosen+" — simulation complete. No live transaction.")
       :"Returning to standby.";
@@ -389,7 +442,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span>";
-    const title=document.createElement("div");title.className="lcd-stage";title.textContent=(awtSetup||purchaseModeOpen)?"BUY "+purchaseToken:(stage+1)+". "+stages[stage];
+    const title=document.createElement("div");title.className="lcd-stage";title.textContent=(awtSetup||purchaseModeOpen||timedSetup)?"BUY "+purchaseToken:(stage+1)+". "+stages[stage];
     const main=document.createElement("div");main.className="lcd-body";
     const message=document.createElement("p");message.textContent=body;main.append(message);
     if(awtReceipt&&(stage===3||stage===4)){
@@ -399,6 +452,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
         const button=document.createElement("button");button.type="button";const pending=!["confirmed","failed"].includes(awtReceipt.status);button.textContent=pending?"CHECK STATUS":"CONTINUE";button.onclick=()=>{if(!pending){finishAwt();return;}if(awtSubmitting)return;awtSubmitting=true;stage=3;render();void verifyAwt().finally(()=>{awtSubmitting=false;render();});};controls.append(button);main.append(controls);
       }
     }else if(stage===2&&purchaseModeOpen){renderPurchaseMode(main);}
+    else if(stage===2&&timedSetup){renderTimedSetup(main);}
     else if(stage===2&&awtSetup){renderAwtSetup(main);}
     else if(stage===2){
       const list=document.createElement("div");list.setAttribute("role","listbox");list.setAttribute("aria-label","Operation");
@@ -410,7 +464,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       });main.append(list);
     }
     const footer=document.createElement("div");footer.className="lcd-footer";
-    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":purchaseModeOpen?"A: SINGLE  B: BACK":awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
+    const hint=document.createElement("span");hint.textContent=awtSubmitting?"PROCESSING":awtReceipt?"A: CONTINUE":purchaseModeOpen?"A: SELECT  B: BACK":timedSetup?"B: BACK":awtSetup?(awtConfirm?"A: BUY  B: CANCEL":awtQuote?"A: CONTINUE  B: BACK":"A: QUOTE  B: BACK"):stage===2?"A: OK  B: STOP":running?"B: STOP":"START";
     const progress=document.createElement("span");progress.className="lcd-progress";progress.setAttribute("aria-label","Stage "+(stage+1)+" of 6");
     stages.forEach((_,i)=>{const mark=document.createElement("i");if(i<=stage)mark.className="done";progress.append(mark)});
     footer.append(hint,progress);screen.append(header,title,main,footer);
@@ -445,13 +499,14 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     }
   }
   function start(){if(running)return;running=true;standby();}
-  function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(purchaseModeOpen){purchaseModeOpen=false;render();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
-  function move(delta){if(!profile.hidden||purchaseModeOpen||awtSetup||stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
+  function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(purchaseModeOpen){purchaseModeOpen=false;timeManager.reset();render();return;}if(timedSetup){closeTimedSetup();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
+  function move(delta){if(!profile.hidden||awtSetup||timedSetup||stage!==2)return;if(purchaseModeOpen){purchaseModeSelected=(purchaseModeSelected+delta+2)%2;render();return;}selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
     if(!profile.hidden||awtSubmitting)return;
     if(awtReceipt){if(stage===4&&["confirmed","failed"].includes(awtReceipt.status))finishAwt();return;}
     if(stage!==2)return;
-    if(purchaseModeOpen){openAwtSetup(purchaseToken);return;}
+    if(purchaseModeOpen){if(purchaseModeSelected===0)openAwtSetup(purchaseToken);else openTimedSetup();return;}
+    if(timedSetup)return;
     if(awtSetup){if(awtConfirm)approveAwt();else if(awtQuote)continueAwt();else void quoteAwt();return;}
     if(purchaseTokens[actions[selected]]){openPurchaseMode(purchaseTokens[actions[selected]]);return;}
     chosen=actions[selected];stage=3;render();
