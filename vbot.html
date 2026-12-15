@@ -78,12 +78,24 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
 .lcd-wallet{flex:0 0 auto;min-width:13cqw;max-width:58%;margin-left:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:.2cqw;border:1px solid #344b2c;background:#344b2c18;border-radius:2px;padding:.45cqw .8cqw;text-align:right;font-variant-numeric:tabular-nums}
 .lcd-wallet-label{font-size:clamp(9px,1.05cqw,13px);letter-spacing:.04em;white-space:nowrap}
 .lcd-wallet strong{font-size:clamp(11px,1.65cqw,19px);line-height:1.2;overflow-wrap:anywhere;max-width:100%}
+.lcd-wallet{font-family:inherit;color:inherit}
+.lcd-profile{position:absolute;inset:0;z-index:2;background:linear-gradient(135deg,#b8c8a0,#91a67c);padding:1.3cqw;display:flex;flex-direction:column;gap:.5cqw;font-size:clamp(10px,1.25cqw,15px)}
+.lcd-profile[hidden]{display:none!important}
+.lcd-profile-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #344b2c;padding-bottom:.5cqw;gap:6px}
+.lcd-profile-head strong{font-size:clamp(13px,2cqw,22px)}
+.lcd-profile button{font:inherit;color:#e4efd5;background:#344b2c;padding:.4cqw .8cqw;border-radius:2px}
+.lcd-profile-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.lcd-profile-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #344b2c55;padding:.4cqw 0}
+.lcd-profile-row span:last-child{text-align:right;overflow-wrap:anywhere}
+.lcd-profile-title{margin:.7cqw 0 .3cqw;font-weight:900}
+.lcd-profile-history a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+.lcd-profile-history small{display:block;font-weight:400}
 </style>
 </head>
 <body>
 <main class="vbot" aria-label="VBoy handheld control interface">
   <div class="top">VHOUSE</div>
-  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div class="lcd-topline" id="vboyTopline" hidden><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div><section class="lcd-wallet" id="vboyWalletPanel" aria-label="VBoy wallet balance" hidden><span class="lcd-wallet-label">WALLET BALANCE</span><strong id="vboyWalletBalance" aria-live="polite">—</strong></section></div></div></div>
+  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBoy display"><div class="lcd-topline" id="vboyTopline" hidden><div id="vboyMarketTicker" aria-label="VHouse live market prices" hidden><div class="ticker-track"><div class="ticker-group"></div><div class="ticker-group" aria-hidden="true"></div></div></div><button type="button" aria-expanded="false" aria-controls="vboyProfile" class="lcd-wallet" id="vboyWalletPanel" aria-label="VBoy wallet balance" hidden><span class="lcd-wallet-label">WALLET BALANCE</span><strong id="vboyWalletBalance" aria-live="polite">—</strong></button></div><section id="vboyProfile" class="lcd-profile" aria-label="Wallet profile" hidden><div class="lcd-profile-head"><strong>WALLET PROFILE</strong><button type="button" id="vboyProfileClose">BACK</button></div><div class="lcd-profile-scroll"><div id="vboyProfileTotal" class="lcd-profile-row"></div><div class="lcd-profile-title">TOKEN BALANCES</div><div id="vboyProfileTokens"></div><div class="lcd-profile-title">RECENT TRANSACTIONS</div><div id="vboyProfileHistory" class="lcd-profile-history" aria-live="polite"></div></div></section></div></div>
   <div class="brand">VBoy <small>VHOUSE</small></div>
   <div class="dpad" aria-label="Directional controls">
     <button type="button" class="up" aria-label="Up">▴</button>
@@ -110,6 +122,51 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   const walletPanel=document.getElementById("vboyWalletPanel");
   const walletBalance=document.getElementById("vboyWalletBalance");
   const groups=ticker.querySelectorAll(".ticker-group");
+  const profile=document.getElementById("vboyProfile");
+  const profileTotal=document.getElementById("vboyProfileTotal");
+  const profileTokens=document.getElementById("vboyProfileTokens");
+  const profileHistory=document.getElementById("vboyProfileHistory");
+  let profileRequest=0;
+  function profileRow(label,value){
+    const row=document.createElement("div");row.className="lcd-profile-row";
+    const left=document.createElement("span"),right=document.createElement("span");
+    left.textContent=label;right.textContent=value;row.append(left,right);return row;
+  }
+  function updateProfile(){
+    if(profile.hidden)return;
+    profileTotal.replaceChildren(profileRow("TOTAL",walletBalance.textContent));
+    profileTokens.replaceChildren(...["SOL","AWT","SCRAPS","AMALIE"].map(symbol=>{
+      const qty=walletInfo?.balances?.[symbol];
+      return profileRow(symbol,qty===undefined?"—":qty);
+    }));
+  }
+  function closeProfile(){
+    profileRequest++;profile.hidden=true;walletPanel.setAttribute("aria-expanded","false");
+  }
+  async function openProfile(){
+    if(!profile.hidden){closeProfile();return;}
+    profile.hidden=false;walletPanel.setAttribute("aria-expanded","true");updateProfile();
+    const id=++profileRequest;profileHistory.textContent="Loading history…";
+    try{
+      const auth=window.VHouseAuth;await auth.ready;
+      const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body:{action:"history"}});
+      if(error||data?.error||!Array.isArray(data?.history))throw Error("History unavailable");
+      if(id!==profileRequest||profile.hidden)return;
+      if(!data.history.length){profileHistory.textContent="No transactions found.";return;}
+      const rows=data.history.map(entry=>{
+        const row=document.createElement("div");row.className="lcd-profile-row";
+        const info=document.createElement("div"),link=document.createElement("a"),date=document.createElement("small");
+        link.href="https://solscan.io/tx/"+encodeURIComponent(entry.signature);link.target="_blank";link.rel="noopener noreferrer";
+        link.textContent=entry.signature.slice(0,10)+"…"+entry.signature.slice(-6);
+        date.textContent=entry.blockTime===null?"Slot "+entry.slot:new Date(entry.blockTime*1000).toLocaleString();
+        info.append(link,date);const status=document.createElement("span");status.textContent=entry.success?"Confirmed":"Failed";row.append(info,status);return row;
+      });
+      profileHistory.replaceChildren(...rows);
+    }catch{if(id===profileRequest&&!profile.hidden)profileHistory.textContent="History unavailable.";}
+  }
+  walletPanel.addEventListener("click",openProfile);
+  document.getElementById("vboyProfileClose").addEventListener("click",closeProfile);
+
   let market=null,marketRefresh=null;
   function renderTicker(stale=false){
     const rows=api&&market ? api.assets.map(asset=>{
@@ -151,6 +208,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
   function renderWalletBalance(){
     const total=walletTotal();
     walletBalance.textContent=walletError?"Unavailable":!walletInfo?"Reading…":total===null?(marketRefresh?"Pricing…":"Price unavailable"):total.toLocaleString("en-US",{style:"currency",currency:"USD"});
+    updateProfile();
   }
   function render(){
     const body=stage===0
@@ -160,7 +218,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       : stage===3?"Simulating verification: "+chosen
       : stage===4?chosen+" — simulation complete. No live transaction."
       :"Returning to standby.";
-    for(const child of [...screen.children])if(child!==topline)child.remove();
+    for(const child of [...screen.children])if(child!==topline&&child!==profile)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span>";
@@ -212,10 +270,10 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     }
   }
   function start(){if(running)return;running=true;standby();}
-  function stop(){clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
-  function move(delta){if(stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
+  function stop(){if(!profile.hidden){closeProfile();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
+  function move(delta){if(!profile.hidden||stage!==2)return;selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
-    if(stage!==2)return;
+    if(!profile.hidden||stage!==2)return;
     chosen=actions[selected];stage=3;render();
     later(()=>{stage=4;render();later(()=>{stage=5;render();later(standby,1000)},3000)},1400);
   }
