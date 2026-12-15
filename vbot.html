@@ -248,6 +248,26 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     };
   }
   const timeManager=createTimeManager();
+  function calculateTimedPurchase(settings){
+    const units={seconds:1,minutes:60,hours:3600,days:86400};
+    const count=Number(settings.count),duration=Number(settings.duration),unit=units[settings.unit];
+    if(!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(settings.amount)||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(duration)||duration<=0||!unit)return null;
+    const [whole,fraction=""]=settings.amount.split(".");
+    const total=BigInt(whole)*100n+BigInt(fraction.padEnd(2,"0"));
+    const seconds=duration*unit;
+    if(total<=0n||total>BigInt(Number.MAX_SAFE_INTEGER)||!Number.isSafeInteger(seconds))return null;
+    const divisor=BigInt(count),base=total/divisor,remainder=total%divisor;
+    const money=cents=>"$"+(cents/100n).toString()+"."+(cents%100n).toString().padStart(2,"0");
+    const rate=Number(total)/100/duration;
+    const rateText="$"+rate.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:Math.max(2,Math.min(16,Math.ceil(-Math.log10(rate))+2))});
+    return {
+      perPurchase:remainder===0n?money(base):money(base)+"–"+money(base+1n),
+      perUnit:rateText+" / "+settings.unit.slice(0,-1),
+      interval:Number((seconds/count).toFixed(3))+"s",
+      baseCents:base.toString(),extraCentPurchases:remainder.toString(),
+      amountFor:index=>{if(!Number.isSafeInteger(index)||index<0||index>=count)throw Error("Invalid purchase index.");return (base+(BigInt(index)<remainder?1n:0n)).toString();}
+    };
+  }
   let timedRecord=null,timedBusy=false,timedMessage="",timedPoll=null,timedView=0,timedReady=false;
   let awtSetup=false,awtAmount="",awtQuote=null,awtBusy=false,awtMessage="",awtRequest=0;
   let awtConfirm=false,awtApprovedQuote=null,awtSubmitting=false,awtReceipt=null;
@@ -354,10 +374,15 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const pane=document.createElement("div");pane.className="lcd-purchase";
     const settings=timeManager.settings(),active=timedRecord?.status==="running",locked=active||timedBusy||!timedReady;
     main.style.justifyContent="flex-start";
+    const calculationRows=document.createElement("div");
+    function updateCalculations(){
+      const result=calculateTimedPurchase(timeManager.settings());
+      calculationRows.replaceChildren(profileRow("Per purchase",result?.perPurchase??"—"),profileRow("Spend per time unit",result?.perUnit??"—"),profileRow("Purchase interval",result?.interval??"—"));
+    }
     function numberField(key,text,min,step){
       const label=document.createElement("label");label.textContent=text;
       const input=document.createElement("input");input.type="number";input.min=min;input.step=step;input.value=settings[key];input.inputMode=step==="1"?"numeric":"decimal";input.disabled=locked;
-      input.addEventListener("input",()=>timeManager.update(key,input.value));
+      input.addEventListener("input",()=>{timeManager.update(key,input.value);updateCalculations();});
       label.append(input);pane.append(label);
     }
     if(!active){
@@ -367,8 +392,9 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
       const label=document.createElement("label");label.textContent="Time unit";
       const unit=document.createElement("select");unit.disabled=locked;
       for(const name of ["seconds","minutes","hours","days"]){const option=document.createElement("option");option.value=name;option.textContent=name;unit.append(option);}
-      unit.value=settings.unit;unit.addEventListener("change",()=>timeManager.update("unit",unit.value));label.append(unit);pane.append(label);
+      unit.value=settings.unit;unit.addEventListener("change",()=>{timeManager.update("unit",unit.value);updateCalculations();});label.append(unit);pane.append(label);
     }
+    updateCalculations();pane.append(calculationRows);
     if(timedRecord){
       pane.append(profileRow("Timer",timedRecord.status.toUpperCase()),profileRow("Events triggered",timedRecord.elapsed_count+" / "+timedRecord.purchase_count));
       if(active){
