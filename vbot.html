@@ -229,10 +229,23 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   function closeProfile(){
     profileRequest++;profile.hidden=true;walletPanel.setAttribute("aria-expanded","false");
   }
+  async function refreshProfileBalances(id){
+    const previous=walletInfo,cycle=evaluationId;
+    try{
+      const data=await walletRequest({action:"evaluate"});
+      if(data?.address!=="9NNkw2LLC9Xx9vxzTxfUj3hYvopMLNnfeL3A5uXjbJtT"||!["SOL","AWT","SCRAPS","AMALIE"].every(k=>typeof data.balances?.[k]==="string"&&/^[0-9]+(?:[.][0-9]+)?$/.test(data.balances[k])))throw Error("Invalid wallet response");
+      if(id!==profileRequest||profile.hidden||cycle!==evaluationId||walletInfo!==previous)return;
+      walletInfo=data;walletError="";renderWalletBalance();
+    }catch{
+      if(id===profileRequest&&!profile.hidden&&cycle===evaluationId&&walletInfo===previous)
+        profileTotal.replaceChildren(profileRow("TOTAL","Balance refresh unavailable"));
+    }
+  }
   async function openProfile(){
     if(!profile.hidden){closeProfile();return;}
     profile.hidden=false;walletPanel.setAttribute("aria-expanded","true");updateProfile();
     const id=++profileRequest;profileHistory.textContent="Loading history…";
+    void refreshProfileBalances(id);
     try{
       const auth=window.VHouseAuth;await auth.ready;
       const {data,error}=await invokeVBoy("vboy-wallet-controller",{body:{action:"history"}});
