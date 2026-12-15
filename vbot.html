@@ -121,6 +121,17 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
 .lcd-purchase-controls.confirm button:last-child{grid-column:2}
 .lcd-purchase-controls:not(.confirm) button:nth-child(2){grid-column:2;justify-self:center}
 .lcd-purchase-note{font-size:clamp(10px,1.25cqw,15px)}
+
+.vboy-boot{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;background:linear-gradient(135deg,#b8c8a0,#91a67c);padding:1em;text-align:center}
+.vboy-boot[hidden],.vboy-pin[hidden]{display:none!important}
+.vboy-boot-logo{font-size:clamp(28px,6cqw,65px);font-weight:900;letter-spacing:-.08em;animation:vboyBoot .95s ease-out both}
+@keyframes vboyBoot{from{transform:translateY(-65%);opacity:0}to{transform:translateY(0);opacity:1}}
+.vboy-pin{display:flex;flex-direction:column;align-items:center;gap:.55em;width:100%;font-size:clamp(11px,1.5cqw,17px)}
+.vboy-pin input{width:min(100%,11em);padding:.4em;background:#d0dfbb;border:1px solid #344b2c;color:inherit;font:inherit;text-align:center;letter-spacing:.3em}
+.vboy-pin button{padding:.4em 1.3em;background:#344b2c;color:#e4efd5;font:inherit;border-radius:2px}
+#vboyPinStatus{font-size:.85em;min-height:1.2em}
+@media(prefers-reduced-motion:reduce){.vboy-boot-logo{animation:none}}
+
 </style>
 </head>
 <body>
@@ -147,6 +158,40 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
 (() => {
   const shell=document.querySelector(".vbot");
   const screen=document.getElementById("vbot-screen");
+  let unlockToken="",unlockExpires=0;
+  const boot=document.createElement("section");
+  boot.className="vboy-boot";
+  boot.innerHTML='<div class="vboy-boot-logo">VBoy</div><small>VHOUSE</small><form class="vboy-pin" hidden><label for="vboyPin">ENTER PIN</label><input id="vboyPin" type="password" maxlength="5" pattern="[0-9]{4}[A-Za-z]" placeholder="•••••" autocomplete="off" autocapitalize="characters" required><button type="submit">UNLOCK</button><div id="vboyPinStatus" role="status"></div></form>';
+  const pinForm=boot.querySelector("form"),pinInput=boot.querySelector("input"),pinButton=boot.querySelector("button"),pinStatus=boot.querySelector("#vboyPinStatus");
+  const hardware=[...shell.querySelectorAll(".dpad button,.actions button,.system button")];
+  const setLocked=locked=>hardware.forEach(button=>button.disabled=locked);
+  setLocked(true);
+  function showLock(){
+    unlockToken="";unlockExpires=0;setLocked(true);boot.hidden=false;pinForm.hidden=false;pinInput.value="";pinStatus.textContent="";
+  }
+  async function invokeVBoy(name,options){
+    if(!unlockToken||Date.now()>=unlockExpires){showLock();throw Error("VBoy locked.");}
+    return window.VHouseAuth.getClient().functions.invoke(name,{...options,headers:{...options.headers,"x-vboy-unlock":unlockToken}});
+  }
+  pinForm.addEventListener("submit",async event=>{
+    event.preventDefault();if(pinButton.disabled)return;
+    const pin=pinInput.value.toUpperCase();pinInput.value="";
+    if(!/^\d{4}[A-Z]$/.test(pin)){pinStatus.textContent="Four numbers and one letter.";return;}
+    pinButton.disabled=true;pinStatus.textContent="VERIFYING...";
+    try{
+      const auth=window.VHouseAuth;await auth.ready;
+      const {data,error}=await auth.getClient().functions.invoke("vboy-lock",{body:{pin}});
+      if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
+      if(!data?.unlock||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now())throw Error("Unlock unavailable.");
+      unlockToken=data.unlock;unlockExpires=data.expiresAt;boot.hidden=true;setLocked(false);pinStatus.textContent="";
+    }catch(error){pinStatus.textContent=error?.message||"Unlock unavailable.";}
+    finally{pinButton.disabled=false;}
+  });
+  screen.append(boot);
+  setTimeout(()=>{pinForm.hidden=false;},1000);
+  window.addEventListener("pagehide",()=>{unlockToken="";unlockExpires=0;});
+  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+
   const api=window.VHouseMarketData;
   const ticker=document.getElementById("vboyMarketTicker");
   const topline=document.getElementById("vboyTopline");
@@ -180,7 +225,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     const id=++profileRequest;profileHistory.textContent="Loading history…";
     try{
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body:{action:"history"}});
+      const {data,error}=await invokeVBoy("vboy-wallet-controller",{body:{action:"history"}});
       if(error||data?.error||!Array.isArray(data?.history))throw Error("History unavailable");
       if(id!==profileRequest||profile.hidden)return;
       if(!data.history.length){profileHistory.textContent="No transactions found.";return;}
@@ -245,7 +290,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     let settings={amount:"",count:"",duration:"",unit:"minutes"};
     async function request(body){
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke("vboy-time-manager",{body});
+      const {data,error}=await invokeVBoy("vboy-time-manager",{body});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
       return data?.timer??null;
@@ -328,7 +373,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   }
   async function walletRequest(body){
     const auth=window.VHouseAuth;await auth.ready;
-    const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body});
+    const {data,error}=await invokeVBoy("vboy-wallet-controller",{body});
     if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
     if(data?.error)throw Error(data.error);
     return data;
@@ -501,7 +546,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     const id=++awtRequest;awtBusy=true;awtQuote=null;awtMessage="Retrieving "+purchaseToken+" quote…";render();
     try{
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke(purchaseToken==="SCRAPS"?"vboy-dex-scraps":"vboy-dex-controller",{body:{action:"quote",token:purchaseToken,lamports:String(lamports)}});
+      const {data,error}=await invokeVBoy(purchaseToken==="SCRAPS"?"vboy-dex-scraps":"vboy-dex-controller",{body:{action:"quote",token:purchaseToken,lamports:String(lamports)}});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
       if(data?.token!==purchaseToken||data?.wallet!==walletInfo?.address||data?.inputLamports!==String(lamports)||(!Number.isInteger(data?.tokenDecimals)||data.tokenDecimals<0||data.tokenDecimals>255)||!["expectedTokenRaw","solLimitLamports","networkFeeLamports","maxWalletDebitLamports","accountRentLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!data.transaction||!Number.isSafeInteger(data.expiresAt)||!(/^[0-9a-f]{64}$/).test(data.approvalProof||""))throw Error("Invalid "+purchaseToken+" quote.");
@@ -514,7 +559,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   }
   async function saleRequest(body){
     const auth=window.VHouseAuth;await auth.ready;
-    const {data,error}=await auth.getClient().functions.invoke("vboy-sale-controller",{body});
+    const {data,error}=await invokeVBoy("vboy-sale-controller",{body});
     if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
     if(data?.error)throw Error(data.error);
     return data;
@@ -615,7 +660,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
       : stage===3?(awtReceipt?"Verifying "+purchaseToken+" "+tradeWord()+"…":"Simulating verification: "+chosen)
       : stage===4?(awtReceipt?(awtReceipt.status==="confirmed"?purchaseToken+" "+tradeWord()+" confirmed.":awtReceipt.status==="failed"?purchaseToken+" "+tradeWord()+" failed.":purchaseToken+" transaction pending. Check its status before another "+tradeWord()+".") :chosen+" — simulation complete. No live transaction.")
       :(timedSummary||(timedRun?(timedMessage||"Waiting for next scheduled "+tradeWord()+"…"):"Returning to standby."));
-    for(const child of [...screen.children])if(child!==topline&&child!==profile)child.remove();
+    for(const child of [...screen.children])if(child!==topline&&child!==profile&&child!==boot)child.remove();
     walletPanel.hidden=!running||(stage===0&&!walletInfo);
     renderWalletBalance();
     const header=document.createElement("div");header.className="lcd-header";header.innerHTML="<span>BRAIN</span>";
@@ -667,7 +712,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
     const id=++evaluationId;stage=1;walletError="";walletInfo=null;render();
     try{
       const auth=window.VHouseAuth;await auth.ready;
-      const {data,error}=await auth.getClient().functions.invoke("vboy-wallet-controller",{body:{action:"evaluate"}});
+      const {data,error}=await invokeVBoy("vboy-wallet-controller",{body:{action:"evaluate"}});
       if(error){let detail;try{detail=await error.context?.json?.()}catch{}throw Error(detail?.error||error.message);}
       if(data?.error)throw Error(data.error);
       if(data?.address!=="9NNkw2LLC9Xx9vxzTxfUj3hYvopMLNnfeL3A5uXjbJtT"||!["SOL","AWT","SCRAPS","AMALIE"].every(k=>typeof data.balances?.[k]==="string"&&/^[0-9]+(?:[.][0-9]+)?$/.test(data.balances[k])))throw Error("Invalid wallet response");
@@ -678,7 +723,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
       walletError="Wallet: "+(error?.message||"Unavailable");render();
     }
   }
-  function start(){if(running)return;running=true;standby();}
+  function start(){if(!unlockToken||Date.now()>=unlockExpires){showLock();return;}if(running)return;running=true;standby();}
   function stop(){if(awtSubmitting||awtReceipt)return;if(!profile.hidden){closeProfile();return;}if(timedRun){if(!awtBusy&&!timedBusy)void haltTimedRun("Timed "+tradeWord()+" stopped: "+timedRun.reported+" / "+timedRun.count);return;}if(purchaseModeOpen){purchaseModeOpen=false;timeManager.reset();render();return;}if(timedSetup){closeTimedSetup();return;}if(awtSetup){if(awtConfirm)cancelAwt();else closeAwtSetup();return;}clear();evaluationId++;running=false;stage=0;chosen="";walletInfo=null;walletError="";ticker.hidden=true;topline.hidden=true;render();}
   function move(delta){if(!profile.hidden||awtSetup||timedSetup||timedRun||stage!==2)return;if(purchaseModeOpen){purchaseModeSelected=(purchaseModeSelected+delta+2)%2;render();return;}selected=(selected+delta+actions.length)%actions.length;render();}
   function execute(){
