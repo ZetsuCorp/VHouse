@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VBot | VHouse</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;width:100%}
+body{min-height:100dvh;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 40%,#261740,#0c0912 70%);font-family:Arial,sans-serif}
+.vbot{width:min(100%,340px,calc((100dvh - 32px)*.66));aspect-ratio: .66;position:relative;container-type:inline-size;border:1px solid #ac884d;border-radius:5% 5% 19% 5%;background:linear-gradient(145deg,#70558e 0%,#4c356b 45%,#39284e 100%);box-shadow:inset 3px 3px 6px #c2a6df55,inset -5px -6px 8px #1a102b80,0 20px 45px #0009;padding:8% 7%;display:flex;flex-direction:column}
+.top{position:absolute;top:1.5%;left:7%;right:7%;display:flex;align-items:center;gap:7px;font-size:2.5cqw;color:#d0b67b;letter-spacing:1px}
+.top:after{content:"";height:1px;background:#b79a614d;flex:1}
+.screen-frame{position:absolute;left:7%;right:7%;top:7%;height:47%;border-radius:4% 4% 13% 4%;background:#25222c;border:1px solid #15121b;box-shadow:inset 0 2px 4px #0009,0 1px 1px #c3a7e055;padding:7% 10% 6% 14%}
+.screen{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(135deg,#a6b78a,#819569);border:3px solid #171b15;border-radius:3px;box-shadow:inset 0 3px 10px #263a2466}
+.screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#233d1710 3px 4px)}
+.power{position:absolute;top:36%;left:4%;width:4%;aspect-ratio:1;background:#523039;border-radius:50%;box-shadow:inset 0 1px 3px #0009}
+.brand{position:absolute;left:8%;top:56%;font-weight:900;font-style:italic;font-size:6cqw;letter-spacing:-.06em;color:#e1c98b;text-shadow:0 1px #20152c}
+.brand small{font-size:2.4cqw;letter-spacing:.15em;margin-left:7px;font-style:normal;font-weight:600}
+button{appearance:none;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
+.dpad{position:absolute;left:10%;top:65%;width:28%;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);filter:drop-shadow(0 3px 2px #0008)}
+.dpad button,.dpad-center{background:#27242e;box-shadow:inset 1px 1px 1px #ffffff18;color:#74717e;font-size:4cqw;display:grid;place-items:center;padding:0}
+.up{grid-area:1/2;border-radius:4px 4px 0 0}.left{grid-area:2/1;border-radius:4px 0 0 4px}.dpad-center{grid-area:2/2}.right{grid-area:2/3;border-radius:0 4px 4px 0}.down{grid-area:3/2;border-radius:0 0 4px 4px}
+.dpad-center:after{content:"";width:65%;height:65%;border-radius:50%;box-shadow:inset 0 2px 4px #121017}
+.dpad button:active{background:#17151c}
+.actions{position:absolute;right:7%;top:65%;width:38%;height:13%;display:flex;align-items:center;justify-content:space-evenly;transform:rotate(-24deg);border-radius:999px;background:#28193838;box-shadow:inset 0 1px 4px #1c112a55}
+.action{position:relative;width:39%;aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#a35483,#6e2b58);border:1px solid #4c2343;box-shadow:inset 1px 2px 2px #eab9ce55,0 4px 3px #25122b8c;color:#f1c9e1;font-size:4.5cqw;font-weight:bold}
+.action:active{transform:translateY(2px);box-shadow:inset 0 2px 4px #28132b88}
+.system{position:absolute;top:83%;left:29%;width:38%;display:flex;justify-content:space-around}
+.system label{display:flex;align-items:center;flex-direction:column;gap:5px;font-size:2.5cqw;color:#dcc68c;letter-spacing:.06em}
+.system button{width:10cqw;height:3.4cqw;border-radius:999px;background:#302b3a;transform:rotate(-20deg);box-shadow:inset 0 1px 2px #777183,0 3px 2px #1b102b88}
+.system button:active{background:#17131d}
+.speaker{position:absolute;right:9%;bottom:7%;width:23%;height:6%;display:flex;justify-content:space-between;transform:rotate(-28deg)}
+.speaker i{width:6%;height:100%;border-radius:999px;background:#2a203a;box-shadow:inset 1px 1px 2px #17101f}
+</style>
+</head>
+<body>
+<main class="vbot" aria-label="VBot handheld control interface">
+  <div class="top">VHOUSE</div>
+  <div class="screen-frame"><span class="power" aria-hidden="true"></span><div class="screen" id="vbot-screen" aria-label="VBot display"></div></div>
+  <div class="brand">VBot <small>VHOUSE</small></div>
+  <div class="dpad" aria-label="Directional controls">
+    <button type="button" class="up" aria-label="Up">▴</button>
+    <button type="button" class="left" aria-label="Left">◂</button>
+    <div class="dpad-center" aria-hidden="true"></div>
+    <button type="button" class="right" aria-label="Right">▸</button>
+    <button type="button" class="down" aria-label="Down">▾</button>
+  </div>
+  <div class="actions"><button type="button" class="action" aria-label="B">B</button><button type="button" class="action" aria-label="A">A</button></div>
+  <div class="system"><label><button type="button" aria-label="Select"></button>SELECT</label><label><button type="button" aria-label="Start"></button>START</label></div>
+  <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</main>
+</body>
+</html>
