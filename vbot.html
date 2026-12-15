@@ -527,7 +527,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const id=++awtRequest;awtBusy=true;awtQuote=null;awtMessage="Retrieving "+purchaseToken+" sale quote…";render();
     try{
       const data=await saleRequest({action:"quote",token:purchaseToken,usd:awtAmount,priceUsd});
-      if(data?.token!==purchaseToken||data?.wallet!==walletInfo?.address||!Number.isInteger(data.tokenDecimals)||data.tokenDecimals<0||data.tokenDecimals>255||!["inputTokenRaw","expectedSolLamports","minNetSolLamports","networkFeeLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!Number.isSafeInteger(data.expiresAt)||!/^[0-9a-f]{64}$/.test(data.approvalProof||""))throw Error("Invalid sale quote.");
+      if(data?.token!==purchaseToken||data?.wallet!==walletInfo?.address||!Number.isInteger(data.tokenDecimals)||data.tokenDecimals<0||data.tokenDecimals>255||!["inputTokenRaw","expectedSolLamports","minSolLamports","networkFeeLamports"].every(k=>typeof data[k]==="string"&&/^[0-9]+$/.test(data[k]))||typeof data.transaction!=="string"||!Number.isSafeInteger(data.expiresAt)||!/^[0-9a-f]{64}$/.test(data.approvalProof||""))throw Error("Invalid sale quote.");
       if(id!==awtRequest||!awtSetup)return;
       awtQuote=data;awtMessage=canSell()?"Balance covers sale and network fee.":"Insufficient token or SOL balance.";
     }catch(error){if(id===awtRequest&&awtSetup)awtMessage=error?.message||"Sale quote unavailable.";}
@@ -554,7 +554,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     label.append(input);pane.append(label,profileRow("Available "+(saleMode?purchaseToken:"SOL"),walletInfo?.balances?.[saleMode?purchaseToken:"SOL"]??"—"));
     const quoteRows=document.createElement("div");
     if(awtQuote&&saleMode){
-      quoteRows.append(profileRow("Sell "+purchaseToken,rawDecimal(awtQuote.inputTokenRaw,awtQuote.tokenDecimals)),profileRow("Expected net SOL",rawDecimal(awtQuote.expectedSolLamports,9)),profileRow("Minimum net SOL",rawDecimal(awtQuote.minNetSolLamports,9)),profileRow("Route",awtQuote.route),profileRow("Network fee",rawDecimal(awtQuote.networkFeeLamports,9)+" SOL"),profileRow("Slippage",String(awtQuote.slippagePercent)+"%"));
+      quoteRows.append(profileRow("Sell "+purchaseToken,rawDecimal(awtQuote.inputTokenRaw,awtQuote.tokenDecimals)),profileRow("Expected SOL",rawDecimal(awtQuote.expectedSolLamports,9)),profileRow("Minimum SOL",rawDecimal(awtQuote.minSolLamports,9)),profileRow("Route",awtQuote.route),profileRow("Network fee",rawDecimal(awtQuote.networkFeeLamports,9)+" SOL"),profileRow("Slippage",String(awtQuote.slippagePercent)+"%"));
     }else if(awtQuote){
       quoteRows.append(profileRow("Expected "+purchaseToken,rawDecimal(awtQuote.expectedTokenRaw,awtQuote.tokenDecimals)),
         profileRow("Route",awtQuote.route),profileRow("SOL limit",rawDecimal(awtQuote.solLimitLamports,9)),
@@ -616,7 +616,7 @@ button:focus-visible{outline:2px solid #f6d897;outline-offset:3px}
     const message=document.createElement("p");message.textContent=body;main.append(message);
     if(timedRun){main.append(profileRow(tradePlural(),timedRun.reported+" / "+timedRun.count));if(stage===2)main.append(profileRow(saleMode?"Sell (USD)":"Spend (USD)",awtAmount));}
     if(awtReceipt&&(stage===3||stage===4)){
-      if(saleMode&&awtQuote)main.append(profileRow("Quoted net SOL",rawDecimal(awtQuote.expectedSolLamports,9)));
+      if(saleMode&&awtQuote)main.append(profileRow("Quoted SOL",rawDecimal(awtQuote.expectedSolLamports,9)));
       const link=document.createElement("a");link.href="https://solscan.io/tx/"+encodeURIComponent(awtReceipt.signature);link.target="_blank";link.rel="noopener noreferrer";link.textContent="VIEW TRANSACTION";link.style.color="inherit";main.append(link);
       if(stage===4&&!awtSubmitting){
         const controls=document.createElement("div");controls.className="lcd-purchase";
