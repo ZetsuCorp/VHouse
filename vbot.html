@@ -454,7 +454,7 @@ html::-webkit-scrollbar-thumb{background:#ac884d;border-radius:999px}
   function applyTimedRecord(record){
     timedRecord=record;
     if(record){
-      purchaseToken=record.token;
+      if(record.status==="running")purchaseToken=record.token;
       timeManager.update("amount",String(record.amount_usd));
       timeManager.update("count",String(record.purchase_count));
       timeManager.update("duration",String(record.duration));
