@@ -913,24 +913,38 @@ journeyIntroContinue.addEventListener("click",()=>{
 journeyIntroOverlay.addEventListener("click",event=>{
   if(event.target===journeyIntroOverlay)closeJourneyIntro();
 });
-/* VHouse walk-in video. Keep the original VHouse link as the continuation. */
+/* Walk-in introductions use the same player and retain their original destinations. */
 const vhouseIntroLink = document.querySelector(".hotspot-vhouse");
 const vhouseIntroOverlay = document.getElementById("vhouseIntroOverlay");
 const vhouseIntroMedia = document.getElementById("vhouseIntroMedia");
 const vhouseIntroVideo = document.getElementById("vhouseIntroVideo");
 const vhouseIntroVolume = document.getElementById("vhouseIntroVolume");
 const vhouseIntroClose = document.getElementById("vhouseIntroClose");
-const vhouseIntroSeenKey = "vhouse_walkin_seen_v1";
-let vhouseIntroSeen = false;
-try{vhouseIntroSeen=localStorage.getItem(vhouseIntroSeenKey)==="yes";}catch{}
+const walkinIntros = [
+  {link:vhouseIntroLink, image:"assets/Vhouse walkin image.png", video:"assets/Vhouse walkin video.mp4",
+    label:"VHouse introduction", alt:"Andii and Vixen introduce VHouse", seenKey:"vhouse_walkin_seen_v1"},
+  {link:document.querySelector(".hotspot-tower-raid"), image:"assets/Raid walkin image.png", video:"assets/Raid walkin video.mp4",
+    label:"Tower Raid introduction", alt:"Andii and Vixen introduce Tower Raid", seenKey:"vhouse_raid_walkin_seen_v1"}
+];
+let activeWalkinIntro = walkinIntros[0];
+const walkinSeen = new Set();
 let vhouseIntroRun = 0;
-function playVhouseIntro(){
+function playVhouseIntro(intro){
   const run = ++vhouseIntroRun;
-  const firstPlay = !vhouseIntroSeen;
-  vhouseIntroSeen = true;
-  try{localStorage.setItem(vhouseIntroSeenKey,"yes");}catch{}
+  activeWalkinIntro = intro;
+  let seen = walkinSeen.has(intro.seenKey);
+  try{seen=seen||localStorage.getItem(intro.seenKey)==="yes";}catch{}
+  const firstPlay = !seen;
+  walkinSeen.add(intro.seenKey);
+  try{localStorage.setItem(intro.seenKey,"yes");}catch{}
   vhouseIntroMedia.classList.remove("playing");
   vhouseIntroVideo.pause();
+  const image = vhouseIntroMedia.querySelector("img");
+  if(image.getAttribute("src")!==intro.image)image.setAttribute("src",intro.image);
+  image.alt = intro.alt;
+  vhouseIntroVideo.poster = intro.image;
+  if(vhouseIntroVideo.getAttribute("src")!==intro.video)vhouseIntroVideo.setAttribute("src",intro.video);
+  vhouseIntroOverlay.querySelector("[role=dialog]").setAttribute("aria-label",intro.label);
   if(vhouseIntroVideo.readyState > 0)vhouseIntroVideo.currentTime = 0;
   vhouseIntroVolume.value = firstPlay ? "0.5" : "0";
   vhouseIntroVideo.volume = Number(vhouseIntroVolume.value);
@@ -946,20 +960,22 @@ function closeVhouseIntro(restoreFocus=true){
   ++vhouseIntroRun;
   vhouseIntroVideo.pause();
   vhouseIntroOverlay.hidden = true;
-  if(restoreFocus)vhouseIntroLink.focus();
+  if(restoreFocus)activeWalkinIntro.link.focus();
 }
 function enterVhouseAfterIntro(){
   if(vhouseIntroOverlay.hidden)return;
   closeVhouseIntro(false);
-  window.location.assign(vhouseIntroLink.href);
+  window.location.assign(activeWalkinIntro.link.href);
 }
-vhouseIntroLink.addEventListener("click",event=>{
-  if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
-  event.preventDefault();
-  vhouseIntroOverlay.hidden = false;
-  vhouseIntroVolume.focus();
-  playVhouseIntro();
-});
+for(const intro of walkinIntros){
+  intro.link.addEventListener("click",event=>{
+    if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+    event.preventDefault();
+    vhouseIntroOverlay.hidden = false;
+    vhouseIntroVolume.focus();
+    playVhouseIntro(intro);
+  });
+}
 vhouseIntroVideo.addEventListener("ended",enterVhouseAfterIntro);
 vhouseIntroVolume.addEventListener("input",()=>{
   const volume = Number(vhouseIntroVolume.value);
