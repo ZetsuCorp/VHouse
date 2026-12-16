@@ -5,7 +5,7 @@
   const SESSION_KEY = "vhouse_startup_ready_v1";
   const TUTORIAL_KEY = "vhouse_tutorial_seen";
   const CONFIG_URL = "./assets/startup-config.json";
-  const FALLBACK_ASSETS = ["assets/Andii VixenSTART.png","assets/VCrad Town.png","assets/Vhome1.png"];
+  const FALLBACK_ASSETS = ["assets/Andii VixenSTART.png","assets/VCrad Town.png","assets/WinterStart.png","assets/Vhome1.png"];
   const $ = id => document.getElementById(id);
   let config = null, configError = null, assetErrors = [];
   let resourcesReady = false;
