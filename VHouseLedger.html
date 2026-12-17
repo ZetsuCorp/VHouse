@@ -119,6 +119,10 @@ html,body{margin:0;min-height:100%;background:#100918}
 #vlhome .range{background:#241736;border:1px solid #6b4b80;color:#ddd0ed;border-radius:3px;padding:5px 7px;font-size:10px}
 #vlhome .range.on{background:#d9ad5c;color:#23132d;border-color:#e7be79}
 #vlhome .chart{display:flex;align-items:flex-end;gap:4px;height:180px;margin:6px 12px 14px;padding:10px 3px 0;background:repeating-linear-gradient(to top,transparent 0,transparent 43px,#69517d44 44px,#69517d44 45px);border-bottom:1px solid #694880}
+#vlhome #vlh-awt-price{font:400 12px var(--ledger-font);margin-left:10px;color:#f6e9ce}
+#vlhome #vlh-awt{position:relative;padding-right:96px;cursor:crosshair}
+#vlhome #vlh-awt-axis{padding-right:108px}
+#vlhome .awt-scale{position:absolute;top:8px;bottom:0;right:0;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 #vlhome .chart.large{height:200px}
 #vlhome .stack{display:flex;flex-direction:column-reverse;flex:1;min-width:3px;gap:1px}
 #vlhome .bar{flex:1;min-width:3px;background:linear-gradient(#ae6fe4,#6d37a1);border-radius:2px 2px 0 0}
@@ -229,7 +233,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="sectionhead" style="border-top:1px solid #674780"><h3>VHouse Services</h3></div><div class="scroll"><table><thead><tr><th>Service</th><th>Transactions</th><th>Payments</th><th>Fees collected</th></tr></thead><tbody id="vlh-services"></tbody><tfoot id="vlh-service-totals"></tfoot></table></div>
 </div></div>
 <div class="panel wide"><div class="sectionhead"><h3>Dragon Egg NFT Activity</h3><div class="legend" id="vlh-timeline-legend"></div><div class="chartcontrol" id="vlh-timeline-control"></div></div><div class="chart" id="vlh-timeline"></div><div class="axis" id="vlh-timeline-axis"></div></div>
-<div class="panel wide"><div class="sectionhead"><h3>VCard Creation Over Time</h3><div class="chartcontrol" id="vlh-creation-control"></div></div><div class="chart" id="vlh-creation"></div><div class="axis" id="vlh-creation-axis"></div></div>
+<div class="panel wide"><div class="sectionhead"><h3>$AWT Price <span id="vlh-awt-price"></span></h3><div class="chartcontrol" id="vlh-awt-control"></div></div><div class="chart" id="vlh-awt"></div><div class="axis" id="vlh-awt-axis"></div></div>
 <div id="vlh-detail"></div><div class="note">Demo data</div>
 </div></div></div>
 </div>
@@ -381,7 +385,7 @@ async function readTrades(a){
 }
 let activeToken=null,refreshing=false,nextCheck=0;
 let records=[];
-let reverse=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
+let reverse=false,matches=[],ranges={activity:'30D',timeline:'30D',awt:'30D'};
 const colorClass=v=>v==='—'?'muted':v[0]==='-'?'red':'green';
 const photo=c=>c[4]?`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`:'';
 function renderMarket(failed=false){
@@ -554,15 +558,80 @@ function dayKey(ms){
 }
 const chartColors={
  activity:activityColors,
- timeline:{Minted:'#efc45f',WARM:'#f79640','MAX WARM':'#fa606e',FEED:'#55ce94','Nest Upgrades':'#669ff7','Skill Upgrades':'#b783fa'},
- creation:{Created:'#dcb363'}
+ timeline:{Minted:'#efc45f',WARM:'#f79640','MAX WARM':'#fa606e',FEED:'#55ce94','Nest Upgrades':'#669ff7','Skill Upgrades':'#b783fa'}
 };
 const hourLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',hour:'numeric',minute:'2-digit'});
 const dateLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 const localDay=ms=>Date.parse(dayKey(ms)+'T00:00:00Z');
 let chartData=null,chartBusy=false,chartError=false;
 function renderActivity(){chart('activity')}
+const awtMint='ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump';
+const awtAsset=api?.assets.find(a=>a.mint===awtMint);
+const awtPlot=E('awt'),awtValue=E('awt-price');
+const awtDate=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const awtUSD=p=>'$'+p.toFixed(Math.max(2,Math.min(14,5-Math.floor(Math.log10(p)))));
+let awtHistory=[],awtVisible=[],awtBusy=false,awtFailed=false;
+function showAWT(index){
+ const point=awtVisible[index];
+ if(!point)return;
+ awtValue.textContent=(index===awtVisible.length-1?'':awtDate.format(point.time)+' · ')+awtUSD(point.price);
+ const dot=E('awt-dot');
+ if(dot){dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y)}
+}
+awtPlot.addEventListener('pointermove',event=>{
+ if(!awtVisible.length)return;
+ const box=awtPlot.querySelector('svg').getBoundingClientRect();
+ const x=(event.clientX-box.left)/box.width*1000;
+ let i=0;
+ for(let k=1;k<awtVisible.length;k++)if(Math.abs(awtVisible[k].x-x)<Math.abs(awtVisible[i].x-x))i=k;
+ showAWT(i);
+});
+awtPlot.addEventListener('pointerleave',()=>showAWT(awtVisible.length-1));
+function drawAWT(){
+ const range=ranges.awt,hours=parseInt(range,10)*24;
+ E('awt-control').innerHTML=['1D','7D','14D','30D'].map(r=>`<button class="range ${range===r?'on':''}" aria-pressed="${range===r}" onclick="vlRange('awt','${r}')">${r}</button>`).join('');
+ const end=Math.floor(Date.now()/3600000)*3600000,start=end-(hours-1)*3600000;
+ awtVisible=awtHistory.filter(p=>p.time>=start&&p.time<=end);
+ const format=new Intl.DateTimeFormat('en-US',range==='1D'?{timeZone:'America/Detroit',hour:'numeric'}:{timeZone:'America/Detroit',month:'short',day:'numeric'});
+ E('awt-axis').innerHTML=[0,1,2,3].map(i=>'<span>'+format.format(start+Math.round(i*(hours-1)/3)*3600000)+'</span>').join('');
+ if(!awtVisible.length){
+  awtPlot.textContent=awtFailed?'$AWT price history unavailable':'';
+  awtValue.textContent='';return;
+ }
+ const prices=awtVisible.map(p=>p.price),low=Math.min(...prices),high=Math.max(...prices);
+ const pad=Math.max((high-low)*.08,high*.0001),top=high+pad,bottom=Math.max(0,low-pad);
+ const path=awtVisible.map((p,i)=>{
+  p.x=4+992*(p.time-start)/(end-start);
+  p.y=160*(top-p.price)/(top-bottom);
+  return (i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);
+ }).join(' ');
+ const first=awtVisible[0],last=awtVisible.at(-1);
+ const area=path+' L'+last.x+' 160 L'+first.x+' 160 Z';
+ awtPlot.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 1000 160" preserveAspectRatio="none" role="img" aria-label="$AWT USD price, ${range}, low ${awtUSD(low)}, high ${awtUSD(high)}"><defs><linearGradient id="awt-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4ca75" stop-opacity=".31"/><stop offset="1" stop-color="#f4ca75" stop-opacity=".015"/></linearGradient></defs><path d="${area}" fill="url(#awt-fill)"/><path d="${path}" stroke="#f4ca75" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/><circle id="vlh-awt-dot" r="3.4" fill="#fff2ba"/></svg><div class="awt-scale">${[top,(top+bottom)/2,bottom].map(p=>'<span>'+awtUSD(p)+'</span>').join('')}</div>`;
+ showAWT(awtVisible.length-1);
+}
+async function loadAWT(){
+ if(awtBusy||document.hidden)return;
+ awtBusy=true;
+ try{
+  const pair=awtAsset&&market?.pairFor(awtAsset);
+  const pool=pair?.baseToken?.address===awtMint&&pair.pairAddress?pair.pairAddress:'6dpPDnB3iWWZv4zz5vNyBB52WJWQ7iBuZqyVn7q9e1t6';
+  const res=await fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/'+encodeURIComponent(pool)+'/ohlcv/hour?aggregate=1&limit=721&currency=usd&token=base&include_empty_intervals=true',{signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(data.meta?.base?.address!==awtMint)throw Error();
+  const points=data.data.attributes.ohlcv_list.map(r=>({time:Number(r[0])*1000,price:Number(r[4])})).filter(p=>Number.isFinite(p.time)&&Number.isFinite(p.price)&&p.price>0).sort((a,b)=>a.time-b.time);
+  if(!points.length)throw Error();
+  awtHistory=points;awtFailed=false;
+ }catch{awtFailed=true}
+ finally{awtBusy=false;drawAWT()}
+}
+drawAWT();
+void loadAWT();
+setInterval(loadAWT,60000);
+document.addEventListener('visibilitychange',loadAWT);
 function chart(name){
+ if(name==='awt')return drawAWT();
  const range=ranges[name],hourly=range==='1D',n=hourly?24:parseInt(range,10);
  const colors=chartColors[name],now=chartData?Date.parse(chartData.asOf):Date.now(),today=localDay(now);
  const buckets=Array.from({length:n},()=>({}));
@@ -593,7 +662,7 @@ function chart(name){
   const entries=Object.entries(colors).filter(([k])=>b[k]);
   const stamp=hourly?dateLabel.format(localDay(start(i)))+' '+label(i)+' – '+label(i+1):label(i);
   const info=[stamp+' · '+totals[i],...entries.map(([k])=>k+' '+b[k])].join(' · ');
-  const bars=entries.map(([k,color])=>`<div ${name==='creation'?'class="goldbar"':''} style="height:${100*b[k]/peak}%;background:${name==='creation'?'linear-gradient(#ffe2a0,#b6863a)':color}"></div>`).join('');
+  const bars=entries.map(([k,color])=>`<div style="height:${100*b[k]/peak}%;background:${color}"></div>`).join('');
   return `<div class="stack" role="img" title="${info}" aria-label="${info}" style="height:100%;gap:0">${bars}</div>`;
  }).join('');
 }
@@ -619,7 +688,7 @@ window.vlFirst=()=>{if(matches.length)vlDetail(matches[0][0],matches[0][1])};
 window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
 window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
 let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',sigLink(r[0])],['Action',r[2]],['Time',new Date(r[1]).toLocaleString()]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
-transactions();['activity','timeline','creation'].forEach(chart);
+transactions();['activity','timeline'].forEach(chart);
 })();
 
 </script>
