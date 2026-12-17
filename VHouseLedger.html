@@ -212,7 +212,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 </div>
 <div class="stats">
 <div class="panel"><div class="stathead">VCards Created</div><div class="number" id="created-total">—</div><div class="statinner"><div class="statline">Created today <strong id="created-today">—</strong></div><div class="statline">Created this month <strong id="created-this_month">—</strong></div></div></div>
-<div class="panel"><div class="stathead">Active VCards</div><div class="number">231</div><div class="statinner"><div class="statline">Of all VCards <strong>93.15%</strong></div><div class="statline">Active owners <strong>104</strong></div></div></div>
+<div class="panel"><div class="stathead">Active VCards</div><div class="number" id="active-count">—</div><div class="statinner"><div class="statline">Of all VCards <strong id="active-percent">—</strong></div><div class="statline">Active owners <strong id="active-owners">—</strong></div></div></div>
 <div class="panel"><div class="stathead">VHouse Transactions</div><div class="number">8,462</div><div class="statinner"><div class="statline">Transactions today <strong>183</strong></div><div class="statline">This month <strong>2,418</strong></div></div></div>
 <div class="panel"><div class="stathead">Burned VCards</div><div class="number">17</div><div class="statinner"><div class="statline">Burned today <strong>1</strong></div><div class="statline">Of all VCards <strong>6.85%</strong></div></div></div>
 </div>
@@ -458,6 +458,29 @@ transactions();['activity','timeline','creation'].forEach(chart);
  void updateCreated();
  setInterval(updateCreated,60000);
  document.addEventListener('visibilitychange',updateCreated);
+})();
+</script>
+<script>
+(()=>{
+ let busy=false;
+ const count=document.getElementById('active-count'),percent=document.getElementById('active-percent'),owners=document.getElementById('active-owners');
+ async function updateActive(){
+  if(document.hidden||busy)return;
+  busy=true;
+  try{
+   await window.VHouseAuth.ready;
+   const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_vcard_active_stats');
+   if(error||!Number.isSafeInteger(data?.active)||!Number.isFinite(data.percent)||!Number.isSafeInteger(data.owners))throw error||Error('Active stats unavailable');
+   count.textContent=data.active.toLocaleString('en-US');
+   percent.textContent=data.percent.toFixed(2)+'%';
+   owners.textContent=data.owners.toLocaleString('en-US');
+  }catch{
+   count.textContent=percent.textContent=owners.textContent='—';
+  }finally{busy=false}
+ }
+ void updateActive();
+ setInterval(updateActive,60000);
+ document.addEventListener('visibilitychange',updateActive);
 })();
 </script>
 </body>
