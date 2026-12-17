@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VHouse Ledger</title>
+<style>
+html,body{margin:0;min-height:100%;background:#100918}
+#vh{background:radial-gradient(ellipse at 50% -15%,#44206f 0%,#1b102e 45%,#100918 90%);color:#fff;font:13px Arial,sans-serif;min-height:100vh;--gold:#f8cb69;--blue:#81c9ff;--muted:#c0aed5;--border:#93632e;color-scheme:dark}
+#vh *{box-sizing:border-box}
+#vh input,#vh button{font:inherit}
+#vh button{cursor:pointer}
+#vh button:hover{filter:brightness(1.18)}
+#vh .viewport{overflow:auto;min-height:720px}
+#vh .shell{min-width:820px}
+#vh .header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:linear-gradient(100deg,#251238,#421762,#251238);border-bottom:2px solid #d5a54f;box-shadow:0 3px 18px #b1782530}
+#vh .logo{font:bold 22px Georgia,serif;letter-spacing:2px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
+#vh .link{border:0;background:none;padding:0;color:var(--blue);cursor:pointer;text-align:left}
+#vh .main{padding:24px}
+#vh .heading{display:flex;justify-content:space-between;align-items:start;gap:20px;margin-bottom:28px}
+#vh h2{margin:0 0 15px;font-size:21px;color:#ffdb8d;text-shadow:0 0 12px #e9a53c30}
+#vh h3{color:var(--gold);font-size:14px;margin:0 0 22px}
+#vh .search{position:relative;width:330px}
+#vh input{width:100%;background:#170d27;border:1px solid #a47a40;padding:11px;color:#fff;border-radius:4px;outline:none;font-size:12px}
+#vh input:focus{border-color:#ffd47a;box-shadow:0 0 10px #ffbd3730}
+#vh .results{position:absolute;top:42px;left:0;right:0;z-index:20;background:#211035;border:1px solid #be9148;box-shadow:0 10px 20px #0007}
+#vh .results button{padding:12px;border:0;background:transparent;border-bottom:1px solid #573674;display:block;width:100%;text-align:left;color:var(--blue)}
+#vh .panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+#vh .panels.asset{grid-template-columns:1fr 1fr}
+#vh .panel{position:relative;border:1px solid #bc914c;border-top:2px solid #efc26b;background:linear-gradient(150deg,#331d4d,#201330 80%);border-radius:5px;padding:17px;min-height:274px;box-shadow:inset 0 0 20px #7b3fba0c,0 4px 12px #0003}
+#vh .data{display:grid;grid-template-columns:100px minmax(0,1fr);gap:17px 6px;font-size:12px;overflow-wrap:anywhere}
+#vh .label{color:var(--muted)}
+#vh .green{color:#79ff9a}
+#vh .small{font-size:11px;color:var(--muted)}
+#vh .muted{color:var(--muted)}
+#vh .dropwrap{position:relative;margin-top:22px}
+#vh .trigger{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:12px;background:linear-gradient(#492467,#321748);color:#fff;border:1px solid #c79447;border-radius:4px;text-align:left}
+#vh .dropdown{position:absolute;top:calc(100% + 6px);left:0;width:100%;min-width:270px;background:#1b102b;border:1px solid #e5b762;border-radius:4px;padding:9px;box-shadow:0 15px 35px #000c,0 0 18px #9f56d83a;z-index:10}
+#vh .category{display:flex;gap:6px;margin:9px 0}
+#vh .control{border:1px solid #ad8041;border-radius:3px;padding:7px 10px;color:#fff1d4;background:linear-gradient(#43245d,#2a153d);font-size:11px}
+#vh .on{background:linear-gradient(135deg,#ffe5a0,#dca23d)!important;border-color:#ffe39a!important;color:#281932!important;font-weight:bold}
+#vh .assets{max-height:245px;overflow:auto;scrollbar-color:#b88a43 #221331;scrollbar-width:thin}
+#vh .holding{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:11px 4px;text-align:left;border:0;border-bottom:1px solid #4c3160;background:none;color:#fff}
+#vh .left{display:flex;gap:8px;align-items:center;min-width:0}
+#vh .thumb{display:flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(135deg,#7951ae,#3b205b);border:1px solid #cca151;flex-shrink:0;width:24px;height:24px;color:#ffdf91;font:600 11px Arial,sans-serif}
+#vh .thumb.nft{width:25px;height:35px;border-radius:3px;background:linear-gradient(#5a287e,#23153b);color:#ffd979}
+#vh .assetname{color:var(--blue);font-size:12px;display:block;margin-bottom:5px}
+#vh .right{text-align:right;white-space:nowrap;font-size:12px}
+#vh .right strong{color:#79ff9a}
+#vh .all{width:100%;border:0;text-align:center;padding:12px 3px 4px;color:var(--gold);background:none;font-size:11px}
+#vh .tabs{display:flex;gap:5px;margin-bottom:10px}
+#vh .history{background:#211331;border:1px solid #b68b46;border-radius:4px;overflow:hidden;box-shadow:0 5px 20px #0003}
+#vh .toolbar{display:flex;justify-content:space-between;align-items:center;padding:16px;color:var(--muted)}
+#vh table{width:100%;border-collapse:collapse;text-align:left;font-size:11px;white-space:nowrap}
+#vh th{background:linear-gradient(#462564,#361d4d);color:#ffda85;font-size:11px;padding:15px 10px;border-bottom:1px solid #a27842}
+#vh td{padding:15px 10px;border-bottom:1px solid #533462}
+#vh tr:nth-child(even) td{background:#271638}
+#vh .footer{display:flex;justify-content:space-between;padding:15px;color:var(--muted);font-size:11px}
+#vh .nftpreview{width:120px;aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#643398,#21132f 80%);border:2px solid #dfb15d;border-radius:4px;color:#ffdb83;font:30px Georgia,serif;box-shadow:0 0 15px #b85bff33,inset 0 0 12px #e2ac4020}
+</style>
+</head>
+<body>
+<div id="vh">
+<div class="viewport"><div class="shell">
+<div class="header"><div class="logo">V HOUSE LEDGER</div><button class="link" onclick="vhAccount()">Account</button></div>
+<div class="main">
+<div class="heading"><div id="vh-title"></div><div class="search"><input id="vh-global" placeholder="Search address, transaction, token or NFT" oninput="vhSearch(this.value)" onkeydown="if(event.key==='Enter')vhFirst()"><div id="vh-results"></div></div></div>
+<div id="vh-panels" class="panels"></div>
+<div id="vh-tabs" class="tabs"></div>
+<div id="vh-history" class="history"></div>
+<div style="text-align:right;color:#a996c0;font-size:10px;padding-top:14px">Demo holdings and transactions</div>
+</div></div></div>
+</div>
+<script>
+(()=>{
+const e=x=>document.getElementById('vh-'+x);
+const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';
+const tokens=[
+{id:'wsol',name:'Wrapped SOL',symbol:'WSOL',balance:'0.004497436',value:0.2485,price:'55.27',icon:'≋',address:'So11111111111111111111111111111111111111112'},
+{id:'ajax',name:'Ajax',symbol:'Ajax',balance:'136.663388',value:0.009473,price:'0.00006931',icon:'A',address:'DEMO-AJAX'},
+{id:'img',name:'Infinite Money Glitch',symbol:'IMG',balance:'10',value:0.003105,price:'0.0003105',icon:'I',address:'DEMO-IMG'},
+{id:'psol',name:'Phantom Staked SOL',symbol:'PSOL',balance:'0.00004712',value:0.002894,price:'61.42',icon:'P',address:'DEMO-PSOL'},
+{id:'awt',name:'Artworqq Token',symbol:'AWT',balance:'120',value:0.12,price:'0.001',icon:'A',address:'DEMO-AWT'},
+{id:'vcs',name:'VCS',symbol:'VCS',balance:'240',value:0.024,price:'0.0001',icon:'V',address:'DEMO-VCS'}
+];
+const nfts=[
+{id:'card1',name:'VCard Oni Uno Coin Guy',symbol:'VCARD',balance:'1',icon:'V',address:'7NbE7DSGRgUKNk4rVkkAqEEExGNJxqf6JrqLG96PQPJe'},
+{id:'card2',name:'Sample VCard 02',symbol:'VCARD',balance:'1',icon:'V',address:'DEMO-VCARD-02'},
+{id:'card3',name:'Sample VCard 03',symbol:'VCARD',balance:'1',icon:'V',address:'DEMO-VCARD-03'}
+];
+const all=[...tokens,...nfts],short=s=>s.length>24?s.slice(0,10)+'…'+s.slice(-7):s;
+const cash=n=>'$'+n.toFixed(n<0.01?6:4).replace(/0+$/,'');
+let page='account',asset=null,category='Tokens',drop=true,query='',tab='Transactions',searchResults=[],reverse=false;
+const field=(k,v)=>`<span class="label">${k}</span><span>${v}</span>`;
+const link=(label,action)=>`<button class="link" onclick="${action}">${label}</button>`;
+window.vhAccount=()=>{page='account';asset=null;tab='Transactions';drop=true;query='';render()};
+window.vhAsset=id=>{asset=all.find(a=>a.id===id);page='asset';tab='Transfers';drop=false;e('results').innerHTML='';e('global').value='';render()};
+window.vhToggle=()=>{drop=!drop;panels()};
+window.vhCategory=v=>{category=v;query='';panels()};
+window.vhFilter=q=>{query=q;list()};
+window.vhHoldings=()=>{drop=false;tab='Portfolio';render()};
+window.vhTab=t=>{tab=t;drop=false;render()};
+window.vhSort=()=>{reverse=!reverse;history()};
+window.vhSearch=q=>{
+const v=q.toLowerCase().trim();
+searchResults=[];
+if(v){if(wallet.toLowerCase().includes(v))searchResults.push({id:'wallet',name:'Wallet · '+short(wallet)});
+searchResults.push(...all.filter(a=>`${a.name} ${a.symbol} ${a.address}`.toLowerCase().includes(v)));
+if('amslanupgel'.includes(v))searchResults.push({id:'tx',name:'Transaction · amSLanUpgEL…'})}
+e('results').innerHTML=v?`<div class="results">${searchResults.length?searchResults.map(a=>`<button onclick="vhChoose('${a.id}')">${a.name}</button>`).join(''):'<div style="padding:12px" class="muted">No results</div>'}</div>`:'';
+};
+window.vhChoose=id=>{e('results').innerHTML='';e('global').value='';if(id==='wallet')vhAccount();else if(id==='tx'){vhAsset('card1');vhTab('Transactions')}else vhAsset(id)};
+window.vhFirst=()=>{if(searchResults.length)vhChoose(searchResults[0].id)};
+function holdingRow(a){return `<button class="holding" onclick="vhAsset('${a.id}')"><div class="left"><div class="thumb ${a.value===undefined?'nft':''}">${a.icon}</div><div><span class="assetname">${a.name}</span><span class="small">${a.balance} ${a.symbol}</span></div></div><div class="right">${a.value!==undefined?`<strong>${cash(a.value)}</strong><div class="small">$${a.price}</div>`:'<span>1 NFT</span>'}</div></button>`}
+function list(){
+let arr=(category==='Tokens'?tokens:nfts).filter(a=>`${a.name} ${a.symbol} ${a.address}`.toLowerCase().includes(query.toLowerCase()));
+e('list').innerHTML=arr.length?arr.map(holdingRow).join(''):'<div class="small" style="padding:15px">No matching holdings</div>';
+}
+function panels(){
+e('panels').className=page==='account'?'panels':'panels asset';
+if(page==='account'){
+e('title').innerHTML=`<h2>Account</h2><span class="small">${wallet}</span>`;
+const sum=tokens.reduce((s,a)=>s+a.value,0);
+e('panels').innerHTML=`<section class="panel"><h3>Overview</h3><div class="data">${field('Total Value','<strong class="green">$'+(6.11+sum).toFixed(2)+'</strong>')}${field('SOL Balance','0.110558264 SOL')}${field('Token Balance',tokens.length+' Tokens · '+nfts.length+' NFTs')}</div><div class="dropwrap"><button class="trigger" onclick="vhToggle()"><span><span style="color:#91bdfa">≋ 0.004497 WSOL</span><span class="small"> (~$0.2485)</span></span><span>${drop?'⌃':'⌄'}</span></button>${drop?`<div class="dropdown"><input placeholder="Search by name / symbol / address" oninput="vhFilter(this.value)"><div class="category"><button class="control ${category==='Tokens'?'on':''}" onclick="vhCategory('Tokens')">Tokens (${tokens.length})</button><button class="control ${category==='NFTs'?'on':''}" onclick="vhCategory('NFTs')">NFTs (${nfts.length})</button></div><div id="vh-list" class="assets"></div><button class="all" onclick="vhHoldings()">VIEW ALL HOLDINGS</button></div>`:''}</div></section>
+<section class="panel"><h3>More Info</h3><div class="data">${field('Owner','System Program')}${field('isOnCurve','<span class="green">TRUE</span>')}${field('Stake','0 SOL')}${field('Tags','Token Creator')}${field('Network','Solana')}</div></section>
+<section class="panel"><h3>VHouse</h3><div class="data">${field('VCards',nfts.length)}${field('Collection','VHouse')}${field('NFT Standard','Token-2022')}</div></section>`;
+if(drop)list();
+}else{
+e('title').innerHTML=`<h2>${asset.name}</h2><span class="small">${asset.address}</span>`;
+const isNft=asset.value===undefined;
+e('panels').innerHTML=`<section class="panel"><h3>${isNft?'NFT':'Token'} Overview</h3><div style="display:flex;gap:24px"><div class="nftpreview">${asset.icon}</div><div class="data">${field('Name',asset.name)}${field('Symbol',asset.symbol)}${field('Balance',asset.balance)}${isNft?'':field('Price','<span class="green">$'+asset.price+'</span>')}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${field('Token Address',asset.address)}${field('Owner',link(short(wallet),'vhAccount()'))}${field('Owner Program',isNft?'Token-2022 Program':'Token Program')}${isNft?field('Token Extensions','<span class="green">TRUE</span>'):field('Holding Value','<span class="green">'+cash(asset.value)+'</span>')}${field('Network','Solana')}</div></section>`;
+}
+}
+function tabs(){
+const choices=page==='account'?['Transactions','Transfers','Activities','Portfolio','NFTs']:['Transfers','Transactions','Activities','Holders','Metadata'];
+e('tabs').innerHTML=choices.map(t=>`<button class="control ${tab===t?'on':''}" onclick="vhTab('${t}')">${t}</button>`).join('');
+}
+function history(){
+if(tab==='Portfolio'||tab==='NFTs'){
+const data=tab==='NFTs'?nfts:all;
+e('history').innerHTML=`<div class="toolbar">${data.length} holdings</div><table><thead><tr><th>Asset</th><th>Balance</th><th>Value</th></tr></thead><tbody>${data.map(a=>`<tr><td>${link(a.name,`vhAsset('${a.id}')`)}</td><td>${a.balance} ${a.symbol}</td><td class="green">${a.value===undefined?'—':cash(a.value)}</td></tr>`).join('')}</tbody></table>`;return;
+}
+if(tab==='Holders'||tab==='Metadata'){e('history').innerHTML=`<div style="padding:20px" class="data">${field('Name',asset.name)}${field('Address',asset.address)}${field('Owner',link(wallet,'vhAccount()'))}${field('Balance',asset.balance)}</div>`;return;}
+let records=page==='account'||asset.id==='card1'?1:0;
+e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowerCase()}</span><button class="control" onclick="vhSort()">↕ ${reverse?'Newest First':'Oldest First'}</button></div><table><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${records?`<tr><td class="muted">amSLanUpgEL…</td><td>470313333</td><td>Nov 16, 2026</td><td class="green">MINT</td><td>—</td><td>${link(short(wallet),'vhAccount()')}</td><td>1</td><td>${link('VCard Oni Uno Coin Guy',"vhAsset('card1')")}</td></tr>`:'<tr><td colspan="8" class="muted">No demo transactions</td></tr>'}</tbody></table><div class="footer"><span>${records} records</span><span>Page 1 of 1</span></div>`;
+}
+function render(){panels();tabs();history()}
+render();
+})();
+</script>
+</body>
+</html>
