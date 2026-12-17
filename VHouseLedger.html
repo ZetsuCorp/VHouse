@@ -66,6 +66,10 @@ html,body{margin:0;min-height:100%;background:#100918}
 #vlhome .link{border:0;background:none;padding:0;color:var(--blue);text-align:left}
 #vlhome .main{padding:0 20px 22px}
 #vlhome .hero{padding:26px 0 30px;background:radial-gradient(ellipse at 85% -20%,#54277e60,transparent 70%)}
+#vlhome .project-words{display:inline-grid;vertical-align:baseline;color:var(--blue)}
+#vlhome .project-words span{grid-area:1/1;opacity:0;animation:ledgerWord 15s linear infinite;animation-delay:var(--delay)}
+@keyframes ledgerWord{0%,18%{opacity:1}20%,98%{opacity:0}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#vlhome .project-words span{animation:none}#vlhome .project-words span:first-child{opacity:1}}
 #vlhome h1{font-size:22px;font-family:Georgia,serif;margin:0 0 15px;color:var(--gold)}
 #vlhome .search{position:relative;width:53%;display:flex}
 #vlhome input{background:#160d25;border:1px solid #a47a40;padding:11px;color:white;outline:none;width:100%;border-radius:3px 0 0 3px}
@@ -120,7 +124,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 #vlhome .detaildata{display:grid;grid-template-columns:120px 1fr;gap:12px;overflow-wrap:anywhere}
 #ledger-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:linear-gradient(100deg,#251238,#421762,#251238);border-bottom:2px solid #d5a54f;box-shadow:0 3px 18px #b1782530;font:13px Arial,sans-serif}
 #ledger-header *{box-sizing:border-box}
-#ledger-header .logo{font:bold 22px Georgia,serif;letter-spacing:2px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
+#ledger-header .logo{font:bold 22px Georgia,serif;white-space:nowrap;letter-spacing:.3px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
 #ledger-awt-market{width:fit-content;margin:10px 0 10px 24px;font-family:Arial,sans-serif;display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #9a7141;background:#38234d;border-radius:5px;color:#fff;white-space:nowrap;font-size:11px}
 #ledger-awt-market img{display:block;width:23px;height:23px;object-fit:cover;border-radius:50%}
 #ledger-awt-market .awt-symbol{color:#81c9ff;font-weight:700}
@@ -150,7 +154,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 </style>
 </head>
 <body>
-<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="VHouse navigation">
+<header id="ledger-header"><div class="logo">Zetsu \ VHouse Ledger</div><nav aria-label="VHouse navigation">
 <button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
 <details class="services-menu">
 <summary>Services</summary>
@@ -184,7 +188,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div id="vlhome">
 <div class="viewport"><div class="shell">
 <div class="main">
-<div class="hero"><h1>VHouse Explorer</h1><div class="search"><input id="vlh-search" placeholder="Search address, transaction, token or NFT" oninput="vlSearch(this.value)" onkeydown="if(event.key==='Enter')vlFirst()"><button class="searchbtn" onclick="vlFirst()">⌕</button><div id="vlh-results"></div></div></div>
+<div class="hero"><h1 aria-label="The Artworqq Token Project — VHouse, NFTs, Portfolio, Analytics, Explorer">The Artworqq Token Project <span class="project-words" aria-hidden="true"><span style="--delay:0s">VHouse</span><span style="--delay:-12s">NFTs</span><span style="--delay:-9s">Portfolio</span><span style="--delay:-6s">Analytics</span><span style="--delay:-3s">Explorer</span></span></h1><div class="search"><input id="vlh-search" placeholder="Search address, transaction, token or NFT" oninput="vlSearch(this.value)" onkeydown="if(event.key==='Enter')vlFirst()"><button class="searchbtn" onclick="vlFirst()">⌕</button><div id="vlh-results"></div></div></div>
 <div class="ticker" id="vlh-ticker"></div>
 <div class="stats">
 <div class="panel"><div class="stathead">VCards Created</div><div class="number">248</div><div class="statinner"><div class="statline">Created today <strong>12</strong></div><div class="statline">Created this month <strong>86</strong></div></div></div>
