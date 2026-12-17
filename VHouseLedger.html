@@ -57,12 +57,113 @@ html,body{margin:0;min-height:100%;background:#100918}
 #vh tr:nth-child(even) td{background:#271638}
 #vh .footer{display:flex;justify-content:space-between;padding:15px;color:var(--muted);font-size:11px}
 #vh .nftpreview{width:120px;aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#643398,#21132f 80%);border:2px solid #dfb15d;border-radius:4px;color:#ffdb83;font:30px Georgia,serif;box-shadow:0 0 15px #b85bff33,inset 0 0 12px #e2ac4020}
+#vlhome{font:12px Arial,sans-serif;color:#fff;background:#160e22;--gold:#f4ca75;--blue:#81c9ff;--green:#79ff9a;--muted:#baabca;color-scheme:dark;min-height:calc(100vh - 60px)}
+#vlhome *{box-sizing:border-box}
+#vlhome button,#vlhome input{font:inherit}
+#vlhome button{cursor:pointer}
+#vlhome .shell{min-width:720px;max-width:1480px;margin:auto}
+#vlhome .viewport{overflow:auto}
+#vlhome .link{border:0;background:none;padding:0;color:var(--blue);text-align:left}
+#vlhome .main{padding:0 20px 22px}
+#vlhome .hero{padding:26px 0 30px;background:radial-gradient(ellipse at 85% -20%,#54277e60,transparent 70%)}
+#vlhome h1{font-size:22px;font-family:Georgia,serif;margin:0 0 15px;color:var(--gold)}
+#vlhome .search{position:relative;width:53%;display:flex}
+#vlhome input{background:#160d25;border:1px solid #a47a40;padding:11px;color:white;outline:none;width:100%;border-radius:3px 0 0 3px}
+#vlhome .searchbtn{background:#d9b370;padding:0 14px;border:0;color:#291735;border-radius:0 3px 3px 0;font-weight:bold}
+#vlhome .searchresults{position:absolute;top:100%;left:0;right:0;z-index:10;background:#261637;border:1px solid #b98d4b;box-shadow:0 10px 20px #0008}
+#vlhome .searchresults button{display:block;width:100%;padding:13px;background:none;color:var(--blue);text-align:left;border:0;border-bottom:1px solid #503368}
+#vlhome .ticker{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;gap:4px;padding:10px 12px;border:1px solid #886438;border-radius:3px;background:#2b1b3d;margin-bottom:12px}
+#vlhome .ticker button{display:flex;align-items:center;gap:7px;background:none;border:0;color:white;text-align:left;padding:4px 8px;border-right:1px solid #644675;white-space:nowrap}
+#vlhome .ticker button:last-child{border-right:0}
+#vlhome .tickername{font-size:11px;color:var(--blue);font-weight:600}
+#vlhome .tickerprice{font-size:10px;margin-top:4px}
+#vlhome .tokenimg{width:27px;height:27px;border-radius:50%;object-fit:cover;flex-shrink:0}
+#vlhome .green{color:var(--green)}
+#vlhome .red{color:#ff8189}
+#vlhome .muted{color:var(--muted)}
+#vlhome .gold{color:var(--gold)}
+#vlhome .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+#vlhome .panel{border:1px solid #a17b46;border-radius:4px;background:linear-gradient(150deg,#301b49,#201330 85%);overflow:hidden}
+#vlhome .stats .panel{padding:13px}
+#vlhome .stathead{font-size:11px;color:var(--gold)}
+#vlhome .number{font-weight:700;font-size:20px;margin:7px 0 15px}
+#vlhome .statinner{margin:0 -3px -4px;padding:9px 7px;background:#1a102a;border:1px solid #503363;border-radius:3px}
+#vlhome .statline{display:flex;justify-content:space-between;gap:6px;margin:4px 0;font-size:10px;color:var(--muted)}
+#vlhome .statline strong{color:#fff;white-space:nowrap;font-weight:500}
+#vlhome .columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch;margin-bottom:12px}
+#vlhome .leftcol{display:grid;grid-template-rows:1.15fr 1fr;gap:12px}
+#vlhome .sectionhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 12px}
+#vlhome h3{color:var(--gold);font-size:12px;margin:0;font-weight:600}
+#vlhome table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-size:10px}
+#vlhome th{background:#3c2354;padding:11px 8px;border-bottom:1px solid #8d683f;color:#ffe0a0;font-size:10px}
+#vlhome td{padding:13px 8px;border-bottom:1px solid #493157}
+#vlhome .scroll{overflow:auto}
+#vlhome .viewall{display:block;background:none;border:none;width:100%;text-align:center;color:var(--blue);padding:12px;font-size:10px}
+#vlhome .tag{padding:3px 5px;border:1px solid #805d91;border-radius:2px;color:#eadbf3;background:#322043}
+#vlhome .coin{display:flex;gap:6px;align-items:center}
+#vlhome .coin .tokenimg{width:22px;height:22px}
+#vlhome .chartcontrol{display:flex;gap:3px}
+#vlhome .range{background:#241736;border:1px solid #6b4b80;color:#ddd0ed;border-radius:3px;padding:5px 7px;font-size:10px}
+#vlhome .range.on{background:#d9ad5c;color:#23132d;border-color:#e7be79}
+#vlhome .chart{display:flex;align-items:flex-end;gap:4px;height:180px;margin:6px 12px 14px;padding:10px 3px 0;background:repeating-linear-gradient(to top,transparent 0,transparent 43px,#69517d44 44px,#69517d44 45px);border-bottom:1px solid #694880}
+#vlhome .chart.large{height:200px}
+#vlhome .stack{display:flex;flex-direction:column-reverse;flex:1;min-width:3px;gap:1px}
+#vlhome .bar{flex:1;min-width:3px;background:linear-gradient(#ae6fe4,#6d37a1);border-radius:2px 2px 0 0}
+#vlhome .bar.goldbar{background:linear-gradient(#ffe2a0,#b6863a)}
+#vlhome .axis{display:flex;justify-content:space-between;padding:0 12px 12px;font-size:9px;color:var(--muted)}
+#vlhome .legend{display:flex;flex-wrap:wrap;gap:11px;padding:0 12px 14px;font-size:10px;color:var(--muted)}
+#vlhome .legend span{display:flex;align-items:center;gap:4px}
+#vlhome .legend i{width:8px;height:8px;border-radius:2px}
+#vlhome .wide{margin-bottom:12px}
+#vlhome .note{text-align:right;color:#a996c0;font-size:10px}
+#vlhome .detail{padding:18px;margin-bottom:12px}
+#vlhome .detaildata{display:grid;grid-template-columns:120px 1fr;gap:12px;overflow-wrap:anywhere}
+#ledger-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:linear-gradient(100deg,#251238,#421762,#251238);border-bottom:2px solid #d5a54f;box-shadow:0 3px 18px #b1782530;font:13px Arial,sans-serif}
+#ledger-header *{box-sizing:border-box}
+#ledger-header .logo{font:bold 22px Georgia,serif;letter-spacing:2px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
+#ledger-header nav{display:flex;gap:8px}
+#ledger-header button{background:transparent;color:#c0aed5;border:1px solid transparent;padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px}
+#ledger-header button[aria-current="page"]{border-color:#d5a54f;color:#ffdb82;background:#301945}
+#ledger-header button:hover{color:#fff0c7}
+#ledger-home-page[hidden],#ledger-explorer-page[hidden]{display:none!important}
+#vh{min-height:calc(100vh - 60px)}
+
 </style>
 </head>
 <body>
+<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="Ledger pages"><button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button><button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button></nav></header>
+<section id="ledger-home-page">
+<div id="vlhome">
+<div class="viewport"><div class="shell">
+<div class="main">
+<div class="hero"><h1>VHouse Explorer</h1><div class="search"><input id="vlh-search" placeholder="Search address, transaction, token or NFT" oninput="vlSearch(this.value)" onkeydown="if(event.key==='Enter')vlFirst()"><button class="searchbtn" onclick="vlFirst()">⌕</button><div id="vlh-results"></div></div></div>
+<div class="ticker" id="vlh-ticker"></div>
+<div class="stats">
+<div class="panel"><div class="stathead">VCards Created</div><div class="number">248</div><div class="statinner"><div class="statline">Created today <strong>12</strong></div><div class="statline">Created this month <strong>86</strong></div></div></div>
+<div class="panel"><div class="stathead">Active VCards</div><div class="number">231</div><div class="statinner"><div class="statline">Of all VCards <strong>93.15%</strong></div><div class="statline">Active owners <strong>104</strong></div></div></div>
+<div class="panel"><div class="stathead">VHouse Transactions</div><div class="number">8,462</div><div class="statinner"><div class="statline">Transactions today <strong>183</strong></div><div class="statline">This month <strong>2,418</strong></div></div></div>
+<div class="panel"><div class="stathead">Burned VCards</div><div class="number">17</div><div class="statinner"><div class="statline">Burned today <strong>1</strong></div><div class="statline">Of all VCards <strong>6.85%</strong></div></div></div>
+</div>
+<div class="columns">
+<div class="leftcol">
+<div class="panel" id="vlh-transactions-panel"><div class="sectionhead"><h3>Latest Transactions</h3><button class="range" onclick="vlSort()">↕</button></div><div class="scroll" id="vlh-transactions"></div><button class="viewall" onclick="vlShowAll()">VIEW ALL TRANSACTIONS →</button></div>
+<div class="panel" id="vlh-tokens-panel"><div class="sectionhead"><h3>Token Dashboard</h3></div><div class="scroll"><table><thead><tr><th>Token</th><th>Price</th><th>Volume 24h</th><th>24h Change</th></tr></thead><tbody id="vlh-tokens"></tbody></table></div></div>
+</div>
+<div class="panel">
+<div class="sectionhead"><h3>VHouse Activity</h3><div class="chartcontrol" id="vlh-activity-control"></div></div><div class="chart large" id="vlh-activity"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div>
+<div class="legend"><span><i style="background:#dcb363"></i>Create</span><span><i style="background:#9564d2"></i>Upgrade</span><span><i style="background:#628ccc"></i>Journey</span><span><i style="background:#55be97"></i>Raid</span></div>
+<div class="sectionhead" style="border-top:1px solid #674780"><h3>VHouse Services</h3></div><div class="scroll"><table><thead><tr><th>Service</th><th>Transactions 24h</th><th>Payments 24h</th></tr></thead><tbody id="vlh-services"></tbody></table></div>
+</div></div>
+<div class="panel wide"><div class="sectionhead"><h3>Transactions Over Time</h3><div class="chartcontrol" id="vlh-timeline-control"></div></div><div class="chart" id="vlh-timeline"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div></div>
+<div class="panel wide"><div class="sectionhead"><h3>VCard Creation Over Time</h3><div class="chartcontrol" id="vlh-creation-control"></div></div><div class="chart" id="vlh-creation"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div></div>
+<div id="vlh-detail"></div><div class="note">Demo data</div>
+</div></div></div>
+</div>
+</section>
+
+<section id="ledger-explorer-page" hidden>
 <div id="vh">
 <div class="viewport"><div class="shell">
-<div class="header"><div class="logo">V HOUSE LEDGER</div><button class="link" onclick="vhAccount()">Account</button></div>
 <div class="main">
 <div class="heading"><div id="vh-title"></div><div class="search"><input id="vh-global" placeholder="Search address, transaction, token or NFT" oninput="vhSearch(this.value)" onkeydown="if(event.key==='Enter')vhFirst()"><div id="vh-results"></div></div></div>
 <div id="vh-panels" class="panels"></div>
@@ -71,6 +172,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div style="text-align:right;color:#a996c0;font-size:10px;padding-top:14px">Demo holdings and transactions</div>
 </div></div></div>
 </div>
+</section>
 <script>
 (()=>{
 const e=x=>document.getElementById('vh-'+x);
@@ -147,6 +249,51 @@ e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowe
 function render(){panels();tabs();history()}
 render();
 })();
+</script>
+<script>
+function showLedgerPage(page){
+ const home=page!=='ledger';
+ document.getElementById('ledger-home-page').hidden=!home;
+ document.getElementById('ledger-explorer-page').hidden=home;
+ const homeNav=document.getElementById('ledger-nav-home');
+ const ledgerNav=document.getElementById('ledger-nav-ledger');
+ home?homeNav.setAttribute('aria-current','page'):homeNav.removeAttribute('aria-current');
+ home?ledgerNav.removeAttribute('aria-current'):ledgerNav.setAttribute('aria-current','page');
+ window.scrollTo(0,0);
+}
+(()=>{
+const E=id=>document.getElementById('vlh-'+id);
+const sol='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#12121a"/><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#g)" d="M13 13h25l-5 5H8z M8 21h25l5 5H13z M13 29h25l-5 5H8z"/></svg>');
+const coins=[
+['SOL','$55.29','$800.12M','-0.68%',sol],
+['AWT','$0.0010','$1,245','+2.41%','https://coinvote.cc/user_data/cache/images/24ab67fa4a75bb0ac8155469dec19b08.webp'],
+['VCS','$0.0001','$820','+1.25%','https://coinvote.cc/user_data/cache/images/8d9abd81655386c92a8e3cb146a98cae.webp'],
+['Amalie','$0.0004','$356','-0.32%','https://coinvote.cc/user_data/cache/images/c356f100fb3d351fa3748889ed078a72.webp']
+];
+const records=[
+['5xQkL4…mP2u','12s ago','Journey','VCard 01'],['8nZTc9…qV5a','35s ago','Upgrade','VCard 02'],['4dJtF8…rL6o','1m ago','Create','VCard 03'],['3uByR8…fJ2z','2m ago','Customize','VCard 01'],['1pQMk2…eP7y','3m ago','Tower Raid','VCard 02'],['7tPZs9…kR6b','4m ago','Burn','VCard 04'],['9sBRm2…aJ8c','6m ago','Load','VCard 05'],['7nPaR4…cS5v','7m ago','Journey','VCard 05']
+];
+const services=[['Journey',84,'$84.00'],['Tower Raid',22,'$66.00'],['Create',12,'$12.00'],['Upgrade',35,'$26.25'],['Customize',22,'$16.50'],['Load',7,'$7.00'],['Burn',1,'$3.00']];
+let reverse=false,all=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
+const colorClass=v=>v[0]==='-'?'red':'green';
+const photo=c=>`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`;
+E('ticker').innerHTML=coins.map((c,i)=>`<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`).join('');
+E('tokens').innerHTML=coins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
+E('services').innerHTML=services.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td class="green">${s[2]}</td></tr>`).join('');
+function transactions(){let r=reverse?[...records].reverse():records;E('transactions').innerHTML=`<table><thead><tr><th>Signature</th><th>Time</th><th>VCard</th><th>Action</th></tr></thead><tbody>${r.slice(0,all?8:6).map(t=>`<tr><td><button class="link" onclick="vlDetail('tx',${records.indexOf(t)})">${t[0]}</button></td><td>${t[1]}</td><td><button class="link" onclick="vlDetail('nft',${records.indexOf(t)})">${t[3]}</button></td><td><span class="tag">${t[2]}</span></td></tr>`).join('')}</tbody></table>`;}
+const series=[55,71,85,62,73,41,57,60,48,50,94,100,76,66,50,38,46,52,34,42,51,62,78,53,70,71,63,57];
+function chart(name){const range=ranges[name],n=range==='7D'?7:range==='14D'?14:28;const src=series.slice(-n);E(name+'-control').innerHTML=['7D','14D','30D'].map(r=>`<button class="range ${r===range?'on':''}" onclick="vlRange('${name}','${r}')">${r}</button>`).join('');E(name).innerHTML=src.map((v,i)=>{if(name==='activity')return `<div class="stack" style="height:${v}%"><div style="flex:3;background:#dcb363"></div><div style="flex:2;background:#9564d2"></div><div style="flex:4;background:#628ccc"></div><div style="flex:2;background:#55be97"></div></div>`;let h=name==='creation'?Math.max(15,Math.round(v*.7+(i%4)*7)):Math.round(v*.9+(i%3)*4);return `<div class="bar ${name==='creation'?'goldbar':''}" style="height:${h}%"></div>`;}).join('');}
+window.vlRange=(n,r)=>{ranges[n]=r;chart(n)};
+window.vlSort=()=>{reverse=!reverse;transactions()};
+window.vlShowAll=()=>{all=!all;transactions()};
+window.vlSearch=q=>{q=q.toLowerCase().trim();matches=[];if(q){coins.forEach((c,i)=>{if(c[0].toLowerCase().includes(q))matches.push(['token',i,c[0]])});records.forEach((r,i)=>{if(r[0].toLowerCase().includes(q))matches.push(['tx',i,r[0]]);if(r[3].toLowerCase().includes(q)&&!matches.some(m=>m[2]===r[3]))matches.push(['nft',i,r[3]])});const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';if(wallet.toLowerCase().includes(q))matches.push(['wallet',0,wallet]);}E('results').innerHTML=q?`<div class="searchresults">${matches.length?matches.map(m=>`<button onclick="vlDetail('${m[0]}',${m[1]})">${m[2]}</button>`).join(''):'<div style="padding:12px">No matching demo asset</div>'}</div>`:'';};
+window.vlFirst=()=>{if(matches.length)vlDetail(matches[0][0],matches[0][1])};
+window.vlClose=()=>E('detail').innerHTML='';
+window.vlDetail=(type,i)=>{E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
+let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['24h Volume',c[2]],['24h Change',c[3]]]}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
+transactions();['activity','timeline','creation'].forEach(chart);
+})();
+
 </script>
 </body>
 </html>
