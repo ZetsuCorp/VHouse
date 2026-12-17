@@ -139,8 +139,8 @@ html,body{margin:0;min-height:100%;background:#100918}
 #ledger-header summary::-webkit-details-marker{display:none}
 #ledger-header summary::after{content:" ▾";color:#ffdb82}
 #ledger-header .services-menu[open] summary{color:#ffdb82;border-color:#d5a54f;background:#301945}
-#ledger-header .services-links{position:absolute;top:calc(100% + 5px);right:0;min-width:235px;max-width:calc(100vw - 24px);padding:5px;background:#261537;border:1px solid #d5a54f;border-radius:4px;box-shadow:0 10px 24px #000a}
-#ledger-header .services-links a{display:block;padding:10px 12px;line-height:1.4;color:#eee5f8;text-decoration:none;border-bottom:1px solid #503368}
+#ledger-header .services-links{position:absolute;top:calc(100% + 5px);left:0;min-width:235px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;padding:5px;background:#261537;border:1px solid #d5a54f;border-radius:4px;box-shadow:0 10px 24px #000a}
+#ledger-header .services-links a,#ledger-header .services-links span{display:block;padding:10px 12px;line-height:1.4;color:#eee5f8;text-decoration:none;border-bottom:1px solid #503368}
 #ledger-header .services-links a:last-child{border-bottom:0}
 #ledger-header .services-links a:hover,#ledger-header .services-links a:focus-visible{background:#43245d;color:#ffdb82}
 #ledger-home-page[hidden],#ledger-explorer-page[hidden]{display:none!important}
@@ -151,23 +151,32 @@ html,body{margin:0;min-height:100%;background:#100918}
 <body>
 <header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="VHouse navigation">
 <button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
+<details class="services-menu">
+<summary>Services</summary>
+<div class="services-links">
+<a href="./VCardCreator.html">VCard NFT Creation</a>
+<a href="./VCardCreator.html">NFT Minting</a>
+<a href="./VCardCreator.html">NFT Loading</a>
+<a href="./VCardCreator.html">NFT Customization</a>
+<a href="./VCardCreator.html">NFT Upgrading</a>
+<a href="./index.html?journey=1">NFT Funding</a>
+<a href="./index.html?journey=1">NFT Gaming</a>
+<span>NFT Rewards</span>
+<a href="./VCardCreator.html">NFT Burning</a>
+<a href="./VCardCreator.html">NFT Fund Reclamation</a>
+<a href="./VCloset.html">NFT Management</a>
+<a href="./billboard.html">NFT Tracking</a>
+<a href="./billboard.html">NFT Ownership Verification</a>
+<a href="./billboard.html">NFT Metadata Retrieval</a>
+<a href="./VCardCreator.html">NFT Metadata Updating</a>
+</div>
+</details>
 <button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button>
 <a href="https://zetsucorp.github.io/VHouse/">VHouse</a>
 <a href="./VMarketDex.html">DEX</a>
 <a href="./Vshop.html?atm=1">ATM</a>
 <a href="https://pjb2vif9k4mvo092phv8es5y.macaly.app/" target="_blank" rel="noopener noreferrer">$AWT Home</a>
 <a href="https://thezetsumetsucorp.ploy.build/" target="_blank" rel="noopener noreferrer">Zetsu Corp</a>
-<details class="services-menu">
-<summary>Services</summary>
-<div class="services-links">
-<a href="./VCardCreator.html">Create / Load / Customize / Upgrade / Burn</a>
-<a href="./VCloset.html">VCard Closet</a>
-<a href="./index.html?journey=1">Journey</a>
-<a href="./TowerRaidInfo.html">Tower Boss Raid</a>
-<a href="./EggBreeder.html">Egg Breeder</a>
-<a href="./Vshop.html">Zetsu Shop</a>
-</div>
-</details>
 </nav></header>
 <div id="ledger-awt-market" class="awt-market" aria-label="AWT price and 24-hour change"></div>
 <section id="ledger-home-page">
