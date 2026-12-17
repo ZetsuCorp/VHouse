@@ -121,6 +121,12 @@ html,body{margin:0;min-height:100%;background:#100918}
 #ledger-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:linear-gradient(100deg,#251238,#421762,#251238);border-bottom:2px solid #d5a54f;box-shadow:0 3px 18px #b1782530;font:13px Arial,sans-serif}
 #ledger-header *{box-sizing:border-box}
 #ledger-header .logo{font:bold 22px Georgia,serif;letter-spacing:2px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
+#ledger-header .ledger-brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#ledger-header .awt-market{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #9a7141;background:#38234d;border-radius:5px;color:#fff;white-space:nowrap;font-size:11px}
+#ledger-header .awt-market img{display:block;width:23px;height:23px;object-fit:cover;border-radius:50%}
+#ledger-header .awt-market .awt-symbol{color:#81c9ff;font-weight:700}
+#ledger-header .awt-market .awt-change{color:#79ff9a}
+#ledger-header .awt-market .awt-change.negative{color:#ff8189}
 #ledger-header nav{display:flex;gap:8px}
 #ledger-header button{background:transparent;color:#c0aed5;border:1px solid transparent;padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px}
 #ledger-header button[aria-current="page"]{border-color:#d5a54f;color:#ffdb82;background:#301945}
@@ -144,13 +150,14 @@ html,body{margin:0;min-height:100%;background:#100918}
 </style>
 </head>
 <body>
-<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="VHouse navigation">
+<header id="ledger-header"><div class="ledger-brand"><div class="logo">V HOUSE LEDGER</div><div id="ledger-awt-market" class="awt-market" aria-label="AWT price and 24-hour change"></div></div><nav aria-label="VHouse navigation">
 <button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
 <button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button>
-<a href="./index.html">VHouse</a>
+<a href="https://zetsucorp.github.io/VHouse/">VHouse</a>
 <a href="./VMarketDex.html">DEX</a>
 <a href="./Vshop.html?atm=1">ATM</a>
-<a href="https://artworqqnft-home.webnode.co.uk/" target="_blank" rel="noopener noreferrer">$AWT Home</a>
+<a href="https://pjb2vif9k4mvo092phv8es5y.macaly.app/" target="_blank" rel="noopener noreferrer">$AWT Home</a>
+<a href="https://thezetsumetsucorp.ploy.build/" target="_blank" rel="noopener noreferrer">Zetsu Corp</a>
 <details class="services-menu">
 <summary>Services</summary>
 <div class="services-links">
@@ -307,6 +314,8 @@ const records=[
 const services=[['Journey',84,'$84.00'],['Tower Raid',22,'$66.00'],['Create',12,'$12.00'],['Upgrade',35,'$26.25'],['Customize',22,'$16.50'],['Load',7,'$7.00'],['Burn',1,'$3.00']];
 let reverse=false,all=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
 const colorClass=v=>v[0]==='-'?'red':'green';
+const awt=coins.find(c=>c[0]==='AWT');
+document.getElementById('ledger-awt-market').innerHTML=`<img src="${awt[4]}" alt="AWT" onerror="this.style.display='none'"><span class="awt-symbol">$AWT</span><span>${awt[1]}</span><span class="awt-change ${awt[3][0]==='-'?'negative':''}">${awt[3]}</span>`;
 const photo=c=>`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`;
 E('ticker').innerHTML=coins.map((c,i)=>`<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`).join('');
 E('tokens').innerHTML=coins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
