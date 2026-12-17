@@ -276,14 +276,15 @@ const cash=n=>'$'+n.toFixed(n<0.01?6:4).replace(/0+$/,'');
 let page='account',asset=null,category='Tokens',drop=true,query='',tab='Transactions',searchResults=[],reverse=false;
 const field=(k,v)=>`<span class="label">${k}</span><span>${v}</span>`;
 const link=(label,action)=>`<button class="link" onclick="${action}">${label}</button>`;
-window.vhAccount=()=>{page='account';asset=null;tab='Transactions';drop=true;query='';render()};
+window.vhAccount=(openHoldings=true)=>{window.vhResetPage?.();reverse=false;page='account';asset=null;tab='Transactions';drop=openHoldings;query='';render()};
 window.vhAsset=id=>{asset=all.find(a=>a.id===id);page='asset';tab='Transfers';drop=false;e('results').innerHTML='';e('global').value='';render()};
 window.vhToggle=()=>{drop=!drop;panels()};
 window.vhCategory=v=>{category=v;query='';panels()};
 window.vhFilter=q=>{query=q;list()};
 window.vhHoldings=()=>{drop=false;tab='Portfolio';render()};
 window.vhTab=t=>{tab=t;drop=false;render()};
-window.vhSort=()=>{reverse=!reverse;history()};
+window.vhSort=()=>{reverse=!reverse;window.vhResetPage();history()};
+window.refreshLedgerHistory=()=>{if(page==='account'&&tab==='Transactions')history()};
 window.vhSearch=q=>{
 const v=q.toLowerCase().trim();
 searchResults=[];
@@ -319,6 +320,10 @@ const choices=page==='account'?['Transactions','Transfers','Activities','Portfol
 e('tabs').innerHTML=choices.map(t=>`<button class="control ${tab===t?'on':''}" onclick="vhTab('${t}')">${t}</button>`).join('');
 }
 function history(){
+if(page==='account'&&tab==='Transactions'){
+ if(window.drawLedgerTransactions)window.drawLedgerTransactions(e('history'),reverse);
+ return;
+}
 if(tab==='Portfolio'||tab==='NFTs'){
 const data=tab==='NFTs'?nfts:all;
 e('history').innerHTML=`<div class="toolbar">${data.length} holdings</div><table><thead><tr><th>Asset</th><th>Balance</th><th>Value</th></tr></thead><tbody>${data.map(a=>`<tr><td>${link(a.name,`vhAsset('${a.id}')`)}</td><td>${a.balance} ${a.symbol}</td><td class="green">${a.value===undefined?'—':cash(a.value)}</td></tr>`).join('')}</tbody></table>`;return;
@@ -373,11 +378,9 @@ async function readTrades(a){
  trades.set(a.mint,latestTrades(data,a.mint));
 }
 let activeToken=null,refreshing=false,nextCheck=0;
-const records=[
-['5xQkL4…mP2u','12s ago','Journey','VCard 01'],['8nZTc9…qV5a','35s ago','Upgrade','VCard 02'],['4dJtF8…rL6o','1m ago','Create','VCard 03'],['3uByR8…fJ2z','2m ago','Customize','VCard 01'],['1pQMk2…eP7y','3m ago','Tower Raid','VCard 02'],['7tPZs9…kR6b','4m ago','Burn','VCard 04'],['9sBRm2…aJ8c','6m ago','Load','VCard 05'],['7nPaR4…cS5v','7m ago','Journey','VCard 05']
-];
+let records=[];
 const services=[['Journey',84,'$84.00'],['Tower Raid',22,'$66.00'],['Create',12,'$12.00'],['Upgrade',35,'$26.25'],['Customize',22,'$16.50'],['Load',7,'$7.00'],['Burn',1,'$3.00']];
-let reverse=false,all=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
+let reverse=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
 const colorClass=v=>v==='—'?'muted':v[0]==='-'?'red':'green';
 const photo=c=>c[4]?`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`:'';
 function renderMarket(failed=false){
@@ -424,17 +427,101 @@ if(market){
  document.addEventListener('visibilitychange',refreshVisible);
 }
 E('services').innerHTML=services.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td class="green">${s[2]}</td></tr>`).join('');
-function transactions(){let r=reverse?[...records].reverse():records;E('transactions').innerHTML=`<table><thead><tr><th>Signature</th><th>Time</th><th>VCard</th><th>Action</th></tr></thead><tbody>${r.slice(0,all?8:6).map(t=>`<tr><td><button class="link" onclick="vlDetail('tx',${records.indexOf(t)})">${t[0]}</button></td><td>${t[1]}</td><td><button class="link" onclick="vlDetail('nft',${records.indexOf(t)})">${t[3]}</button></td><td><span class="tag">${t[2]}</span></td></tr>`).join('')}</tbody></table>`;}
+const rows=new Map(),detailsSeen=new Set();
+let loading=false,loaded=false,notice='',pageNo=1;
+const size=10;
+const escapeText=s=>String(s??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const shortSig=s=>s.slice(0,6)+'…'+s.slice(-5);
+const sigLink=s=>`<a class="link" href="https://solscan.io/tx/${s}" title="${s}" target="_blank" rel="noopener noreferrer">${shortSig(s)}</a>`;
+function age(t){
+ if(!t)return '—';
+ const seconds=Math.max(0,Math.floor((Date.now()-t)/1000));
+ for(const [unit,n] of [['d',86400],['h',3600],['m',60],['s',1]])if(seconds>=n)return Math.floor(seconds/n)+unit+' ago';
+ return 'now';
+}
+const ordered=asc=>asc?[...records].reverse():records;
+function merge(items){
+ for(const item of items){
+  const s=item.signature;
+  if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(s))continue;
+  const old=rows.get(s);
+  if(old&&item.asset==='VBoy'&&old[2]!=='Transaction')continue;
+  const t=Date.parse(item.occurred_at)||0;
+  rows.set(s,[s,t,escapeText(item.action),escapeText(item.asset),Number(item.block)||0]);
+ }
+ records=[...rows.values()].sort((a,b)=>b[1]-a[1]||b[4]-a[4]||b[0].localeCompare(a[0]));
+}
+async function walletPage(body){
+ const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-vboy-history',{body});
+ if(error||!data)throw Error('VBoy');
+ return data;
+}
+async function labelVBoy(list){
+ const details=list.filter(r=>r[3]==='VBoy'&&r[2]==='Transaction'&&!detailsSeen.has(r[0])).map(r=>r[0]);
+ if(!details.length)return;
+ details.forEach(s=>detailsSeen.add(s));
+ try{
+  const {actions}=await walletPage({details});
+  for(const s of details)if(actions?.[s]&&rows.get(s)?.[3]==='VBoy')rows.get(s)[2]=escapeText(actions[s]);
+  transactions();window.refreshLedgerHistory();
+ }catch{ /* Preserve signature links if details are unavailable. */ }
+}
+function transactions(){
+ const list=ordered(reverse).slice(0,6);
+ E('transactions').innerHTML=`<table><thead><tr><th>Signature</th><th>Time</th><th>VCard</th><th>Action</th></tr></thead><tbody>${list.map(t=>`<tr><td>${sigLink(t[0])}</td><td>${age(t[1])}</td><td>${t[3]}</td><td><span class="tag">${t[2]}</span></td></tr>`).join('')}${notice||!list.length?'<tr><td colspan="4">'+(notice||(loaded?'No transactions':'Loading…'))+'</td></tr>':''}</tbody></table>`;
+ if(!document.getElementById('ledger-home-page').hidden)void labelVBoy(list);
+}
+function paint(){transactions();window.refreshLedgerHistory()}
+async function loadHistory(){
+ if(loading||document.hidden)return;
+ loading=true;
+ try{
+  await window.VHouseAuth.ready;
+  const results=await Promise.allSettled([(async()=>{
+   for(let offset=0;;offset+=50){
+    const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_ledger_page',{p_offset:offset});
+    if(error||!Array.isArray(data))throw Error();
+    const seen=data.length&&rows.has(data[data.length-1].signature);
+    merge(data);
+    if(data.length<50||seen)break;
+   }
+  })(),(async()=>{
+   let before=null;
+   do{
+    const batch=await walletPage({before});
+    const seen=batch.next&&rows.has(batch.next);
+    merge(batch.rows);
+    if(seen||before===batch.next)break;
+    before=batch.next;
+   }while(before);
+  })()]);
+  notice=results.map((r,i)=>r.status==='rejected'?['VHouse','VBoy'][i]:'').filter(Boolean).join(' and ');
+  if(notice)notice+=' history unavailable';
+ }catch{notice='Transaction history unavailable'}
+ finally{loading=false;loaded=true;paint()}
+}
+window.drawLedgerTransactions=(el,asc)=>{
+ const pages=Math.max(1,Math.ceil(records.length/size));
+ pageNo=Math.max(1,Math.min(pageNo,pages));
+ const list=ordered(asc).slice((pageNo-1)*size,pageNo*size);
+ el.innerHTML=`<div class="toolbar"><span>Total ${records.length} transactions${notice?' · '+notice:''}</span><button class="control" onclick="vhSort()">↕ ${asc?'Newest First':'Oldest First'}</button></div><table><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(r=>`<tr><td>${sigLink(r[0])}</td><td>${r[4]||'—'}</td><td>${r[1]?new Date(r[1]).toLocaleString():'—'}</td><td class="green">${r[2]}</td><td>—</td><td>—</td><td>—</td><td>${r[3]}</td></tr>`).join('')||'<tr><td colspan="8">'+(notice||(loaded?'No transactions':'Loading…'))+'</td></tr>'}</tbody></table><div class="footer"><span>${records.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo} of ${pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${pageNo===pages?'disabled':''}>›</button></span></div>`;
+ if(!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
+};
+window.vhTurn=delta=>{pageNo+=delta;window.refreshLedgerHistory()};
+window.vhResetPage=()=>{pageNo=1};
+setInterval(()=>{detailsSeen.clear();void loadHistory()},60000);
+document.addEventListener('visibilitychange',loadHistory);
+void loadHistory();
 const series=[55,71,85,62,73,41,57,60,48,50,94,100,76,66,50,38,46,52,34,42,51,62,78,53,70,71,63,57];
 function chart(name){const range=ranges[name],n=range==='7D'?7:range==='14D'?14:28;const src=series.slice(-n);E(name+'-control').innerHTML=['7D','14D','30D'].map(r=>`<button class="range ${r===range?'on':''}" onclick="vlRange('${name}','${r}')">${r}</button>`).join('');E(name).innerHTML=src.map((v,i)=>{if(name==='activity')return `<div class="stack" style="height:${v}%"><div style="flex:3;background:#dcb363"></div><div style="flex:2;background:#9564d2"></div><div style="flex:4;background:#628ccc"></div><div style="flex:2;background:#55be97"></div></div>`;let h=name==='creation'?Math.max(15,Math.round(v*.7+(i%4)*7)):Math.round(v*.9+(i%3)*4);return `<div class="bar ${name==='creation'?'goldbar':''}" style="height:${h}%"></div>`;}).join('');}
 window.vlRange=(n,r)=>{ranges[n]=r;chart(n)};
 window.vlSort=()=>{reverse=!reverse;transactions()};
-window.vlShowAll=()=>{all=!all;transactions()};
-window.vlSearch=q=>{q=q.toLowerCase().trim();matches=[];if(q){coins.forEach((c,i)=>{if(c[0].toLowerCase().includes(q))matches.push(['token',i,c[0]])});records.forEach((r,i)=>{if(r[0].toLowerCase().includes(q))matches.push(['tx',i,r[0]]);if(r[3].toLowerCase().includes(q)&&!matches.some(m=>m[2]===r[3]))matches.push(['nft',i,r[3]])});const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';if(wallet.toLowerCase().includes(q))matches.push(['wallet',0,wallet]);}E('results').innerHTML=q?`<div class="searchresults">${matches.length?matches.map(m=>`<button onclick="vlDetail('${m[0]}',${m[1]})">${m[2]}</button>`).join(''):'<div style="padding:12px">No matching demo asset</div>'}</div>`:'';};
+window.vlShowAll=()=>{showLedgerPage('ledger');vhAccount(false);document.getElementById('vh-history').scrollIntoView({block:'start'})};
+window.vlSearch=q=>{q=q.toLowerCase().trim();matches=[];if(q){coins.forEach((c,i)=>{if(c[0].toLowerCase().includes(q))matches.push(['token',i,c[0]])});records.forEach((r,i)=>{if(r[0].toLowerCase().includes(q))matches.push(['tx',i,shortSig(r[0])]);if(r[3]!=='—'&&r[3]!=='VBoy'&&r[3].toLowerCase().includes(q)&&!matches.some(m=>m[2]===r[3]))matches.push(['nft',i,r[3]])});const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';if(wallet.toLowerCase().includes(q))matches.push(['wallet',0,wallet]);}E('results').innerHTML=q?`<div class="searchresults">${matches.length?matches.map(m=>`<button onclick="vlDetail('${m[0]}',${m[1]})">${m[2]}</button>`).join(''):'<div style="padding:12px">No matching demo asset</div>'}</div>`:'';};
 window.vlFirst=()=>{if(matches.length)vlDetail(matches[0][0],matches[0][1])};
 window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
 window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
-let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
+let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',sigLink(r[0])],['Action',r[2]],['Time',new Date(r[1]).toLocaleString()]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
 transactions();['activity','timeline','creation'].forEach(chart);
 })();
 
