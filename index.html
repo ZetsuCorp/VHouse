@@ -775,32 +775,6 @@ html, body {
       </section>
     </div>
 
-    <div id="journeyIntroOverlay" class="journey-intro-overlay" hidden>
-      <section class="journey-intro-window" role="dialog" aria-modal="true" aria-labelledby="journeyIntroTitle">
-        <div class="journey-intro-heading">VHOUSE</div>
-        <div class="journey-intro-panel">
-          <div class="journey-intro-figure"><img src="assets/Messenger.png" alt="VHouse Messenger" draggable="false"></div>
-          <div class="journey-intro-copy">
-            <h2 id="journeyIntroTitle">MISSION JOURNEYS</h2>
-            <p>Send your VCards on Journeys to explore different Stages, complete encounters and earn rewards.</p>
-            <h3>HOW IT WORKS</h3>
-            <ol>
-              <li>Select your VCard and choose a Stage.</li>
-              <li>Equip available items to improve your chances.</li>
-              <li>Complete each HUNT or FIGHT encounter.</li>
-              <li>Earn VCard Cash, Scrap tokens, SOL and $AWT depending on the Stage.</li>
-              <li>Review and confirm your Journey receipt to collect your rewards.</li>
-            </ol>
-            <p>Multiple VCards can travel on separate Journeys simultaneously.</p>
-            <div class="journey-intro-actions">
-              <button type="button" id="journeyIntroBack">BACK</button>
-              <button type="button" class="finish-button" id="journeyIntroContinue">CONTINUE</button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-
     <!-- Journey displays only the menu -->
     <div id="journeyOverlay" class="journey-overlay" hidden>
       <div class="journey-window">
@@ -888,31 +862,12 @@ window.addEventListener("load",()=>{
   }
 });
 
-const journeyIntroOverlay = document.getElementById("journeyIntroOverlay");
-const journeyIntroBack = document.getElementById("journeyIntroBack");
-const journeyIntroContinue = document.getElementById("journeyIntroContinue");
 function openJourney(){
   void updateJourneyWallet();
   journeyOverlay.hidden = false;
   // Keep one Journey instance alive when the menu is closed and reopened.
   void VHouseJourney.load(document.getElementById("journeyContent"), {embedded:true});
 }
-function closeJourneyIntro(restoreFocus=true){
-  journeyIntroOverlay.hidden=true;
-  if(restoreFocus)journeyButton.focus();
-}
-journeyButton.addEventListener("click", () => {
-  journeyIntroOverlay.hidden=false;
-  journeyIntroBack.focus();
-});
-journeyIntroBack.addEventListener("click",()=>closeJourneyIntro());
-journeyIntroContinue.addEventListener("click",()=>{
-  closeJourneyIntro(false);
-  openJourney();
-});
-journeyIntroOverlay.addEventListener("click",event=>{
-  if(event.target===journeyIntroOverlay)closeJourneyIntro();
-});
 /* Walk-in introductions use the same player and retain their original destinations. */
 const vhouseIntroLink = document.querySelector(".hotspot-vhouse");
 const vhouseIntroOverlay = document.getElementById("vhouseIntroOverlay");
@@ -924,7 +879,10 @@ const walkinIntros = [
   {link:vhouseIntroLink, image:"assets/Vhouse walkin image.png", video:"assets/Vhouse walkin video.mp4",
     label:"VHouse introduction", alt:"Andii and Vixen introduce VHouse", seenKey:"vhouse_walkin_seen_v1"},
   {link:document.querySelector(".hotspot-tower-raid"), image:"assets/Raid walkin image.png", video:"assets/Raid walkin video.mp4",
-    label:"Tower Raid introduction", alt:"Andii and Vixen introduce Tower Raid", seenKey:"vhouse_raid_walkin_seen_v1"}
+    label:"Tower Raid introduction", alt:"Andii and Vixen introduce Tower Raid", seenKey:"vhouse_raid_walkin_seen_v1"},
+  {link:journeyButton, image:"assets/Journey walkin image.png", video:"assets/Journey walkin video.mp4",
+    label:"Journey introduction", alt:"Andii and Vixen introduce Journey", seenKey:"vhouse_journey_walkin_seen_v1",
+    onEnter:openJourney}
 ];
 let activeWalkinIntro = walkinIntros[0];
 const walkinSeen = new Set();
@@ -965,7 +923,8 @@ function closeVhouseIntro(restoreFocus=true){
 function enterVhouseAfterIntro(){
   if(vhouseIntroOverlay.hidden)return;
   closeVhouseIntro(false);
-  window.location.assign(activeWalkinIntro.link.href);
+  if(activeWalkinIntro.onEnter)activeWalkinIntro.onEnter();
+  else window.location.assign(activeWalkinIntro.link.href);
 }
 for(const intro of walkinIntros){
   intro.link.addEventListener("click",event=>{
@@ -1001,7 +960,6 @@ journeyOverlay.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     if(!vhouseIntroOverlay.hidden)closeVhouseIntro();
-    else if(!journeyIntroOverlay.hidden)closeJourneyIntro();
     else journeyOverlay.hidden = true;
   }
 });
