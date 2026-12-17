@@ -213,7 +213,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="stats">
 <div class="panel"><div class="stathead">VCards Created</div><div class="number" id="created-total">—</div><div class="statinner"><div class="statline">Created today <strong id="created-today">—</strong></div><div class="statline">Created this month <strong id="created-this_month">—</strong></div></div></div>
 <div class="panel"><div class="stathead">Active VCards</div><div class="number" id="active-count">—</div><div class="statinner"><div class="statline">Of all VCards <strong id="active-percent">—</strong></div><div class="statline">Active owners <strong id="active-owners">—</strong></div></div></div>
-<div class="panel"><div class="stathead">VHouse Transactions</div><div class="number">8,462</div><div class="statinner"><div class="statline">Transactions today <strong>183</strong></div><div class="statline">This month <strong>2,418</strong></div></div></div>
+<div class="panel"><div class="stathead">VHouse Transactions</div><div class="number" id="transactions-total">—</div><div class="statinner"><div class="statline">Transactions today <strong id="transactions-today">—</strong></div><div class="statline">This month <strong id="transactions-this_month">—</strong></div></div></div>
 <div class="panel"><div class="stathead">Burned VCards</div><div class="number">17</div><div class="statinner"><div class="statline">Burned today <strong>1</strong></div><div class="statline">Of all VCards <strong>6.85%</strong></div></div></div>
 </div>
 <div class="columns">
@@ -481,6 +481,27 @@ transactions();['activity','timeline','creation'].forEach(chart);
  void updateActive();
  setInterval(updateActive,60000);
  document.addEventListener('visibilitychange',updateActive);
+})();
+</script>
+<script>
+(()=>{
+ let busy=false;
+ async function updateTransactions(){
+  if(document.hidden||busy)return;
+  busy=true;
+  const keys=['total','today','this_month'];
+  try{
+   await window.VHouseAuth.ready;
+   const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_transaction_stats');
+   if(error||!keys.every(k=>Number.isSafeInteger(data?.[k])))throw error||Error('Transaction stats unavailable');
+   for(const k of keys)document.getElementById('transactions-'+k).textContent=data[k].toLocaleString('en-US');
+  }catch{
+   for(const k of keys)document.getElementById('transactions-'+k).textContent='—';
+  }finally{busy=false}
+ }
+ void updateTransactions();
+ setInterval(updateTransactions,60000);
+ document.addEventListener('visibilitychange',updateTransactions);
 })();
 </script>
 </body>
