@@ -428,6 +428,7 @@
       if(status)status.textContent="VHOUSE PLAYER DATA UNAVAILABLE";
       return;
     }
+    const countedViews=new Set();
     let displayedCard=null,displayedView=null;
     const load=async()=>{
       const ticket=++sequence;
@@ -492,6 +493,10 @@
             view.chain=data;
             view.chainState=dataNumber(data.chain.balanceLamports)!==null?"VERIFIED":"UNAVAILABLE";
             renderBlockchain(root,data);renderLevel(root,card,view.row,data);renderHistory(root,view);
+            if(view.chainState==="VERIFIED"&&!countedViews.has(card.id)&&visible()){
+              countedViews.add(card.id);
+              void (async()=>{await client.rpc("vhouse_note_activity",{p_event:"billboard",p_id:crypto.randomUUID()})})().catch(()=>{});
+            }
           }catch(error){
             if(!isCurrent())return;
             view.chainState="UNAVAILABLE";renderHistory(root,view);
