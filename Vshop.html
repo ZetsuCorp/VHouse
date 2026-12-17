@@ -885,6 +885,9 @@ async function buyShopItem(item){
     shopCash=balance;
     shopInventory.set(item.name,quantity);
     shopStatus=(item.label||item.name)+" purchased.";
+    if(item.currency==="VCASH"){
+      void (async()=>{await auth.getClient().rpc("vhouse_note_activity",{p_event:"cash_purchase",p_id:crypto.randomUUID()})})().catch(()=>{});
+    }
     const cached=auth.getStartupData();
     if(cached?.account){
       const inventory=(cached.inventory||[]).filter(row=>row.type!=="Item"||row.thing!==item.name);
