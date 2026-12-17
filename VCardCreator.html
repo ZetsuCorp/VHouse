@@ -3940,6 +3940,9 @@ $("loadMintButton").onclick = async () => {
     renderCard($("vcardHost"),cardData());
     showScreen("workspace");
     message("NFT ownership verified. Choose a TEAM, then MINT the VCard to register it in your Closet.");
+    if(window.VHouseAuth?.getUser?.()){
+      void (async()=>{await window.VHouseAuth.getClient().rpc("vhouse_note_activity",{p_event:"load",p_id:crypto.randomUUID()})})().catch(()=>{});
+    }
   } catch (error) {
     console.error("NFT load:",error);
     message("Load error: " + shortError(error));
