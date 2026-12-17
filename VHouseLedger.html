@@ -211,7 +211,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="ticker" id="vlh-ticker"></div>
 </div>
 <div class="stats">
-<div class="panel"><div class="stathead">VCards Created</div><div class="number">248</div><div class="statinner"><div class="statline">Created today <strong>12</strong></div><div class="statline">Created this month <strong>86</strong></div></div></div>
+<div class="panel"><div class="stathead">VCards Created</div><div class="number" id="created-total">—</div><div class="statinner"><div class="statline">Created today <strong id="created-today">—</strong></div><div class="statline">Created this month <strong id="created-this_month">—</strong></div></div></div>
 <div class="panel"><div class="stathead">Active VCards</div><div class="number">231</div><div class="statinner"><div class="statline">Of all VCards <strong>93.15%</strong></div><div class="statline">Active owners <strong>104</strong></div></div></div>
 <div class="panel"><div class="stathead">VHouse Transactions</div><div class="number">8,462</div><div class="statinner"><div class="statline">Transactions today <strong>183</strong></div><div class="statline">This month <strong>2,418</strong></div></div></div>
 <div class="panel"><div class="stathead">Burned VCards</div><div class="number">17</div><div class="statinner"><div class="statline">Burned today <strong>1</strong></div><div class="statline">Of all VCards <strong>6.85%</strong></div></div></div>
@@ -438,6 +438,27 @@ let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=
 transactions();['activity','timeline','creation'].forEach(chart);
 })();
 
+</script>
+<script>
+(()=>{
+ let busy=false;
+ async function updateCreated(){
+  if(document.hidden||busy)return;
+  busy=true;
+  const keys=['total','today','this_month'];
+  try{
+   await window.VHouseAuth.ready;
+   const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_vcard_creation_stats');
+   if(error||!keys.every(k=>Number.isSafeInteger(data?.[k])))throw error||Error('Creation stats unavailable');
+   for(const k of keys)document.getElementById('created-'+k).textContent=data[k].toLocaleString('en-US');
+  }catch{
+   for(const k of keys)document.getElementById('created-'+k).textContent='—';
+  }finally{busy=false}
+ }
+ void updateCreated();
+ setInterval(updateCreated,60000);
+ document.addEventListener('visibilitychange',updateCreated);
+})();
 </script>
 </body>
 </html>
