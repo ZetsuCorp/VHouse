@@ -396,7 +396,10 @@ function renderMarket(failed=false){
  });
  const awt=coins.find(c=>c[0]==='AWT');
  if(awt)document.getElementById('ledger-awt-market').innerHTML=`<img src="${awt[4]}" alt="AWT" onerror="this.style.display='none'"><span class="awt-symbol">$AWT</span><span>${awt[1]}</span><span class="awt-change ${awt[3][0]==='-'?'negative':''}">${awt[3]}</span>`;
- E('ticker').innerHTML=coins.map((c,i)=>`<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`).join('');
+ E('ticker').innerHTML=coins.map((coin,i)=>{
+  const c=api.assets[i].symbol==='SCRAPS'?['$VCS',coin[1],coin[2],coin[3],'https://coinvote.cc/user_data/cache/images/8d9abd81655386c92a8e3cb146a98cae.webp']:coin;
+  return `<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`;
+ }).join('');
  E('tokens').innerHTML=coins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
  if(failed)E('ticker').insertAdjacentHTML('beforeend','<span class="muted">Refresh unavailable</span>');
  if(activeToken!==null)window.vlDetail('token',activeToken,true);
