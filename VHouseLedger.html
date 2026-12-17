@@ -251,6 +251,9 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div>All systems, products, and materials are the property of Zetsumetsu Corporation.</div>
 <div>Unauthorized use or reproduction is prohibited.</div>
 </footer>
+<script src="assets/vhouse-public-config.js"></script>
+<script src="assets/vhouse-auth.js"></script>
+<script src="assets/vhouse-market-data.js"></script>
 <script>
 (()=>{
 const e=x=>document.getElementById('vh-'+x);
@@ -342,23 +345,53 @@ function showLedgerPage(page){
 (()=>{
 const E=id=>document.getElementById('vlh-'+id);
 const sol='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10" fill="#12121a"/><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#9945ff"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs><path fill="url(#g)" d="M13 13h25l-5 5H8z M8 21h25l5 5H13z M13 29h25l-5 5H8z"/></svg>');
-const coins=[
-['SOL','$55.29','$800.12M','-0.68%',sol],
-['AWT','$0.0010','$1,245','+2.41%','https://coinvote.cc/user_data/cache/images/24ab67fa4a75bb0ac8155469dec19b08.webp'],
-['VCS','$0.0001','$820','+1.25%','https://coinvote.cc/user_data/cache/images/8d9abd81655386c92a8e3cb146a98cae.webp'],
-['Amalie','$0.0004','$356','-0.32%','https://coinvote.cc/user_data/cache/images/c356f100fb3d351fa3748889ed078a72.webp']
-];
+const api=window.VHouseMarketData;
+const market=api?.create({sessionCache:true});
+const icons={SOL:sol,AWT:'https://coinvote.cc/user_data/cache/images/24ab67fa4a75bb0ac8155469dec19b08.webp',AMALIE:'https://coinvote.cc/user_data/cache/images/c356f100fb3d351fa3748889ed078a72.webp'};
+const coins=(api?.assets||[]).map(a=>[a.symbol==='SOL'?a.symbol:a.name,'—','—','—',icons[a.symbol]]);
+const volumeUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
+let activeToken=null,refreshing=false;
 const records=[
 ['5xQkL4…mP2u','12s ago','Journey','VCard 01'],['8nZTc9…qV5a','35s ago','Upgrade','VCard 02'],['4dJtF8…rL6o','1m ago','Create','VCard 03'],['3uByR8…fJ2z','2m ago','Customize','VCard 01'],['1pQMk2…eP7y','3m ago','Tower Raid','VCard 02'],['7tPZs9…kR6b','4m ago','Burn','VCard 04'],['9sBRm2…aJ8c','6m ago','Load','VCard 05'],['7nPaR4…cS5v','7m ago','Journey','VCard 05']
 ];
 const services=[['Journey',84,'$84.00'],['Tower Raid',22,'$66.00'],['Create',12,'$12.00'],['Upgrade',35,'$26.25'],['Customize',22,'$16.50'],['Load',7,'$7.00'],['Burn',1,'$3.00']];
 let reverse=false,all=false,matches=[],ranges={activity:'30D',timeline:'30D',creation:'30D'};
-const colorClass=v=>v[0]==='-'?'red':'green';
-const awt=coins.find(c=>c[0]==='AWT');
-document.getElementById('ledger-awt-market').innerHTML=`<img src="${awt[4]}" alt="AWT" onerror="this.style.display='none'"><span class="awt-symbol">$AWT</span><span>${awt[1]}</span><span class="awt-change ${awt[3][0]==='-'?'negative':''}">${awt[3]}</span>`;
-const photo=c=>`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`;
-E('ticker').innerHTML=coins.map((c,i)=>`<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`).join('');
-E('tokens').innerHTML=coins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
+const colorClass=v=>v==='—'?'muted':v[0]==='-'?'red':'green';
+const photo=c=>c[4]?`<img class="tokenimg" alt="${c[0]}" src="${c[4]}" onerror="this.style.display='none'">`:'';
+function renderMarket(failed=false){
+ const strip=document.getElementById('ledger-awt-market');
+ if(!market){strip.textContent=E('ticker').textContent='Market unavailable';return}
+ api.assets.forEach((a,i)=>{
+  const pair=market.pairFor(a),volume=api.num(pair?.volume?.h24),c=coins[i];
+  c[1]=api.money(market.displayPrice(a));
+  c[2]=volume===null?'—':volumeUSD.format(volume);
+  c[3]=api.percent(market.changeFor(a));
+  if(!icons[a.symbol]){
+   const image=pair?.info?.imageUrl||market.pumpCoins.get(a.mint)?.image;
+   if(typeof image==='string'&&image.startsWith('https://'))c[4]=image.replaceAll('&','&amp;').replaceAll('"','&quot;');
+  }
+ });
+ const awt=coins.find(c=>c[0]==='AWT');
+ if(awt)document.getElementById('ledger-awt-market').innerHTML=`<img src="${awt[4]}" alt="AWT" onerror="this.style.display='none'"><span class="awt-symbol">$AWT</span><span>${awt[1]}</span><span class="awt-change ${awt[3][0]==='-'?'negative':''}">${awt[3]}</span>`;
+ E('ticker').innerHTML=coins.map((c,i)=>`<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`).join('');
+ E('tokens').innerHTML=coins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
+ if(failed)E('ticker').insertAdjacentHTML('beforeend','<span class="muted">Refresh unavailable</span>');
+ if(activeToken!==null)window.vlDetail('token',activeToken,true);
+}
+async function refreshMarket(){
+ if(!market||refreshing)return;
+ refreshing=true;
+ let failed=false;
+ try{await market.refresh()}catch{failed=true}
+ finally{refreshing=false;renderMarket(failed)}
+}
+renderMarket();
+if(market){
+ void refreshMarket();
+ const refreshVisible=()=>{if(!document.hidden)void refreshMarket()};
+ setInterval(refreshVisible,api.refreshMs);
+ document.addEventListener('visibilitychange',refreshVisible);
+}
 E('services').innerHTML=services.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td class="green">${s[2]}</td></tr>`).join('');
 function transactions(){let r=reverse?[...records].reverse():records;E('transactions').innerHTML=`<table><thead><tr><th>Signature</th><th>Time</th><th>VCard</th><th>Action</th></tr></thead><tbody>${r.slice(0,all?8:6).map(t=>`<tr><td><button class="link" onclick="vlDetail('tx',${records.indexOf(t)})">${t[0]}</button></td><td>${t[1]}</td><td><button class="link" onclick="vlDetail('nft',${records.indexOf(t)})">${t[3]}</button></td><td><span class="tag">${t[2]}</span></td></tr>`).join('')}</tbody></table>`;}
 const series=[55,71,85,62,73,41,57,60,48,50,94,100,76,66,50,38,46,52,34,42,51,62,78,53,70,71,63,57];
@@ -368,9 +401,9 @@ window.vlSort=()=>{reverse=!reverse;transactions()};
 window.vlShowAll=()=>{all=!all;transactions()};
 window.vlSearch=q=>{q=q.toLowerCase().trim();matches=[];if(q){coins.forEach((c,i)=>{if(c[0].toLowerCase().includes(q))matches.push(['token',i,c[0]])});records.forEach((r,i)=>{if(r[0].toLowerCase().includes(q))matches.push(['tx',i,r[0]]);if(r[3].toLowerCase().includes(q)&&!matches.some(m=>m[2]===r[3]))matches.push(['nft',i,r[3]])});const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';if(wallet.toLowerCase().includes(q))matches.push(['wallet',0,wallet]);}E('results').innerHTML=q?`<div class="searchresults">${matches.length?matches.map(m=>`<button onclick="vlDetail('${m[0]}',${m[1]})">${m[2]}</button>`).join(''):'<div style="padding:12px">No matching demo asset</div>'}</div>`:'';};
 window.vlFirst=()=>{if(matches.length)vlDetail(matches[0][0],matches[0][1])};
-window.vlClose=()=>E('detail').innerHTML='';
-window.vlDetail=(type,i)=>{E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
-let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['24h Volume',c[2]],['24h Change',c[3]]]}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
+window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
+window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
+let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['24h Volume',c[2]],['24h Change',c[3]]]}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
 transactions();['activity','timeline','creation'].forEach(chart);
 })();
 
