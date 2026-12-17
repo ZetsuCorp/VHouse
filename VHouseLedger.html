@@ -214,7 +214,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="panel"><div class="stathead">VCards Created</div><div class="number" id="created-total">—</div><div class="statinner"><div class="statline">Created today <strong id="created-today">—</strong></div><div class="statline">Created this month <strong id="created-this_month">—</strong></div></div></div>
 <div class="panel"><div class="stathead">Active VCards</div><div class="number" id="active-count">—</div><div class="statinner"><div class="statline">Of all VCards <strong id="active-percent">—</strong></div><div class="statline">Active owners <strong id="active-owners">—</strong></div></div></div>
 <div class="panel"><div class="stathead">VHouse Transactions</div><div class="number" id="transactions-total">—</div><div class="statinner"><div class="statline">Transactions today <strong id="transactions-today">—</strong></div><div class="statline">This month <strong id="transactions-this_month">—</strong></div></div></div>
-<div class="panel"><div class="stathead">Burned VCards</div><div class="number">17</div><div class="statinner"><div class="statline">Burned today <strong>1</strong></div><div class="statline">Of all VCards <strong>6.85%</strong></div></div></div>
+<div class="panel"><div class="stathead">Burned VCards</div><div class="number" id="burned-total">—</div><div class="statinner"><div class="statline">Burned today <strong id="burned-today">—</strong></div><div class="statline">Of all VCards <strong id="burned-percent">—</strong></div></div></div>
 </div>
 <div class="columns">
 <div class="leftcol">
@@ -502,6 +502,29 @@ transactions();['activity','timeline','creation'].forEach(chart);
  void updateTransactions();
  setInterval(updateTransactions,60000);
  document.addEventListener('visibilitychange',updateTransactions);
+})();
+</script>
+<script>
+(()=>{
+ let busy=false;
+ const total=document.getElementById('burned-total'),today=document.getElementById('burned-today'),percent=document.getElementById('burned-percent');
+ async function updateBurns(){
+  if(document.hidden||busy)return;
+  busy=true;
+  try{
+   await window.VHouseAuth.ready;
+   const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_vcard_burn_stats');
+   if(error||!Number.isSafeInteger(data?.total)||!Number.isSafeInteger(data.today)||!Number.isFinite(data.percent))throw error||Error('Burn stats unavailable');
+   total.textContent=data.total.toLocaleString('en-US');
+   today.textContent=data.today.toLocaleString('en-US');
+   percent.textContent=data.percent.toFixed(2)+'%';
+  }catch{
+   total.textContent=today.textContent=percent.textContent='—';
+  }finally{busy=false}
+ }
+ void updateBurns();
+ setInterval(updateBurns,60000);
+ document.addEventListener('visibilitychange',updateBurns);
 })();
 </script>
 </body>
