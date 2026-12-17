@@ -125,13 +125,44 @@ html,body{margin:0;min-height:100%;background:#100918}
 #ledger-header button{background:transparent;color:#c0aed5;border:1px solid transparent;padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px}
 #ledger-header button[aria-current="page"]{border-color:#d5a54f;color:#ffdb82;background:#301945}
 #ledger-header button:hover{color:#fff0c7}
+#ledger-header{flex-wrap:wrap;position:relative;z-index:25}
+#ledger-header nav{align-items:center;flex-wrap:wrap}
+#ledger-header nav>a,#ledger-header summary{display:block;text-decoration:none;color:#c0aed5;border:1px solid transparent;padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px;white-space:nowrap}
+#ledger-header nav>a:hover,#ledger-header summary:hover,#ledger-header nav>a:focus-visible,#ledger-header summary:focus-visible{color:#fff0c7;border-color:#d5a54f;background:#301945}
+#ledger-header .services-menu{position:relative}
+#ledger-header summary{list-style:none}
+#ledger-header summary::-webkit-details-marker{display:none}
+#ledger-header summary::after{content:" ▾";color:#ffdb82}
+#ledger-header .services-menu[open] summary{color:#ffdb82;border-color:#d5a54f;background:#301945}
+#ledger-header .services-links{position:absolute;top:calc(100% + 5px);right:0;min-width:235px;max-width:calc(100vw - 24px);padding:5px;background:#261537;border:1px solid #d5a54f;border-radius:4px;box-shadow:0 10px 24px #000a}
+#ledger-header .services-links a{display:block;padding:10px 12px;line-height:1.4;color:#eee5f8;text-decoration:none;border-bottom:1px solid #503368}
+#ledger-header .services-links a:last-child{border-bottom:0}
+#ledger-header .services-links a:hover,#ledger-header .services-links a:focus-visible{background:#43245d;color:#ffdb82}
 #ledger-home-page[hidden],#ledger-explorer-page[hidden]{display:none!important}
 #vh{min-height:calc(100vh - 60px)}
 
 </style>
 </head>
 <body>
-<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="Ledger pages"><button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button><button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button></nav></header>
+<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="VHouse navigation">
+<button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
+<button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button>
+<a href="./index.html">VHouse</a>
+<a href="./VMarketDex.html">DEX</a>
+<a href="./Vshop.html?atm=1">ATM</a>
+<details class="services-menu">
+<summary>Services</summary>
+<div class="services-links">
+<a href="./VCardCreator.html">Create / Load / Customize / Upgrade / Burn</a>
+<a href="./VCloset.html">VCard Closet</a>
+<a href="./index.html?journey=1">Journey</a>
+<a href="./TowerRaidInfo.html">Tower Boss Raid</a>
+<a href="./EggBreeder.html">Egg Breeder</a>
+<a href="./Vshop.html">Zetsu Shop</a>
+</div>
+</details>
+<a href="https://artworqqnft-home.webnode.co.uk/" target="_blank" rel="noopener noreferrer">$AWT Home</a>
+</nav></header>
 <section id="ledger-home-page">
 <div id="vlhome">
 <div class="viewport"><div class="shell">
