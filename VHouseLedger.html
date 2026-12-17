@@ -125,6 +125,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 #vlhome .bar.goldbar{background:linear-gradient(#ffe2a0,#b6863a)}
 #vlhome .axis{display:flex;justify-content:space-between;padding:0 12px 12px;font-size:9px;color:var(--muted)}
 #vlhome .legend{display:flex;flex-wrap:wrap;gap:11px;padding:0 12px 14px;font-size:10px;color:var(--muted)}
+#vlhome #vlh-timeline-legend{padding:0;justify-content:center;gap:6px 11px}
 #vlhome .legend span{display:flex;align-items:center;gap:4px}
 #vlhome .legend i{width:8px;height:8px;border-radius:2px}
 #vlhome .wide{margin-bottom:12px}
@@ -227,8 +228,8 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="legend" id="vlh-activity-legend"></div>
 <div class="sectionhead" style="border-top:1px solid #674780"><h3>VHouse Services</h3></div><div class="scroll"><table><thead><tr><th>Service</th><th>Transactions</th><th>Payments</th><th>Fees collected</th></tr></thead><tbody id="vlh-services"></tbody><tfoot id="vlh-service-totals"></tfoot></table></div>
 </div></div>
-<div class="panel wide"><div class="sectionhead"><h3>Transactions Over Time</h3><div class="chartcontrol" id="vlh-timeline-control"></div></div><div class="chart" id="vlh-timeline"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div></div>
-<div class="panel wide"><div class="sectionhead"><h3>VCard Creation Over Time</h3><div class="chartcontrol" id="vlh-creation-control"></div></div><div class="chart" id="vlh-creation"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div></div>
+<div class="panel wide"><div class="sectionhead"><h3>Dragon Egg NFT Activity</h3><div class="legend" id="vlh-timeline-legend"></div><div class="chartcontrol" id="vlh-timeline-control"></div></div><div class="chart" id="vlh-timeline"></div><div class="axis" id="vlh-timeline-axis"></div></div>
+<div class="panel wide"><div class="sectionhead"><h3>VCard Creation Over Time</h3><div class="chartcontrol" id="vlh-creation-control"></div></div><div class="chart" id="vlh-creation"></div><div class="axis" id="vlh-creation-axis"></div></div>
 <div id="vlh-detail"></div><div class="note">Demo data</div>
 </div></div></div>
 </div>
@@ -545,57 +546,71 @@ window.vhResetPage=()=>{pageNo=1};
 setInterval(loadHistory,60000);
 document.addEventListener('visibilitychange',loadHistory);
 void loadHistory();
-const series=[55,71,85,62,73,41,57,60,48,50,94,100,76,66,50,38,46,52,34,42,51,62,78,53,70,71,63,57];
 const activityColors={'VCards':'#dcb363','NFT Services':'#ae82ec','Journey':'#628ccc','Tower Raid':'#55be97','Egg Breeder':'#f18da9','Shop':'#f18a49','ATM':'#50d7e3','VBoy':'#b8dc67'};
 const activityDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Detroit',year:'numeric',month:'2-digit',day:'2-digit'});
 function dayKey(ms){
  const parts=Object.fromEntries(activityDate.formatToParts(ms).map(p=>[p.type,p.value]));
  return parts.year+'-'+parts.month+'-'+parts.day;
 }
-let daily=null,activityBusy=false,activityError=false;
-function renderActivity(){
- const n=parseInt(ranges.activity,10),today=Date.parse(dayKey(Date.now())+'T00:00:00Z');
- const days=Array.from({length:n},(_,i)=>new Date(today-(n-1-i)*86400000).toISOString().slice(0,10));
- const buckets=new Map(days.map(d=>[d,{}]));
- const add=(day,key,count)=>{
-  const b=buckets.get(day);
-  if(b&&Object.hasOwn(activityColors,key)&&Number.isSafeInteger(count)&&count>0)b[key]=(b[key]||0)+count;
- };
- for(const row of daily||[])add(row.day,row.category,row.events);
- for(const signature of vboySignatures){
-  const row=rows.get(signature);
-  if(row?.[1]&&row[2]!=='Failed')add(dayKey(row[1]),'VBoy',1);
+const chartColors={
+ activity:activityColors,
+ timeline:{Minted:'#efc45f',WARM:'#f79640','MAX WARM':'#fa606e',FEED:'#55ce94','Nest Upgrades':'#669ff7','Skill Upgrades':'#b783fa'},
+ creation:{Created:'#dcb363'}
+};
+const hourLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',hour:'numeric',minute:'2-digit'});
+const dateLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const localDay=ms=>Date.parse(dayKey(ms)+'T00:00:00Z');
+let chartData=null,chartBusy=false,chartError=false;
+function renderActivity(){chart('activity')}
+function chart(name){
+ const range=ranges[name],hourly=range==='1D',n=hourly?24:parseInt(range,10);
+ const colors=chartColors[name],now=chartData?Date.parse(chartData.asOf):Date.now(),today=localDay(now);
+ const buckets=Array.from({length:n},()=>({}));
+ function add(age,cat,value){
+  const b=buckets[n-1-age];
+  if(b&&Object.hasOwn(colors,cat)&&Number.isSafeInteger(value)&&value>0)b[cat]=(b[cat]||0)+value;
  }
- const list=Array.from(buckets.values());
- const totals=list.map(b=>Object.values(b).reduce((a,v)=>a+v,0));
- const peak=Math.max(1,...totals);
- const label=(day)=>new Date(day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
- E('activity-control').innerHTML=['7D','14D','30D'].map(r=>`<button class="range ${r===ranges.activity?'on':''}" onclick="vlRange('activity','${r}')">${r}</button>`).join('');
- E('activity-axis').innerHTML=[0,1,2,3].map(i=>'<span>'+label(days[Math.round(i*(n-1)/3)])+'</span>').join('');
- E('activity-legend').innerHTML=Object.entries(activityColors).map(([name,color])=>`<span title="${list.reduce((sum,b)=>sum+(b[name]||0),0)} events"><i style="background:${color}"></i>${name}</span>`).join('');
- const status=activityError?'VHouse activity unavailable':!daily?'Loading activity…':'';
- if(status)E('activity-legend').insertAdjacentHTML('beforeend','<span>'+status+'</span>');
- E('activity').innerHTML=list.map((b,i)=>{
-  const entries=Object.entries(activityColors).filter(([k])=>b[k]);
-  const info=[label(days[i])+' · '+totals[i],...entries.map(([k])=>k+' '+b[k])].join(' · ');
-  return `<div class="stack" role="img" title="${info}" aria-label="${info}" style="height:100%;gap:0">${entries.map(([k,color])=>`<div style="height:${100*b[k]/peak}%;background:${color}"></div>`).join('')}</div>`;
+ for(const point of chartData?.counts||[]){
+  if(point.chart===name&&point.unit===(hourly?'hour':'day'))add(point.bucket,point.cat,point.events);
+ }
+ if(name==='activity')for(const signature of vboySignatures){
+  const row=rows.get(signature);
+  if(!row?.[1]||row[2]==='Failed'||row[1]>now)continue;
+  add(hourly?Math.floor((now-row[1])/3600000):(today-localDay(row[1]))/86400000,'VBoy',1);
+ }
+ const totals=buckets.map(b=>Object.values(b).reduce((a,v)=>a+v,0)),peak=Math.max(1,...totals);
+ const start=i=>now-(n-i)*3600000;
+ const label=i=>hourly?hourLabel.format(start(i)):dateLabel.format(today-(n-1-i)*86400000);
+ E(name+'-control').innerHTML=['1D','7D','14D','30D'].map(r=>`<button class="range ${r===range?'on':''}" aria-pressed="${r===range}" onclick="vlRange('${name}','${r}')">${r}</button>`).join('');
+ E(name+'-axis').innerHTML=[0,1,2,3].map(i=>'<span>'+label(Math.round(i*(hourly?n:n-1)/3))+'</span>').join('');
+ const legend=E(name+'-legend');
+ if(legend)legend.innerHTML=Object.entries(colors).map(([key,color])=>`<span title="${buckets.reduce((sum,b)=>sum+(b[key]||0),0)} events"><i style="background:${color}"></i>${key}</span>`).join('');
+ if(!chartData){
+  E(name).textContent=chartError?'Activity unavailable':'';
+  return;
+ }
+ E(name).innerHTML=buckets.map((b,i)=>{
+  const entries=Object.entries(colors).filter(([k])=>b[k]);
+  const stamp=hourly?dateLabel.format(localDay(start(i)))+' '+label(i)+' – '+label(i+1):label(i);
+  const info=[stamp+' · '+totals[i],...entries.map(([k])=>k+' '+b[k])].join(' · ');
+  const bars=entries.map(([k,color])=>`<div ${name==='creation'?'class="goldbar"':''} style="height:${100*b[k]/peak}%;background:${name==='creation'?'linear-gradient(#ffe2a0,#b6863a)':color}"></div>`).join('');
+  return `<div class="stack" role="img" title="${info}" aria-label="${info}" style="height:100%;gap:0">${bars}</div>`;
  }).join('');
 }
-async function updateDaily(){
- if(activityBusy||document.hidden)return;
- activityBusy=true;
+async function updateCharts(){
+ if(chartBusy||document.hidden)return;
+ chartBusy=true;
  try{
   await window.VHouseAuth.ready;
-  const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_daily_activity');
-  if(error||!Array.isArray(data))throw Error();
-  daily=data;activityError=false;
- }catch{activityError=true}
- finally{activityBusy=false;renderActivity()}
+  const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_ledger_charts');
+  if(error||!Array.isArray(data?.counts)||!Number.isFinite(Date.parse(data.asOf)))throw Error();
+  chartData=data;chartError=false;
+ }catch{chartError=true}
+ finally{chartBusy=false;Object.keys(chartColors).forEach(chart)}
 }
-setInterval(updateDaily,60000);
-document.addEventListener('visibilitychange',updateDaily);
-void updateDaily();
-function chart(name){if(name==='activity')return renderActivity();const range=ranges[name],n=range==='7D'?7:range==='14D'?14:28;const src=series.slice(-n);E(name+'-control').innerHTML=['7D','14D','30D'].map(r=>`<button class="range ${r===range?'on':''}" onclick="vlRange('${name}','${r}')">${r}</button>`).join('');E(name).innerHTML=src.map((v,i)=>{let h=name==='creation'?Math.max(15,Math.round(v*.7+(i%4)*7)):Math.round(v*.9+(i%3)*4);return `<div class="bar ${name==='creation'?'goldbar':''}" style="height:${h}%"></div>`;}).join('');}
+setInterval(updateCharts,60000);
+document.addEventListener('visibilitychange',updateCharts);
+void updateCharts();
 window.vlRange=(n,r)=>{ranges[n]=r;chart(n)};
 window.vlSort=()=>{reverse=!reverse;transactions()};
 window.vlShowAll=()=>{showLedgerPage('ledger');vhAccount(false);document.getElementById('vh-history').scrollIntoView({block:'start'})};
