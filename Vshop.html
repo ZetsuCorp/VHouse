@@ -795,7 +795,7 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
     return data;
   }
   if(tokenOnly){
-    return purchaseCommunityToken(item.currency,item.price,{
+    const receipt=await purchaseCommunityToken(item.currency,item.price,{
       walletApproval:true,
       async quote(wallet){
         const quote=await request({action:"quote",walletAddress:wallet,paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100)});
@@ -805,6 +805,8 @@ async function buyShopToken(item,auth,tokenOnly=false,report=()=>{}){
       sameBuyer:()=>auth.getUser()?.id===buyer,
       beforeApproval:()=>report("Buy $"+item.price.toFixed(2)+" of "+item.currency+" in Phantom. The tokens stay in your wallet.")
     });
+    void request({action:"record",paymentFlow:"atm-token-buy",currency:item.currency,usdCents:Math.round(item.price*100),signature:receipt.signature}).catch(()=>console.warn("ATM ledger submission unavailable"));
+    return receipt;
   }
   const paymentKey=JSON.stringify([buyer,item.name]);
   const raidStone=item.name==="Lucky Stone",recoveryKey=raidStone?"vhouse-raid-stone-receipt:"+buyer:"vhouse-shop-token-receipt:"+paymentKey;
