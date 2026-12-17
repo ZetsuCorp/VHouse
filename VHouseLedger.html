@@ -121,12 +121,11 @@ html,body{margin:0;min-height:100%;background:#100918}
 #ledger-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:linear-gradient(100deg,#251238,#421762,#251238);border-bottom:2px solid #d5a54f;box-shadow:0 3px 18px #b1782530;font:13px Arial,sans-serif}
 #ledger-header *{box-sizing:border-box}
 #ledger-header .logo{font:bold 22px Georgia,serif;letter-spacing:2px;color:#ffdb82;text-shadow:0 2px 3px #14091f,0 0 16px #ffb43150}
-#ledger-header .ledger-brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-#ledger-header .awt-market{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #9a7141;background:#38234d;border-radius:5px;color:#fff;white-space:nowrap;font-size:11px}
-#ledger-header .awt-market img{display:block;width:23px;height:23px;object-fit:cover;border-radius:50%}
-#ledger-header .awt-market .awt-symbol{color:#81c9ff;font-weight:700}
-#ledger-header .awt-market .awt-change{color:#79ff9a}
-#ledger-header .awt-market .awt-change.negative{color:#ff8189}
+#ledger-awt-market{width:fit-content;margin:10px 0 10px 24px;font-family:Arial,sans-serif;display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #9a7141;background:#38234d;border-radius:5px;color:#fff;white-space:nowrap;font-size:11px}
+#ledger-awt-market img{display:block;width:23px;height:23px;object-fit:cover;border-radius:50%}
+#ledger-awt-market .awt-symbol{color:#81c9ff;font-weight:700}
+#ledger-awt-market .awt-change{color:#79ff9a}
+#ledger-awt-market .awt-change.negative{color:#ff8189}
 #ledger-header nav{display:flex;gap:8px}
 #ledger-header button{background:transparent;color:#c0aed5;border:1px solid transparent;padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px}
 #ledger-header button[aria-current="page"]{border-color:#d5a54f;color:#ffdb82;background:#301945}
@@ -150,7 +149,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 </style>
 </head>
 <body>
-<header id="ledger-header"><div class="ledger-brand"><div class="logo">V HOUSE LEDGER</div><div id="ledger-awt-market" class="awt-market" aria-label="AWT price and 24-hour change"></div></div><nav aria-label="VHouse navigation">
+<header id="ledger-header"><div class="logo">V HOUSE LEDGER</div><nav aria-label="VHouse navigation">
 <button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
 <button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button>
 <a href="https://zetsucorp.github.io/VHouse/">VHouse</a>
@@ -170,6 +169,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 </div>
 </details>
 </nav></header>
+<div id="ledger-awt-market" class="awt-market" aria-label="AWT price and 24-hour change"></div>
 <section id="ledger-home-page">
 <div id="vlhome">
 <div class="viewport"><div class="shell">
