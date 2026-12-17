@@ -591,6 +591,7 @@ html, body {
  next.addEventListener("click",()=>{
   overlay.hidden=true;
   background.forEach((el,i)=>{el.inert=previous[i];});
+  if(new URLSearchParams(location.search).get("atm")==="1")document.getElementById("shopAtmButton").click();
  });
  back.focus({preventScroll:true});
 })();
