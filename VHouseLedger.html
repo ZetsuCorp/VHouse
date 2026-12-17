@@ -194,7 +194,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <a href="https://pjb2vif9k4mvo092phv8es5y.macaly.app/" target="_blank" rel="noopener noreferrer">$AWT Home</a>
 <a href="https://thezetsumetsucorp.ploy.build/" target="_blank" rel="noopener noreferrer">Zetsu Corp</a>
 </nav></header>
-<div id="ledger-awt-market" class="awt-market" aria-label="AWT price and 24-hour change"></div>
+<div id="ledger-awt-market" class="awt-market" aria-label="AWT price and change from previous trade"></div>
 <section id="ledger-home-page">
 <div id="vlhome">
 <div class="viewport"><div class="shell">
@@ -219,7 +219,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div class="columns">
 <div class="leftcol">
 <div class="panel" id="vlh-transactions-panel"><div class="sectionhead"><h3>Latest Transactions</h3><button class="range" onclick="vlSort()">↕</button></div><div class="scroll" id="vlh-transactions"></div><button class="viewall" onclick="vlShowAll()">VIEW ALL TRANSACTIONS →</button></div>
-<div class="panel" id="vlh-tokens-panel"><div class="sectionhead"><h3>Token Dashboard</h3></div><div class="scroll"><table><thead><tr><th>Token</th><th>Price</th><th>Volume 24h</th><th>24h Change</th></tr></thead><tbody id="vlh-tokens"></tbody></table></div></div>
+<div class="panel" id="vlh-tokens-panel"><div class="sectionhead"><h3>Token Dashboard</h3></div><div class="scroll"><table><thead><tr><th>Token</th><th>Price</th><th>Previous trade</th><th>Change vs previous</th></tr></thead><tbody id="vlh-tokens"></tbody></table></div></div>
 </div>
 <div class="panel">
 <div class="sectionhead"><h3>VHouse Activity</h3><div class="chartcontrol" id="vlh-activity-control"></div></div><div class="chart large" id="vlh-activity"></div><div class="axis"><span>Dec 1</span><span>Dec 5</span><span>Dec 10</span><span>Dec 16</span></div>
@@ -349,8 +349,30 @@ const api=window.VHouseMarketData;
 const market=api?.create({sessionCache:true});
 const icons={SOL:sol,AWT:'https://coinvote.cc/user_data/cache/images/24ab67fa4a75bb0ac8155469dec19b08.webp',AMALIE:'https://coinvote.cc/user_data/cache/images/c356f100fb3d351fa3748889ed078a72.webp'};
 const coins=(api?.assets||[]).map(a=>[a.symbol==='SOL'?a.symbol:a.name,'—','—','—',icons[a.symbol]]);
-const volumeUSD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
-let activeToken=null,refreshing=false;
+const trades=new Map();
+const tradePrice=p=>p>0?'$'+Number(p.toPrecision(8)).toString():'—';
+function latestTrades(rows,mint){
+ const entries=[];
+ for(const row of rows){
+  const t=row?.attributes;
+  if(!t||t.is_anomalous||!/^([1-9A-HJ-NP-Za-km-z]{64,88})$/.test(t.tx_hash))continue;
+  const price=api.num(t.from_token_address===mint?t.price_from_in_usd:t.to_token_address===mint?t.price_to_in_usd:null);
+  const time=Date.parse(t.block_timestamp);
+  if(price>0&&Number.isFinite(time))entries.push({price,time,block:Number(t.block_number)||0,hash:t.tx_hash});
+ }
+ entries.sort((a,b)=>b.block-a.block||b.time-a.time);
+ return entries.filter((e,i)=>i===entries.findIndex(v=>v.hash===e.hash)).slice(0,2);
+}
+async function readTrades(a){
+ const pool=market.pairFor(a)?.pairAddress;
+ trades.delete(a.mint);
+ if(!pool)return;
+ const res=await fetch('https://api.geckoterminal.com/api/v2/networks/solana/pools/'+encodeURIComponent(pool)+'/trades',{signal:AbortSignal.timeout(10000)});
+ if(!res.ok)throw Error('Pool trades unavailable');
+ const {data}=await res.json();
+ trades.set(a.mint,latestTrades(data,a.mint));
+}
+let activeToken=null,refreshing=false,nextCheck=0;
 const records=[
 ['5xQkL4…mP2u','12s ago','Journey','VCard 01'],['8nZTc9…qV5a','35s ago','Upgrade','VCard 02'],['4dJtF8…rL6o','1m ago','Create','VCard 03'],['3uByR8…fJ2z','2m ago','Customize','VCard 01'],['1pQMk2…eP7y','3m ago','Tower Raid','VCard 02'],['7tPZs9…kR6b','4m ago','Burn','VCard 04'],['9sBRm2…aJ8c','6m ago','Load','VCard 05'],['7nPaR4…cS5v','7m ago','Journey','VCard 05']
 ];
@@ -362,10 +384,11 @@ function renderMarket(failed=false){
  const strip=document.getElementById('ledger-awt-market');
  if(!market){strip.textContent=E('ticker').textContent='Market unavailable';return}
  api.assets.forEach((a,i)=>{
-  const pair=market.pairFor(a),volume=api.num(pair?.volume?.h24),c=coins[i];
-  c[1]=api.money(market.displayPrice(a));
-  c[2]=volume===null?'—':volumeUSD.format(volume);
-  c[3]=api.percent(market.changeFor(a));
+  const pair=market.pairFor(a),c=coins[i];
+  const [last,previous]=trades.get(a.mint)||[];
+  c[1]=last?tradePrice(last.price):api.money(market.displayPrice(a));
+  c[2]=tradePrice(previous?.price);
+  c[3]=previous?api.percent(100*(last.price-previous.price)/previous.price):'—';
   if(!icons[a.symbol]){
    const image=pair?.info?.imageUrl||market.pumpCoins.get(a.mint)?.image;
    if(typeof image==='string'&&image.startsWith('https://'))c[4]=image.replaceAll('&','&amp;').replaceAll('"','&quot;');
@@ -379,17 +402,22 @@ function renderMarket(failed=false){
  if(activeToken!==null)window.vlDetail('token',activeToken,true);
 }
 async function refreshMarket(){
- if(!market||refreshing)return;
+ if(!market||refreshing||Date.now()<nextCheck)return;
+ nextCheck=Date.now()+60000;
  refreshing=true;
  let failed=false;
  try{await market.refresh()}catch{failed=true}
+ try{
+  const results=await Promise.allSettled(api.assets.map(readTrades));
+  if(results.every(r=>r.status==='rejected'))failed=true;
+ }catch{failed=true}
  finally{refreshing=false;renderMarket(failed)}
 }
 renderMarket();
 if(market){
  void refreshMarket();
  const refreshVisible=()=>{if(!document.hidden)void refreshMarket()};
- setInterval(refreshVisible,api.refreshMs);
+ setInterval(refreshVisible,60000);
  document.addEventListener('visibilitychange',refreshVisible);
 }
 E('services').innerHTML=services.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td class="green">${s[2]}</td></tr>`).join('');
@@ -403,7 +431,7 @@ window.vlSearch=q=>{q=q.toLowerCase().trim();matches=[];if(q){coins.forEach((c,i
 window.vlFirst=()=>{if(matches.length)vlDetail(matches[0][0],matches[0][1])};
 window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
 window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';if(type==='wallet'){showLedgerPage('ledger');vhAccount();return;}
-let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['24h Volume',c[2]],['24h Change',c[3]]]}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
+let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}else{let r=records[i];title=type==='nft'?r[3]:'Transaction Details';items=[['VCard',r[3]],['Signature',r[0]],['Action',r[2]],['Time',r[1]]]}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
 transactions();['activity','timeline','creation'].forEach(chart);
 })();
 
