@@ -301,7 +301,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <a href="./VCardCreator.html">NFT Metadata Updating</a>
 </div>
 </details>
-<button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhOpenAWT()">Ledger</button>
+<button id="ledger-nav-ledger" type="button" onclick="vhOpenAWT()">Ledger</button>
 <a href="https://zetsucorp.github.io/VHouse/">VHouse</a>
 <a href="./VMarketDex.html">DEX</a>
 <a href="./Vshop.html?atm=1">ATM</a>
@@ -342,7 +342,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 </div></div>
 <div class="panel wide"><div class="sectionhead"><h3>Dragon Egg NFT Activity</h3><div class="legend" id="vlh-timeline-legend"></div><div class="chartcontrol" id="vlh-timeline-control"></div></div><div class="chart" id="vlh-timeline"></div><div class="axis" id="vlh-timeline-axis"></div></div>
 <div class="panel wide"><div class="sectionhead"><h3>$AWT Price <span id="vlh-awt-price"></span></h3><div class="chartcontrol" id="vlh-awt-control"></div></div><div class="chart" id="vlh-awt"></div><div class="axis" id="vlh-awt-axis"></div></div>
-<div id="vlh-detail"></div><div class="note">Demo data</div>
+<div id="vlh-detail"></div>
 </div></div></div>
 </div>
 </section>
@@ -355,7 +355,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div id="vh-panels" class="panels"></div>
 <div id="vh-tabs" class="tabs"></div>
 <div id="vh-history" class="history"></div>
-<div id="vh-demo-note" style="text-align:right;color:#a996c0;font-size:10px;padding-top:14px">Demo holdings and transactions</div>
+
 </div></div></div>
 </div>
 </section>
@@ -368,112 +368,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <script src="assets/vhouse-public-config.js"></script>
 <script src="assets/vhouse-auth.js"></script>
 <script src="assets/vhouse-market-data.js"></script>
-<script>
-(()=>{
-const e=x=>document.getElementById('vh-'+x);
-const wallet='HUgaAVFiXv4o8DGGaAfxSXJPjeBCJ9VvcRt44CXUoZfJ';
-const tokens=[
-{id:'wsol',name:'Wrapped SOL',symbol:'WSOL',balance:'0.004497436',value:0.2485,price:'55.27',icon:'≋',address:'So11111111111111111111111111111111111111112'},
-{id:'ajax',name:'Ajax',symbol:'Ajax',balance:'136.663388',value:0.009473,price:'0.00006931',icon:'A',address:'DEMO-AJAX'},
-{id:'img',name:'Infinite Money Glitch',symbol:'IMG',balance:'10',value:0.003105,price:'0.0003105',icon:'I',address:'DEMO-IMG'},
-{id:'psol',name:'Phantom Staked SOL',symbol:'PSOL',balance:'0.00004712',value:0.002894,price:'61.42',icon:'P',address:'DEMO-PSOL'},
-{id:'awt',name:'Artworqq Token',symbol:'AWT',balance:'120',value:0.12,price:'0.001',icon:'A',address:'DEMO-AWT'},
-{id:'vcs',name:'VCS',symbol:'VCS',balance:'240',value:0.024,price:'0.0001',icon:'V',address:'DEMO-VCS'}
-];
-const nfts=[
-{id:'card1',name:'VCard Oni Uno Coin Guy',symbol:'VCARD',balance:'1',icon:'V',address:'7NbE7DSGRgUKNk4rVkkAqEEExGNJxqf6JrqLG96PQPJe'},
-{id:'card2',name:'Sample VCard 02',symbol:'VCARD',balance:'1',icon:'V',address:'DEMO-VCARD-02'},
-{id:'card3',name:'Sample VCard 03',symbol:'VCARD',balance:'1',icon:'V',address:'DEMO-VCARD-03'}
-];
-const all=[...tokens,...nfts],short=s=>s.length>24?s.slice(0,10)+'…'+s.slice(-7):s;
-const cash=n=>'$'+n.toFixed(n<0.01?6:4).replace(/0+$/,'');
-let page='account',asset=null,category='Tokens',drop=true,query='',tab='Transactions',reverse=false;
-const field=(k,v)=>`<span class="label">${k}</span><span>${v}</span>`;
-const link=(label,action)=>`<button class="link" onclick="${action}">${label}</button>`;
-window.vhAccount=(openHoldings=true)=>{window.vhResetPage?.();reverse=false;page='account';asset=null;tab='Transactions';drop=openHoldings;query='';render()};
-window.vhAsset=id=>{asset=all.find(a=>a.id===id);page='asset';tab='Transfers';drop=false;e('results').innerHTML='';e('global').value='';render()};
-window.vhToggle=()=>{drop=!drop;panels()};
-window.vhCategory=v=>{category=v;query='';panels()};
-window.vhFilter=q=>{query=q;list()};
-window.vhHoldings=()=>{drop=false;tab='Portfolio';render()};
-window.vhTab=t=>{tab=t;drop=false;render()};
-window.vhSort=()=>{reverse=!reverse;window.vhResetPage();history()};
-window.refreshLedgerHistory=()=>{if(page==='lookup'){panels();history()}else if(page==='account'&&tab==='Transactions')history()};
-window.vhOpenAWT=()=>{
- page='awt';asset=null;drop=false;reverse=false;tab='Trades';
- e('global').value='';e('results').replaceChildren();
- render();
-};
-window.refreshOpenAWT=()=>{if(page==='awt')render()};
-window.vhOpenNFT=mint=>{
- if(!window.ledgerNFT(mint))return;
- window.vhResetPage();reverse=false;page='lookup';asset={address:mint};tab='Transactions';drop=false;render();
-};
-function holdingRow(a){return `<button class="holding" onclick="vhAsset('${a.id}')"><div class="left"><div class="thumb ${a.value===undefined?'nft':''}">${a.icon}</div><div><span class="assetname">${a.name}</span><span class="small">${a.balance} ${a.symbol}</span></div></div><div class="right">${a.value!==undefined?`<strong>${cash(a.value)}</strong><div class="small">$${a.price}</div>`:'<span>1 NFT</span>'}</div></button>`}
-function list(){
-let arr=(category==='Tokens'?tokens:nfts).filter(a=>`${a.name} ${a.symbol} ${a.address}`.toLowerCase().includes(query.toLowerCase()));
-e('list').innerHTML=arr.length?arr.map(holdingRow).join(''):'<div class="small" style="padding:15px">No matching holdings</div>';
-}
-function panels(){
-e('panels').className=page==='account'?'panels':'panels asset';
-if(page==='lookup'){
- const a=window.ledgerNFT(asset.address);
- const name=document.createElement('span');name.textContent=a.name;
- const safe=name.innerHTML;
- e('title').innerHTML='<h2>'+safe+'</h2><span class="small">'+a.mint+'</span>';
- e('panels').innerHTML=`<section class="panel"><h3>NFT Overview</h3><div class="nft-overview"><div class="nftpreview">${window.ledgerNFTPreview(a)}</div><div class="data">${field('Name',safe)}${field('Type',a.kind)}${field('Transactions',a.history.length)}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${field('Mint address',a.mint)}${field('Network','Solana')}</div></section>`;
- return;
-}
-if(page==='account'){
-e('title').innerHTML=`<h2>Account</h2><span class="small">${wallet}</span>`;
-const sum=tokens.reduce((s,a)=>s+a.value,0);
-e('panels').innerHTML=`<section class="panel"><h3>Overview</h3><div class="data">${field('Total Value','<strong class="green">$'+(6.11+sum).toFixed(2)+'</strong>')}${field('SOL Balance','0.110558264 SOL')}${field('Token Balance',tokens.length+' Tokens · '+nfts.length+' NFTs')}</div><div class="dropwrap"><button class="trigger" onclick="vhToggle()"><span><span style="color:#91bdfa">≋ 0.004497 WSOL</span><span class="small"> (~$0.2485)</span></span><span>${drop?'⌃':'⌄'}</span></button>${drop?`<div class="dropdown"><input placeholder="Search by name / symbol / address" oninput="vhFilter(this.value)"><div class="category"><button class="control ${category==='Tokens'?'on':''}" onclick="vhCategory('Tokens')">Tokens (${tokens.length})</button><button class="control ${category==='NFTs'?'on':''}" onclick="vhCategory('NFTs')">NFTs (${nfts.length})</button></div><div id="vh-list" class="assets"></div><button class="all" onclick="vhHoldings()">VIEW ALL HOLDINGS</button></div>`:''}</div></section>
-<section class="panel"><h3>More Info</h3><div class="data">${field('Owner','System Program')}${field('isOnCurve','<span class="green">TRUE</span>')}${field('Stake','0 SOL')}${field('Tags','Token Creator')}${field('Network','Solana')}</div></section>
-<section class="panel"><h3>VHouse</h3><div class="data">${field('VCards',nfts.length)}${field('Collection','VHouse')}${field('NFT Standard','Token-2022')}</div></section>`;
-if(drop)list();
-}else{
-e('title').innerHTML=`<h2>${asset.name}</h2><span class="small">${asset.address}</span>`;
-const isNft=asset.value===undefined;
-e('panels').innerHTML=`<section class="panel"><h3>${isNft?'NFT':'Token'} Overview</h3><div style="display:flex;gap:24px"><div class="nftpreview">${asset.icon}</div><div class="data">${field('Name',asset.name)}${field('Symbol',asset.symbol)}${field('Balance',asset.balance)}${isNft?'':field('Price','<span class="green">$'+asset.price+'</span>')}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${field('Token Address',asset.address)}${field('Owner',link(short(wallet),'vhAccount()'))}${field('Owner Program',isNft?'Token-2022 Program':'Token Program')}${isNft?field('Token Extensions','<span class="green">TRUE</span>'):field('Holding Value','<span class="green">'+cash(asset.value)+'</span>')}${field('Network','Solana')}</div></section>`;
-}
-}
-function tabs(){
-const choices=page==='lookup'?['Transactions']:page==='account'?['Transactions','Transfers','Activities','Portfolio','NFTs']:['Transfers','Transactions','Activities','Holders','Metadata'];
-e('tabs').innerHTML=choices.map(t=>`<button class="control ${tab===t?'on':''}" onclick="vhTab('${t}')">${t}</button>`).join('');
-}
-function history(){
-if(page==='lookup'){
- window.drawLedgerTransactions(e('history'),reverse,window.ledgerNFT(asset.address).history);
- return;
-}
-if(page==='account'&&tab==='Transactions'){
- if(window.drawLedgerTransactions)window.drawLedgerTransactions(e('history'),reverse);
- return;
-}
-if(tab==='Portfolio'||tab==='NFTs'){
-const data=tab==='NFTs'?nfts:all;
-e('history').innerHTML=`<div class="toolbar">${data.length} holdings</div><table><thead><tr><th>Asset</th><th>Balance</th><th>Value</th></tr></thead><tbody>${data.map(a=>`<tr><td>${link(a.name,`vhAsset('${a.id}')`)}</td><td>${a.balance} ${a.symbol}</td><td class="green">${a.value===undefined?'—':cash(a.value)}</td></tr>`).join('')}</tbody></table>`;return;
-}
-if(tab==='Holders'||tab==='Metadata'){e('history').innerHTML=`<div style="padding:20px" class="data">${field('Name',asset.name)}${field('Address',asset.address)}${field('Owner',link(wallet,'vhAccount()'))}${field('Balance',asset.balance)}</div>`;return;}
-let records=page==='account'||asset.id==='card1'?1:0;
-e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowerCase()}</span><button class="control" onclick="vhSort()">↕ ${reverse?'Newest First':'Oldest First'}</button></div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${records?`<tr><td data-field="Signature" class="muted">amSLanUpgEL…</td><td data-field="Block">470313333</td><td data-field="Time">Nov 16, 2026</td><td data-field="Action" class="green">MINT</td><td data-field="From">—</td><td data-field="To">${link(short(wallet),'vhAccount()')}</td><td data-field="Amount">1</td><td data-field="Token">${link('VCard Oni Uno Coin Guy',"vhAsset('card1')")}</td></tr>`:'<tr><td colspan="8" class="muted">No demo transactions</td></tr>'}</tbody></table><div class="footer"><span>${records} records</span><span>Page 1 of 1</span></div>`;
-}
-function render(){
- e('demo-note').hidden=page==='awt';
- if(page==='awt'){
-  const {mint,icon,price,previous,change,rows}=window.ledgerAWT();
-  e('title').innerHTML='<h2>$AWT</h2><span class="small">'+mint+'</span>';
-  e('panels').className='panels asset';
-  e('panels').innerHTML=`<section class="panel"><h3>Token Overview</h3><div class="nft-overview"><div class="nftpreview"><img class="ledger-art" src="${icon}" alt="$AWT"></div><div class="data">${field('Price',price)}${field('Previous trade',previous)}${field('Change',change)}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${field('Name','Artworqq Token')}${field('Symbol','$AWT')}${field('Mint address',mint)}${field('Network','Solana')}</div></section>`;
-  e('tabs').replaceChildren();
-  e('history').innerHTML='<div class="toolbar">Latest $AWT trades</div><table><thead><tr><th>Signature</th><th>Time</th><th>Price</th></tr></thead><tbody>'+rows+'</tbody></table>';
-  return;
- }
- panels();tabs();history();
-}
-render();
-})();
-</script>
+
 <script>
 
 (()=>{
@@ -558,7 +453,7 @@ function renderMarket(failed=false){
  }).join('');
  E('tokens').innerHTML=displayCoins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
  if(failed)E('ticker').insertAdjacentHTML('beforeend','<span class="muted">Refresh unavailable</span>');
- window.refreshOpenAWT();
+ window.refreshOpenToken?.();
  if(activeToken!==null)window.vlDetail('token',activeToken,true);
 }
 async function refreshMarket(){
@@ -658,16 +553,7 @@ const searches=[];
 function bindSearch(inputId,resultsId,style){
  const input=document.getElementById(inputId),out=document.getElementById(resultsId);
  function close(){out.replaceChildren()}
- function select(a){
-  for(const bar of searches){bar.input.value='';bar.close()}
-  if(a.tokenIndex!==undefined){
-   showLedgerPage('home');
-   window.vlDetail('token',a.tokenIndex);
-   return;
-  }
-  showLedgerPage('ledger');
-  window.vhOpenNFT(a.mint);
- }
+ function select(a){openLedger(a)}
  function render(){
   close();
   if(!input.value.trim())return;
@@ -697,8 +583,7 @@ function bindSearch(inputId,resultsId,style){
 }
 bindSearch('vlh-search','vlh-results','searchresults');
 bindSearch('vh-global','vh-results','results');
-window.ledgerNFT=mint=>nftIndex.get(mint);
-window.ledgerNFTPreview=assetImage;
+
 function merge(items){
  for(const item of items){
   const s=item.signature;
@@ -766,15 +651,114 @@ async function loadHistory(){
  }catch{notice='Transaction history unavailable'}
  finally{loading=false;loaded=true;indexNFTs();for(const bar of searches)bar.refresh();paint();renderActivity()}
 }
-window.drawLedgerTransactions=(el,asc,entries=records)=>{
+const vh=id=>document.getElementById('vh-'+id);
+const tokenPages=new Map();
+let selected=null,ascending=false;
+const isCoin=()=>selected?.tokenIndex!==undefined;
+const field=(label,value)=>'<span class="label">'+label+'</span><span>'+escapeText(value)+'</span>';
+function overview(){
+ const a=selected;
+ vh('panels').hidden=!a;
+ vh('panels').style.display=a?'':'none';
+ vh('tabs').innerHTML='<button class="control on" aria-current="page">Transactions</button>';
+ if(!a){
+  vh('title').innerHTML='<h2>VHouse Transactions</h2>';
+  vh('panels').replaceChildren();
+  return;
+ }
+ const coin=isCoin()?displayCoin(coins[a.tokenIndex],a.tokenIndex):null;
+ vh('title').innerHTML='<h2>'+escapeText(a.name)+'</h2><span class="small">'+a.mint+'</span>';
+ vh('panels').className='panels asset';
+ const info=coin?field('Price',coin[1])+field('Previous trade',coin[2])+field('Change',coin[3]):
+  field('Name',a.name)+field('Type',a.kind)+field('Transactions',a.history.length);
+ const name=coin&&a.name==='$AWT'?'Artworqq Token':a.name;
+ vh('panels').innerHTML=`<section class="panel"><h3>${coin?'Token':'NFT'} Overview</h3><div class="nft-overview"><div class="nftpreview">${assetImage(a)}</div><div class="data">${info}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${coin?field('Name',name)+field('Symbol',a.name):''}${field('Mint address',a.mint)}${field('Network','Solana')}</div></section>`;
+}
+window.refreshOpenToken=()=>{if(isCoin())overview()};
+function openLedger(a){
+ showLedgerPage('ledger');
+ for(const bar of searches){bar.input.value='';bar.close()}
+ selected=a;pageNo=1;ascending=false;
+ if(isCoin()&&!tokenPages.has(a.mint))tokenPages.set(a.mint,{rows:[],more:true,busy:false,error:false});
+ overview();renderHistory();
+ if(isCoin())void fetchToken(a,true);
+}
+window.vhOpenAWT=()=>openLedger(findAssets(awtMint)[0]||null);
+window.refreshLedgerHistory=()=>{
+ if(isCoin())return;
+ if(selected){selected=nftIndex.get(selected.mint)||selected;overview()}
+ renderHistory();
+};
+async function fetchToken(a,newer){
+ const state=tokenPages.get(a.mint);
+ if(state.busy)return;
+ state.busy=true;state.error=false;
+ if(selected===a)renderHistory();
+ try{
+  await window.VHouseAuth.ready;
+  const newest=newer&&state.rows[0]?.[0];
+  const body={mint:a.mint};
+  if(newest)body.until=newest;
+  else if(state.rows.length)body.before=state.rows.at(-1)[0];
+  const fresh=[];
+  let more=false;
+  do{
+   const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-token-history',{body});
+   if(error||!Array.isArray(data?.rows))throw Error('history');
+   more=data.more;
+   for(const t of data.rows){
+    if(!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(t.signature))throw Error('signature');
+    fresh.push([t.signature,Number(t.time),escapeText(t.action),escapeText(a.name),Number(t.block),null,t.movements||[t]]);
+   }
+   const cursor=data.rows.at(-1)?.signature;
+   if(!more||!newest)break;
+   if(!cursor||cursor===body.before)throw Error('cursor');
+   body.before=cursor;
+  }while(selected?.mint===a.mint);
+  if(newest&&more)return;
+  const combined=newest?[...fresh,...state.rows]:[...state.rows,...fresh];
+  state.rows=[...new Map(combined.map(r=>[r[0],r])).values()];
+  if(!newest)state.more=more;
+ }catch{state.error=true}
+ finally{
+  state.busy=false;
+  if(selected?.mint===a.mint)renderHistory();
+ }
+}
+setInterval(()=>{
+ if(isCoin()&&pageNo===1&&!document.hidden&&!document.getElementById('ledger-explorer-page').hidden)void fetchToken(selected,true);
+},60000);
+const addressLink=address=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address||'')?
+ '<a class="link" href="https://solscan.io/account/'+address+'" target="_blank" rel="noopener noreferrer" title="'+address+'">'+shortSig(address)+'</a>':'—';
+function historyRow(r){
+ const moves=r[6]||[{}];
+ const values=key=>moves.map(m=>key==='amount'?escapeText(m.amount):addressLink(m[key])).join('<br>');
+ return `<tr><td data-field="Signature">${sigLink(r[0])}</td><td data-field="Block">${r[4]||'—'}</td><td data-field="Time">${r[1]?new Date(r[1]).toLocaleString():'—'}</td><td data-field="Action" class="green">${r[2]}</td><td data-field="From">${values('from')}</td><td data-field="To">${values('to')}</td><td data-field="Amount">${values('amount')}</td><td data-field="Token">${selected?escapeText(selected.name):r[3]}</td></tr>`;
+}
+function renderHistory(){
+ const state=isCoin()?tokenPages.get(selected.mint):null;
+ const entries=state?state.rows:selected?selected.history:records;
  const pages=Math.max(1,Math.ceil(entries.length/size));
  pageNo=Math.max(1,Math.min(pageNo,pages));
- const list=(asc?[...entries].reverse():entries).slice((pageNo-1)*size,pageNo*size);
- el.innerHTML=`<div class="toolbar"><span>Total ${entries.length} transactions${notice?' · '+notice:''}</span><button class="control" onclick="vhSort()">↕ ${asc?'Newest First':'Oldest First'}</button></div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(r=>`<tr><td data-field="Signature">${sigLink(r[0])}</td><td data-field="Block">${r[4]||'—'}</td><td data-field="Time">${r[1]?new Date(r[1]).toLocaleString():'—'}</td><td data-field="Action" class="green">${r[2]}</td><td data-field="From">—</td><td data-field="To">—</td><td data-field="Amount">—</td><td data-field="Token">${r[5]&&entries!==records?escapeText(r[5].name):r[3]}</td></tr>`).join('')||'<tr><td colspan="8">'+(notice||(loaded?'No transactions':'Loading…'))+'</td></tr>'}</tbody></table><div class="footer"><span>${entries.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo} of ${pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${pageNo===pages?'disabled':''}>›</button></span></div>`;
- if(entries===records&&!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
+ const list=(ascending?[...entries].reverse():entries).slice((pageNo-1)*size,pageNo*size);
+ const status=state?(state.error?'Token history unavailable':state.busy?'Loading…':''):notice;
+ const more=state?.more;
+ const sort=state?'Newest first':'<button class="control" onclick="vhSort()">↕ '+(ascending?'Newest First':'Oldest First')+'</button>';
+ vh('history').innerHTML=`<div class="toolbar"><span>${more?'Loaded':'Total'} ${entries.length} transactions${status?' · '+status:''}</span>${sort}</div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(historyRow).join('')||'<tr><td colspan="8">'+(status||(!state&&!loaded?'Loading…':'No transactions'))+'</td></tr>'}</tbody></table><div class="footer"><span>${entries.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo}${more?'':' of '+pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${state?.busy||pageNo===pages&&!more?'disabled':''}>›</button></span></div>`;
+ if(!selected&&!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
+}
+window.vhSort=()=>{ascending=!ascending;pageNo=1;renderHistory()};
+window.vhTurn=async delta=>{
+ const a=selected,n=pageNo+delta;
+ if(isCoin()&&delta>0){
+  const state=tokenPages.get(a.mint);
+  if(state.busy)return;
+  if(n*size>state.rows.length&&state.more)await fetchToken(a,false);
+  if(a!==selected||state.error&&(n-1)*size>=state.rows.length)return;
+ }
+ pageNo=n;renderHistory();
 };
-window.vhTurn=delta=>{pageNo+=delta;window.refreshLedgerHistory()};
-window.vhResetPage=()=>{pageNo=1};
+
 setInterval(loadHistory,60000);
 document.addEventListener('visibilitychange',loadHistory);
 void loadHistory();
@@ -795,11 +779,7 @@ let chartData=null,chartBusy=false,chartError=false;
 function renderActivity(){chart('activity')}
 const awtMint='ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump';
 const awtAsset=api?.assets.find(a=>a.mint===awtMint);
-window.ledgerAWT=()=>{
- const [,price='—',previous='—',change='—']=coins[api?.assets.indexOf(awtAsset)]||[];
- const rows=(trades.get(awtMint)||[]).map(t=>`<tr><td>${sigLink(t.hash)}</td><td>${new Date(t.time).toLocaleString()}</td><td>${tradePrice(t.price)}</td></tr>`).join('');
- return {mint:awtMint,icon:icons.AWT,price,previous,change,rows:rows||'<tr><td colspan="3">—</td></tr>'};
-};
+
 const awtPlot=E('awt'),awtValue=E('awt-price');
 const awtDate=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const awtUSD=p=>'$'+p.toFixed(Math.max(2,Math.min(14,5-Math.floor(Math.log10(p)))));
@@ -915,7 +895,7 @@ document.addEventListener('visibilitychange',updateCharts);
 void updateCharts();
 window.vlRange=(n,r)=>{ranges[n]=r;chart(n)};
 window.vlSort=()=>{reverse=!reverse;transactions()};
-window.vlShowAll=()=>{showLedgerPage('ledger');vhAccount(false);document.getElementById('vh-history').scrollIntoView({block:'start'})};
+window.vlShowAll=()=>{openLedger(null);document.getElementById('vh-history').scrollIntoView({block:'start'})};
 window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
 window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';
 let title,items;if(type==='token'){let c=displayCoin(coins[i],i);title=photo(c)+' '+(api.assets[i].symbol==='AWT'?'$AWT':c[0]);items=[['Mint address',api.assets[i].mint],['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
