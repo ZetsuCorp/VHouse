@@ -313,7 +313,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div id="vlhome">
 <div class="viewport"><div class="shell">
 <div class="main">
-<div class="hero"><h1 aria-label="The Artworqq Token Project — VHouse, NFTs, Portfolio, Analytics, Explorer"><span class="project-name">The Artworqq Token Project</span><span class="project-words" aria-hidden="true"><span style="--delay:0s">VHouse</span><span style="--delay:-12s">NFTs</span><span style="--delay:-9s">Portfolio</span><span style="--delay:-6s">Analytics</span><span style="--delay:-3s">Explorer</span></span></h1><div class="search"><input id="vlh-search" placeholder="Search by name or mint address" aria-label="Search VCards and NFTs by name or mint address"><button class="searchbtn" aria-label="Search">⌕</button><div id="vlh-results"></div></div></div>
+<div class="hero"><h1 aria-label="The Artworqq Token Project — VHouse, NFTs, Portfolio, Analytics, Explorer"><span class="project-name">The Artworqq Token Project</span><span class="project-words" aria-hidden="true"><span style="--delay:0s">VHouse</span><span style="--delay:-12s">NFTs</span><span style="--delay:-9s">Portfolio</span><span style="--delay:-6s">Analytics</span><span style="--delay:-3s">Explorer</span></span></h1><div class="search"><input id="vlh-search" placeholder="Search by name or mint address" aria-label="Search tokens, VCards and NFTs by name or mint address"><button class="searchbtn" aria-label="Search">⌕</button><div id="vlh-results"></div></div></div>
 <div class="ticker-strip" role="group" aria-labelledby="ecosystem-label">
 <div class="ticker-label" id="ecosystem-label">
 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="#a898ff" stroke="#f0eaff" stroke-width="1.4" stroke-linejoin="round">
@@ -351,7 +351,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div id="vh">
 <div class="viewport"><div class="shell">
 <div class="main">
-<div class="heading"><div id="vh-title"></div><div class="search"><input id="vh-global" placeholder="Search by name or mint address" aria-label="Search VCards and NFTs by name or mint address"><div id="vh-results"></div></div></div>
+<div class="heading"><div id="vh-title"></div><div class="search"><input id="vh-global" placeholder="Search by name or mint address" aria-label="Search tokens, VCards and NFTs by name or mint address"><div id="vh-results"></div></div></div>
 <div id="vh-panels" class="panels"></div>
 <div id="vh-tabs" class="tabs"></div>
 <div id="vh-history" class="history"></div>
@@ -512,6 +512,7 @@ async function readTrades(a){
  const {data}=await res.json();
  trades.set(a.mint,latestTrades(data,a.mint));
 }
+const displayCoin=(coin,i)=>api.assets[i].symbol==='SCRAPS'?['$VCS',coin[1],coin[2],coin[3],'https://coinvote.cc/user_data/cache/images/8d9abd81655386c92a8e3cb146a98cae.webp']:coin;
 let activeToken=null,refreshing=false,nextCheck=0;
 let records=[];
 let reverse=false,ranges={activity:'30D',timeline:'30D',awt:'30D'};
@@ -533,7 +534,7 @@ function renderMarket(failed=false){
  });
  const awt=coins.find(c=>c[0]==='AWT');
  if(awt)document.getElementById('ledger-awt-market').innerHTML=`<img src="${awt[4]}" alt="AWT" onerror="this.style.display='none'"><span class="awt-symbol">$AWT</span><span>${awt[1]}</span><span class="awt-change ${awt[3][0]==='-'?'negative':''}">${awt[3]}</span>`;
- const displayCoins=coins.map((coin,i)=>api.assets[i].symbol==='SCRAPS'?['$VCS',coin[1],coin[2],coin[3],'https://coinvote.cc/user_data/cache/images/8d9abd81655386c92a8e3cb146a98cae.webp']:coin);
+ const displayCoins=coins.map(displayCoin);
  E('ticker').innerHTML=displayCoins.map((c,i)=>{
   return `<button onclick="vlDetail('token',${i})">${photo(c)}<div><div class="tickername">${c[0]}</div><div class="tickerprice">${c[1]} <span class="${colorClass(c[3])}">${c[3]}</span></div></div></button>`;
  }).join('');
@@ -616,12 +617,23 @@ function assetImage(a){
  const src=a.image.replace(/^ipfs:\/\//,'https://gateway.pinata.cloud/ipfs/');
  return /^https:\/\//i.test(src)?`<img class="ledger-art" loading="lazy" referrerpolicy="no-referrer" alt="" src="${escapeText(src)}" onerror="this.hidden=true">`:'';
 }
-function findNFTs(value){
+function findAssets(value){
  const term=value.trim(),name=term.toLowerCase();
  if(!term)return [];
  if(nftIndex.has(term))return [nftIndex.get(term)];
- return [...nftIndex.values()].filter(a=>a.name.toLowerCase().includes(name))
-  .sort((a,b)=>Number(b.name.toLowerCase()===name)-Number(a.name.toLowerCase()===name));
+ const matches=[];
+ for(const [i,asset] of (api?.assets||[]).entries()){
+  if(asset.native)continue;
+  const coin=displayCoin(coins[i],i);
+  const label=asset.symbol==='AWT'?'$AWT':coin[0];
+  const aliases=[label,asset.name,asset.symbol];
+  if(asset.symbol==='AWT')aliases.push('The Artworqq Token Project');
+  const result={name:label,mint:asset.mint,image:coin[4]||'',tokenIndex:i};
+  if(term===asset.mint)return [result];
+  if(aliases.some(alias=>alias.toLowerCase().includes(name)))matches.push(result);
+ }
+ for(const a of nftIndex.values())if(a.name.toLowerCase().includes(name))matches.push(a);
+ return matches.sort((a,b)=>Number(b.name.toLowerCase()===name)-Number(a.name.toLowerCase()===name));
 }
 const searches=[];
 function bindSearch(inputId,resultsId,style){
@@ -629,6 +641,11 @@ function bindSearch(inputId,resultsId,style){
  function close(){out.replaceChildren()}
  function select(a){
   for(const bar of searches){bar.input.value='';bar.close()}
+  if(a.tokenIndex!==undefined){
+   showLedgerPage('home');
+   window.vlDetail('token',a.tokenIndex);
+   return;
+  }
   showLedgerPage('ledger');
   window.vhOpenNFT(a.mint);
  }
@@ -636,10 +653,10 @@ function bindSearch(inputId,resultsId,style){
   close();
   if(!input.value.trim())return;
   const box=document.createElement('div');box.className=style+' nft-matches';
-  const list=findNFTs(input.value);
+  const list=findAssets(input.value);
   if(!list.length){
    const msg=document.createElement('div');
-   msg.textContent=!loaded?'Loading transactions…':/VHouse|Transaction/.test(notice)?'Ledger history unavailable':'No matching VCards or NFTs';
+   msg.textContent=!loaded?'Loading transactions…':/VHouse|Transaction/.test(notice)?'Ledger history unavailable':'No matching tokens, VCards or NFTs';
    box.append(msg);
   }
   for(const a of list){
@@ -651,7 +668,7 @@ function bindSearch(inputId,resultsId,style){
   }
   out.append(box);
  }
- function first(){const a=findNFTs(input.value)[0];if(a)select(a);else render()}
+ function first(){const a=findAssets(input.value)[0];if(a)select(a);else render()}
  input.addEventListener('input',render);
  input.addEventListener('keydown',ev=>{if(ev.key==='Enter')first();if(ev.key==='Escape')close()});
  input.addEventListener('focus',render);
@@ -877,7 +894,7 @@ window.vlSort=()=>{reverse=!reverse;transactions()};
 window.vlShowAll=()=>{showLedgerPage('ledger');vhAccount(false);document.getElementById('vh-history').scrollIntoView({block:'start'})};
 window.vlClose=()=>{activeToken=null;E('detail').innerHTML=''};
 window.vlDetail=(type,i,refresh=false)=>{activeToken=type==='token'?i:null;if(!refresh)E('results').innerHTML='';
-let title,items;if(type==='token'){let c=coins[i];title=photo(c)+' '+c[0];items=[['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
+let title,items;if(type==='token'){let c=displayCoin(coins[i],i);title=photo(c)+' '+(api.assets[i].symbol==='AWT'?'$AWT':c[0]);items=[['Mint address',api.assets[i].mint],['Price',c[1]],['Previous price',c[2]],['Trade change',c[3]]];(trades.get(api.assets[i].mint)||[]).forEach((t,n)=>items.push([n?'Previous trade':'Latest trade',`<a class="link" href="https://solscan.io/tx/${t.hash}" target="_blank" rel="noopener noreferrer">${new Date(t.time).toISOString()} ↗</a>`]))}E('detail').innerHTML=`<div class="panel detail"><div class="sectionhead" style="padding:0 0 15px"><h3 class="coin">${title}</h3><button class="range" onclick="vlClose()">Close</button></div><div class="detaildata">${items.map(x=>`<span class="muted">${x[0]}</span><span>${x[1]}</span>`).join('')}</div></div>`;if(!refresh)E('detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
 transactions();['activity','timeline'].forEach(chart);
 })();
 
