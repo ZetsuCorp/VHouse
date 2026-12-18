@@ -168,10 +168,110 @@ html,body{margin:0;min-height:100%;background:#100918}
 
 #ledger-footer{border-top:1px solid #f4ca7533;padding:16px 20px 20px;text-align:center;color:#baabca;font:400 12px/1.6 var(--ledger-font);text-wrap:balance}
 #ledger-footer div:first-child{color:#f4ca75;margin-bottom:6px}
+
+#ledger-menu,.mobile-sig{display:none}
+@media(max-width:960px){
+ #ledger-header{padding:3px 12px;flex-wrap:nowrap}
+ #ledger-header .logo{font-size:16px}
+ #ledger-header #ledger-menu{display:block;font-size:20px;line-height:1;padding:7px 9px;color:#ffdb82}
+ #ledger-header nav{display:none;position:absolute;top:100%;right:8px;width:min(260px,95vw);max-height:75vh;overflow:auto;background:#211331;border:1px solid #674780;border-radius:4px;padding:4px;box-shadow:0 8px 16px #0006}
+ #ledger-menu[aria-expanded=true]+nav{display:grid;gap:0}
+ #ledger-header nav>a,#ledger-header nav button,#ledger-header summary{text-align:left;padding:10px;font-size:13px}
+ #ledger-header .services-links{position:static;min-width:0;max-height:none;box-shadow:none}
+ #ledger-awt-market{margin-left:12px;padding:4px 0;font-size:10px;gap:5px}
+ #ledger-footer{font-size:10px;padding:10px}
+ #vlhome .shell,#vh .shell{min-width:0;width:100%}
+ #vlhome .viewport,#vh .viewport{overflow:visible;min-height:0}
+ #vlhome .main{padding:0 12px 12px}
+ #vlhome .hero{padding:6px 0 9px}
+ #vlhome .hero h1{font-size:clamp(11px,3.4vw,14px);margin-bottom:6px;gap:4px}
+ #vlhome .project-name,#vlhome .project-words{padding:2px 5px}
+ #vlhome .search,#vh .search{width:100%}
+ #vlhome .search input,#vh input{min-width:0;font-size:16px;padding:5px 7px}
+ #vlhome input::placeholder,#vh input::placeholder{font-size:12px}
+ #vlhome .searchresults button,#vh .results button,#vh-title,#vh .holding,#vlhome .detail{overflow-wrap:anywhere}
+ #vlhome .ticker-strip{margin-bottom:8px}
+ #vlhome .ticker-label{padding:4px 6px;gap:4px;font-size:11px}
+ #vlhome .ticker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+ #vlhome .ticker button{padding:4px;gap:4px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ #vlhome .ticker button>div{display:grid;gap:1px;min-width:0}
+ #vlhome .tickername,#vlhome .tickerprice{font-size:11px}
+ #vlhome .tickerprice span{white-space:nowrap}
+ #vlhome .ticker-label svg,#vlhome .ticker .tokenimg,#vlhome .coin .tokenimg{width:17px;height:17px}
+ #vlhome .stats{gap:7px;margin-bottom:8px}
+ #vlhome .stats .panel{display:flex;flex-direction:column;padding:8px}
+ #vlhome .number{font-size:18px;font-weight:500;margin:4px 0 6px}
+ #vlhome .statinner{padding:3px 5px;margin:auto -2px -2px}
+ #vlhome .statline{gap:2px;margin:2px 0;flex-wrap:wrap}
+ #vlhome .statline strong{margin-left:auto}
+ #vlhome .columns,#vlhome .leftcol{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px;margin-bottom:8px}
+ #vlhome .leftcol{margin:0}
+ #vlhome .sectionhead{padding:8px;gap:5px;flex-wrap:wrap}
+ #vlhome .scroll{overflow:visible}
+ #vlhome table,#vh table{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+ #vlhome td,#vlhome th,#vh td,#vh th{padding:9px 5px}
+ #vlhome .link,#vh .link{max-width:100%;overflow-wrap:anywhere}
+ #vlhome .tag{display:inline-block;max-width:100%;padding:3px}
+ #vlhome .chart,#vlhome .chart.large{height:155px;gap:2px;margin:4px 8px 9px;padding-inline:0;touch-action:pan-y pinch-zoom}
+ #vlhome .axis{padding:0 8px 10px}
+ #vlhome .legend{gap:6px 9px;padding:0 8px 10px}
+ #vlhome .range{min-height:30px;min-width:30px;padding:4px}
+ #vlhome .chartcontrol{margin-left:auto}
+ #vlhome #vlh-timeline-legend{order:3;width:100%;justify-content:start}
+ #vlhome .detail{padding:10px}
+ #vlhome .detaildata{grid-template-columns:80px minmax(0,1fr)}
+ #vh .main{padding:10px}
+ #vh .heading{gap:8px;margin-bottom:10px;align-items:center}
+ #vh h2{font-size:16px}
+ #vh .panels,#vh .panels.asset{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+ #vh .panel{padding:10px;min-height:0;min-width:0}
+ #vh h3{font-size:12px;margin-bottom:10px}
+ #vh .data{flex:1;min-width:0;grid-template-columns:83px minmax(0,1fr);font-size:11px;gap:9px 5px}
+ #vh .dropdown{position:relative;top:auto;min-width:0;margin-top:6px}
+ #vh .nftpreview{width:65px;align-self:start}
+ #vh .tabs,#vh .toolbar,#vh .footer{flex-wrap:wrap;gap:5px;align-items:center}
+ #vh .toolbar,#vh .footer{padding:7px;font-size:11px}
+ #vh .footer button{min-width:32px;min-height:32px;font-size:17px}
+}
+@media(max-width:720px){
+ #vlhome .main{padding:0 8px 10px}
+ #vlhome .stats,#vlhome .ticker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #vlhome .ticker-strip{display:block}
+ #vlhome .ticker button{justify-content:start;padding:4px 6px}
+ #vlhome .ticker button:nth-child(even){border-right:0}
+ #vlhome .ticker button:nth-child(n+3){border-top:1px solid #503368}
+ #vlhome .ticker button>div{grid-template-columns:1fr auto;flex:1;position:relative}
+ #vlhome .tickerprice{grid-column:1/-1}
+ #vlhome .tickerprice span{position:absolute;top:0;right:0}
+ #vh .heading{flex-direction:column;align-items:stretch}
+ #vh .panels,#vh .panels.asset{grid-template-columns:minmax(0,1fr)}
+ #vh table.transaction-list thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #vh table.transaction-list,#vh table.transaction-list tbody{display:block}
+ #vh table.transaction-list tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;border-top:1px solid #674780}
+ #vh table.transaction-list td{border:0;padding:4px}
+ #vh td[data-field]::before{display:block;content:attr(data-field);color:#ffda85;font-size:10px;margin-bottom:2px}
+ #vh td[colspan]{grid-column:1/-1}
+ #vlhome #vlh-awt{padding-right:78px}
+ #vlhome #vlh-awt-axis{padding-right:86px}
+ #vlhome .awt-scale{font-size:9px}
+ #vlhome #vlh-awt-price{display:block;margin:3px 0 0;font-size:10px}
+}
+@media(max-width:520px){
+ .mobile-sig{display:inline}
+ .wide-sig{display:none}
+ #vlhome th,#vlhome td{padding:8px 4px;font-size:10px}
+ #vlhome .coin{gap:3px}
+ #vlhome #vlh-tokens-panel table{table-layout:fixed}
+ #vlhome #vlh-tokens-panel th:first-child{width:21%}
+ #vlhome #vlh-tokens-panel th:last-child{width:19%}
+ #vlhome .chart,#vlhome .chart.large{height:132px}
+ #vlhome .stathead{font-size:11px}
+ #vlhome .statline{font-size:10px}
+}
 </style>
 </head>
 <body>
-<header id="ledger-header"><div class="logo">Zetsu VHouse Ledger</div><nav aria-label="VHouse navigation">
+<header id="ledger-header"><div class="logo">Zetsu VHouse Ledger</div><button type="button" id="ledger-menu" aria-label="Navigation" aria-controls="ledger-nav" aria-expanded="false">☰</button><nav id="ledger-nav" aria-label="VHouse navigation">
 <button id="ledger-nav-home" type="button" onclick="showLedgerPage('home')" aria-current="page">Home</button>
 <details class="services-menu">
 <summary>Services</summary>
@@ -336,13 +436,28 @@ e('history').innerHTML=`<div class="toolbar">${data.length} holdings</div><table
 }
 if(tab==='Holders'||tab==='Metadata'){e('history').innerHTML=`<div style="padding:20px" class="data">${field('Name',asset.name)}${field('Address',asset.address)}${field('Owner',link(wallet,'vhAccount()'))}${field('Balance',asset.balance)}</div>`;return;}
 let records=page==='account'||asset.id==='card1'?1:0;
-e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowerCase()}</span><button class="control" onclick="vhSort()">↕ ${reverse?'Newest First':'Oldest First'}</button></div><table><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${records?`<tr><td class="muted">amSLanUpgEL…</td><td>470313333</td><td>Nov 16, 2026</td><td class="green">MINT</td><td>—</td><td>${link(short(wallet),'vhAccount()')}</td><td>1</td><td>${link('VCard Oni Uno Coin Guy',"vhAsset('card1')")}</td></tr>`:'<tr><td colspan="8" class="muted">No demo transactions</td></tr>'}</tbody></table><div class="footer"><span>${records} records</span><span>Page 1 of 1</span></div>`;
+e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowerCase()}</span><button class="control" onclick="vhSort()">↕ ${reverse?'Newest First':'Oldest First'}</button></div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${records?`<tr><td data-field="Signature" class="muted">amSLanUpgEL…</td><td data-field="Block">470313333</td><td data-field="Time">Nov 16, 2026</td><td data-field="Action" class="green">MINT</td><td data-field="From">—</td><td data-field="To">${link(short(wallet),'vhAccount()')}</td><td data-field="Amount">1</td><td data-field="Token">${link('VCard Oni Uno Coin Guy',"vhAsset('card1')")}</td></tr>`:'<tr><td colspan="8" class="muted">No demo transactions</td></tr>'}</tbody></table><div class="footer"><span>${records} records</span><span>Page 1 of 1</span></div>`;
 }
 function render(){panels();tabs();history()}
 render();
 })();
 </script>
 <script>
+
+(()=>{
+ const menu=document.getElementById('ledger-menu'), nav=document.getElementById('ledger-nav');
+ function toggle(open){
+  menu.setAttribute('aria-expanded',String(open));
+  if(!open)nav.querySelector('details').open=false;
+ }
+ menu.addEventListener('click',()=>toggle(menu.getAttribute('aria-expanded')!=='true'));
+ document.addEventListener('click',e=>{
+  if(menu.getAttribute('aria-expanded')==='true'&&!menu.contains(e.target)&&(!nav.contains(e.target)||e.target.closest('button,a')))toggle(false);
+ });
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){toggle(false);menu.focus()}
+ });
+})();
 function showLedgerPage(page){
  const home=page!=='ledger';
  document.getElementById('ledger-home-page').hidden=!home;
@@ -465,7 +580,7 @@ let loading=false,loaded=false,notice='',pageNo=1;
 const size=10;
 const escapeText=s=>String(s??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const shortSig=s=>s.slice(0,6)+'…'+s.slice(-5);
-const sigLink=s=>`<a class="link" href="https://solscan.io/tx/${s}" title="${s}" target="_blank" rel="noopener noreferrer">${shortSig(s)}</a>`;
+const sigLink=s=>`<a class="link" href="https://solscan.io/tx/${s}" title="${s}" target="_blank" rel="noopener noreferrer"><span class="wide-sig">${shortSig(s)}</span><span class="mobile-sig">${s.slice(0,4)}…${s.slice(-3)}</span></a>`;
 function age(t){
  if(!t)return '—';
  const seconds=Math.max(0,Math.floor((Date.now()-t)/1000));
@@ -542,7 +657,7 @@ window.drawLedgerTransactions=(el,asc)=>{
  const pages=Math.max(1,Math.ceil(records.length/size));
  pageNo=Math.max(1,Math.min(pageNo,pages));
  const list=ordered(asc).slice((pageNo-1)*size,pageNo*size);
- el.innerHTML=`<div class="toolbar"><span>Total ${records.length} transactions${notice?' · '+notice:''}</span><button class="control" onclick="vhSort()">↕ ${asc?'Newest First':'Oldest First'}</button></div><table><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(r=>`<tr><td>${sigLink(r[0])}</td><td>${r[4]||'—'}</td><td>${r[1]?new Date(r[1]).toLocaleString():'—'}</td><td class="green">${r[2]}</td><td>—</td><td>—</td><td>—</td><td>${r[3]}</td></tr>`).join('')||'<tr><td colspan="8">'+(notice||(loaded?'No transactions':'Loading…'))+'</td></tr>'}</tbody></table><div class="footer"><span>${records.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo} of ${pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${pageNo===pages?'disabled':''}>›</button></span></div>`;
+ el.innerHTML=`<div class="toolbar"><span>Total ${records.length} transactions${notice?' · '+notice:''}</span><button class="control" onclick="vhSort()">↕ ${asc?'Newest First':'Oldest First'}</button></div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(r=>`<tr><td data-field="Signature">${sigLink(r[0])}</td><td data-field="Block">${r[4]||'—'}</td><td data-field="Time">${r[1]?new Date(r[1]).toLocaleString():'—'}</td><td data-field="Action" class="green">${r[2]}</td><td data-field="From">—</td><td data-field="To">—</td><td data-field="Amount">—</td><td data-field="Token">${r[3]}</td></tr>`).join('')||'<tr><td colspan="8">'+(notice||(loaded?'No transactions':'Loading…'))+'</td></tr>'}</tbody></table><div class="footer"><span>${records.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo} of ${pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${pageNo===pages?'disabled':''}>›</button></span></div>`;
  if(!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
 };
 window.vhTurn=delta=>{pageNo+=delta;window.refreshLedgerHistory()};
