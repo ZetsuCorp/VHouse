@@ -301,7 +301,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <a href="./VCardCreator.html">NFT Metadata Updating</a>
 </div>
 </details>
-<button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhAccount()">Ledger</button>
+<button id="ledger-nav-ledger" type="button" onclick="showLedgerPage('ledger');vhOpenAWT()">Ledger</button>
 <a href="https://zetsucorp.github.io/VHouse/">VHouse</a>
 <a href="./VMarketDex.html">DEX</a>
 <a href="./Vshop.html?atm=1">ATM</a>
@@ -355,7 +355,7 @@ html,body{margin:0;min-height:100%;background:#100918}
 <div id="vh-panels" class="panels"></div>
 <div id="vh-tabs" class="tabs"></div>
 <div id="vh-history" class="history"></div>
-<div style="text-align:right;color:#a996c0;font-size:10px;padding-top:14px">Demo holdings and transactions</div>
+<div id="vh-demo-note" style="text-align:right;color:#a996c0;font-size:10px;padding-top:14px">Demo holdings and transactions</div>
 </div></div></div>
 </div>
 </section>
@@ -399,6 +399,12 @@ window.vhHoldings=()=>{drop=false;tab='Portfolio';render()};
 window.vhTab=t=>{tab=t;drop=false;render()};
 window.vhSort=()=>{reverse=!reverse;window.vhResetPage();history()};
 window.refreshLedgerHistory=()=>{if(page==='lookup'){panels();history()}else if(page==='account'&&tab==='Transactions')history()};
+window.vhOpenAWT=()=>{
+ page='awt';asset=null;drop=false;reverse=false;tab='Trades';
+ e('global').value='';e('results').replaceChildren();
+ render();
+};
+window.refreshOpenAWT=()=>{if(page==='awt')render()};
 window.vhOpenNFT=mint=>{
  if(!window.ledgerNFT(mint))return;
  window.vhResetPage();reverse=false;page='lookup';asset={address:mint};tab='Transactions';drop=false;render();
@@ -452,7 +458,19 @@ if(tab==='Holders'||tab==='Metadata'){e('history').innerHTML=`<div style="paddin
 let records=page==='account'||asset.id==='card1'?1:0;
 e('history').innerHTML=`<div class="toolbar"><span>Total ${records} ${tab.toLowerCase()}</span><button class="control" onclick="vhSort()">↕ ${reverse?'Newest First':'Oldest First'}</button></div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${records?`<tr><td data-field="Signature" class="muted">amSLanUpgEL…</td><td data-field="Block">470313333</td><td data-field="Time">Nov 16, 2026</td><td data-field="Action" class="green">MINT</td><td data-field="From">—</td><td data-field="To">${link(short(wallet),'vhAccount()')}</td><td data-field="Amount">1</td><td data-field="Token">${link('VCard Oni Uno Coin Guy',"vhAsset('card1')")}</td></tr>`:'<tr><td colspan="8" class="muted">No demo transactions</td></tr>'}</tbody></table><div class="footer"><span>${records} records</span><span>Page 1 of 1</span></div>`;
 }
-function render(){panels();tabs();history()}
+function render(){
+ e('demo-note').hidden=page==='awt';
+ if(page==='awt'){
+  const {mint,icon,price,previous,change,rows}=window.ledgerAWT();
+  e('title').innerHTML='<h2>$AWT</h2><span class="small">'+mint+'</span>';
+  e('panels').className='panels asset';
+  e('panels').innerHTML=`<section class="panel"><h3>Token Overview</h3><div class="nft-overview"><div class="nftpreview"><img class="ledger-art" src="${icon}" alt="$AWT"></div><div class="data">${field('Price',price)}${field('Previous trade',previous)}${field('Change',change)}</div></div></section><section class="panel"><h3>Profile Summary</h3><div class="data">${field('Name','Artworqq Token')}${field('Symbol','$AWT')}${field('Mint address',mint)}${field('Network','Solana')}</div></section>`;
+  e('tabs').replaceChildren();
+  e('history').innerHTML='<div class="toolbar">Latest $AWT trades</div><table><thead><tr><th>Signature</th><th>Time</th><th>Price</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  return;
+ }
+ panels();tabs();history();
+}
 render();
 })();
 </script>
@@ -540,6 +558,7 @@ function renderMarket(failed=false){
  }).join('');
  E('tokens').innerHTML=displayCoins.map((c,i)=>`<tr><td><button class="link coin" onclick="vlDetail('token',${i})">${photo(c)}${c[0]}</button></td><td class="green">${c[1]}</td><td class="green">${c[2]}</td><td class="${colorClass(c[3])}">${c[3]}</td></tr>`).join('');
  if(failed)E('ticker').insertAdjacentHTML('beforeend','<span class="muted">Refresh unavailable</span>');
+ window.refreshOpenAWT();
  if(activeToken!==null)window.vlDetail('token',activeToken,true);
 }
 async function refreshMarket(){
@@ -776,6 +795,11 @@ let chartData=null,chartBusy=false,chartError=false;
 function renderActivity(){chart('activity')}
 const awtMint='ETvGFek4eDeHP7iC7yceGpduTRypHpsUT6tybwMXpump';
 const awtAsset=api?.assets.find(a=>a.mint===awtMint);
+window.ledgerAWT=()=>{
+ const [,price='—',previous='—',change='—']=coins[api?.assets.indexOf(awtAsset)]||[];
+ const rows=(trades.get(awtMint)||[]).map(t=>`<tr><td>${sigLink(t.hash)}</td><td>${new Date(t.time).toLocaleString()}</td><td>${tradePrice(t.price)}</td></tr>`).join('');
+ return {mint:awtMint,icon:icons.AWT,price,previous,change,rows:rows||'<tr><td colspan="3">—</td></tr>'};
+};
 const awtPlot=E('awt'),awtValue=E('awt-price');
 const awtDate=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const awtUSD=p=>'$'+p.toFixed(Math.max(2,Math.min(14,5-Math.floor(Math.log10(p)))));
