@@ -504,7 +504,7 @@ void updateServiceTotals();
 setInterval(updateServiceTotals,60000);
 document.addEventListener('visibilitychange',updateServiceTotals);
 const rows=new Map(),detailsSeen=new Set(),vboySignatures=new Set();
-let vboyCursor=0;
+let vboyCursor=0,houseLoaded=false;
 let loading=false,loaded=false,notice='',pageNo=1;
 const size=10;
 const escapeText=s=>String(s??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
@@ -597,7 +597,7 @@ function merge(items){
   const t=Date.parse(item.occurred_at)||0;
   const nft=['VCard','Egg'].includes(item.asset_type)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(item.mint_address||'')
    ?{mint:item.mint_address,name:item.asset_name||item.asset_type,kind:item.asset_type,image:item.image_uri||''}:null;
-  rows.set(s,[s,t,escapeText(item.action),escapeText(item.asset),Number(item.block)||0,nft]);
+  rows.set(s,[s,t,escapeText(item.action),escapeText(item.asset),Number(item.block)||old?.[4]||0,nft,old?.[6]]);
  }
  records=[...rows.values()].sort((a,b)=>b[1]-a[1]||b[4]-a[4]||b[0].localeCompare(a[0]));
 }
@@ -610,11 +610,13 @@ async function labelVBoy(list){
  const details=list.filter(r=>r[3]==='VBoy'&&r[2]==='Transaction'&&!detailsSeen.has(r[0])).map(r=>r[0]);
  if(!details.length)return;
  details.forEach(s=>detailsSeen.add(s));
+ let actions;
  try{
-  const {actions}=await walletPage({details});
+  ({actions}=await walletPage({details}));
   for(const s of details)if(actions?.[s]&&rows.get(s)?.[3]==='VBoy')rows.get(s)[2]=escapeText(actions[s]);
   transactions();window.refreshLedgerHistory();
- }catch{ /* Preserve signature links if details are unavailable. */ }
+ }catch{ /* Retry on the next refresh. */ }
+ finally{for(const s of details)if(!actions?.[s])detailsSeen.delete(s)}
 }
 function transactions(){
  const list=ordered(reverse).slice(0,6);
@@ -631,9 +633,9 @@ async function loadHistory(){
    for(let offset=0;;offset+=50){
     const {data,error}=await window.VHouseAuth.getClient().rpc('vhouse_ledger_page',{p_offset:offset});
     if(error||!Array.isArray(data))throw Error();
-    const seen=data.length&&rows.has(data[data.length-1].signature);
+    const seen=houseLoaded&&data.length&&data.every(item=>rows.has(item.signature)&&rows.get(item.signature)[3]!=='VBoy');
     merge(data);
-    if(data.length<50||seen)break;
+    if(data.length<50||seen){houseLoaded=true;break}
    }
   })(),(async()=>{
    let more=false;
@@ -694,8 +696,6 @@ function scheduleRepair(a,state,list){
  clearTimeout(repairTimer);
  const missing=list.filter(r=>r[6]?.[0]?.incomplete);
  if(!missing.length||state.repairing||state.busy)return;
- const start=state.rows.indexOf(list[0]);
- const before=start>0?state.rows[start-1][0]:undefined;
  const only=missing.map(r=>r[0]);
  repairTimer=setTimeout(async()=>{
   if(selected!==a||document.hidden||document.getElementById('ledger-explorer-page').hidden)return;
@@ -703,7 +703,7 @@ function scheduleRepair(a,state,list){
   state.repairing=true;
   let fixed=0;
   try{
-   const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-token-history',{body:{mint:a.mint,before,only}});
+   const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-token-history',{body:{mint:a.mint,only}});
    if(error)throw error;
    for(const t of data.rows){
     const row=missing.find(r=>r[0]===t.signature);
@@ -762,6 +762,28 @@ setInterval(()=>{
 },60000);
 const addressLink=address=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address||'')?
  '<a class="link" href="https://solscan.io/account/'+address+'" target="_blank" rel="noopener noreferrer" title="'+address+'">'+shortSig(address)+'</a>':'—';
+const fetchingDetails=new Set();
+async function loadLedgerDetails(list){
+ if(document.hidden||document.getElementById('ledger-explorer-page').hidden)return;
+ const details=list.filter(r=>!r[6]&&!fetchingDetails.has(r[0])).map(r=>r[0]);
+ if(!details.length)return;
+ details.forEach(s=>fetchingDetails.add(s));
+ let changed=false;
+ try{
+  const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-token-history',{body:{details}});
+  if(error||!Array.isArray(data?.rows))return;
+  for(const t of data.rows){
+   const r=rows.get(t.signature);
+   if(!r||!details.includes(t.signature)||t.incomplete||!Array.isArray(t.movements))continue;
+   if(t.block)r[4]=Number(t.block);
+   if(t.time&&!r[1])r[1]=Number(t.time);
+   r[6]=t.movements.map(m=>({...m,amount:m.amount+' '+(m.unit===r[5]?.mint?r[5].kind:m.unit)}));
+   changed=true;
+  }
+  if(changed&&!isCoin())renderHistory();
+ }catch{ /* The next history refresh requests unresolved signatures again. */ }
+ finally{details.forEach(s=>fetchingDetails.delete(s))}
+}
 function historyRow(r){
  const moves=r[6]||[{}];
  const values=key=>moves.map(m=>key==='amount'?escapeText(m.amount):addressLink(m[key])).join('<br>');
@@ -778,6 +800,7 @@ function renderHistory(){
  const sort=state?'Newest first':'<button class="control" onclick="vhSort()">↕ '+(ascending?'Newest First':'Oldest First')+'</button>';
  vh('history').innerHTML=`<div class="toolbar"><span>${more?'Loaded':'Total'} ${entries.length} transactions${status?' · '+status:''}</span>${sort}</div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(historyRow).join('')||'<tr><td colspan="8">'+(status||(!state&&!loaded?'Loading…':'No transactions'))+'</td></tr>'}</tbody></table><div class="footer"><span>${entries.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo}${more?'':' of '+pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${state?.busy||pageNo===pages&&!more?'disabled':''}>›</button></span></div>`;
  if(state)scheduleRepair(selected,state,list);
+ else void loadLedgerDetails(list);
  if(!selected&&!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
 }
 window.vhSort=()=>{ascending=!ascending;pageNo=1;renderHistory()};
