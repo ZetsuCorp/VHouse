@@ -689,6 +689,38 @@ window.refreshLedgerHistory=()=>{
  if(selected){selected=nftIndex.get(selected.mint)||selected;overview()}
  renderHistory();
 };
+let repairTimer;
+function scheduleRepair(a,state,list){
+ clearTimeout(repairTimer);
+ const missing=list.filter(r=>r[6]?.[0]?.incomplete);
+ if(!missing.length||state.repairing||state.busy)return;
+ const start=state.rows.indexOf(list[0]);
+ const before=start>0?state.rows[start-1][0]:undefined;
+ const only=missing.map(r=>r[0]);
+ repairTimer=setTimeout(async()=>{
+  if(selected!==a||document.hidden||document.getElementById('ledger-explorer-page').hidden)return;
+  if(state.busy)return;
+  state.repairing=true;
+  let fixed=0;
+  try{
+   const {data,error}=await window.VHouseAuth.getClient().functions.invoke('vhouse-ledger-token-history',{body:{mint:a.mint,before,only}});
+   if(error)throw error;
+   for(const t of data.rows){
+    const row=missing.find(r=>r[0]===t.signature);
+    if(!row||t.incomplete||t.action==='Details unavailable')continue;
+    row[2]=escapeText(t.action);
+    row[6]=t.movements||[t];
+    fixed++;
+   }
+  }catch{ /* Keep the signature accessible during RPC throttling. */ }
+  finally{
+   state.repairing=false;
+   state.delay=fixed?10000:Math.min(120000,(state.delay||10000)*2);
+   if(selected?.mint===a.mint)renderHistory();
+  }
+ },state.delay||10000);
+}
+document.addEventListener('visibilitychange',()=>{if(isCoin()&&!document.hidden)renderHistory()});
 async function fetchToken(a,newer){
  const state=tokenPages.get(a.mint);
  if(state.busy)return;
@@ -745,6 +777,7 @@ function renderHistory(){
  const more=state?.more;
  const sort=state?'Newest first':'<button class="control" onclick="vhSort()">↕ '+(ascending?'Newest First':'Oldest First')+'</button>';
  vh('history').innerHTML=`<div class="toolbar"><span>${more?'Loaded':'Total'} ${entries.length} transactions${status?' · '+status:''}</span>${sort}</div><table class="transaction-list"><thead><tr><th>Signature</th><th>Block</th><th>Time</th><th>Action</th><th>From</th><th>To</th><th>Amount</th><th>Token</th></tr></thead><tbody>${list.map(historyRow).join('')||'<tr><td colspan="8">'+(status||(!state&&!loaded?'Loading…':'No transactions'))+'</td></tr>'}</tbody></table><div class="footer"><span>${entries.length} records</span><span><button class="link" aria-label="Previous page" onclick="vhTurn(-1)" ${pageNo===1?'disabled':''}>‹</button> Page ${pageNo}${more?'':' of '+pages} <button class="link" aria-label="Next page" onclick="vhTurn(1)" ${state?.busy||pageNo===pages&&!more?'disabled':''}>›</button></span></div>`;
+ if(state)scheduleRepair(selected,state,list);
  if(!selected&&!document.getElementById('ledger-explorer-page').hidden)void labelVBoy(list);
 }
 window.vhSort=()=>{ascending=!ascending;pageNo=1;renderHistory()};
