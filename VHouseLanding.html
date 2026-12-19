@@ -7,10 +7,6 @@
 .showcase.second .heroTrack{transform:translateX(-100%)}
 @media(min-width:761px){.aboutPanel{position:relative}.aboutPanel:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a0710 0%,#0a0710cc 29%,transparent 52%)}}
 .aboutPanel img{display:block;width:100%;height:100%;object-fit:cover}
-.slideControls{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;border-radius:24px;background:#100b18dc;border:1px solid #ffda8540}
-.slideControls button{width:42px;height:36px;display:grid;place-items:center;color:#ffda85;font-size:14px}
-.slideControls button[aria-pressed]:before{content:"";width:10px;height:10px;border:1px solid;border-radius:50%}
-.slideControls button[aria-pressed=true]:before{background:#ffda85}
 @media(prefers-reduced-motion:reduce){.heroTrack{transition:none}}
 </style>
 <header id=top><a class=brand href=#top>VHouse<span>&amp;</span>VHouse Ledger</a><nav><a href=#house>VHouse</a><a href=#ledger>VHouse Ledger</a><a href=#start>Getting started</a><a href="AirDropInn-Cards.html">AirDrop Inn</a></nav><a href="#house" class=btn>Explore services ↓</a><button id=menu aria-expanded=false aria-label="Navigation">☰</button></header>
@@ -20,20 +16,17 @@
 <p>Create a playable NFT for $1 in VHouse. Customize your VCard, take it on adventures and earn rewards. Follow its activity on Solana with VHouse Ledger.</p>
 <div class=links><a class=btn href="https://zetsucorp.github.io/VHouse/" target=_blank rel=noopener>Enter VHouse ↗</a><a class="btn outline" href="https://zetsucorp.github.io/VHouse/VHouseLedger.html" target=_blank rel=noopener>Explore Ledger ↗</a></div></div></div>
 
-<div class="slideControls">
-<button aria-label="VHouse and Ledger" aria-pressed="true"></button>
-<button aria-label="About VHouse" aria-pressed="false"></button>
-<button aria-label="Pause slideshow">Ⅱ</button>
-</div></div>
+</div>
 <script>
 (()=>{
  const box=document.querySelector('.showcase'), about=box.querySelector('.aboutPanel img');
- const [first,second,toggle]=box.querySelectorAll('button');
- let index=0, timer, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+ let index=0, timer;
+ const playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
  function schedule(){
    clearTimeout(timer);
-   toggle.textContent=playing?'Ⅱ':'▶';
-   toggle.setAttribute('aria-label',playing?'Pause slideshow':'Play slideshow');
+
+
    if(playing && !document.hidden && about.naturalWidth)
      timer=setTimeout(()=>show(1-index),9000);
  }
@@ -41,12 +34,12 @@
    if(i && !about.naturalWidth)return;
    index=i;
    box.classList.toggle('second',!!i);
-   [first,second].forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)));
+
    schedule();
  }
- first.onclick=()=>show(0);
- second.onclick=()=>show(1);
- toggle.onclick=()=>{playing=!playing;schedule()};
+
+
+
  document.addEventListener('visibilitychange',schedule);
  about.addEventListener('load',schedule);
  schedule();
