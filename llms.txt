@@ -1,0 +1,16 @@
+# VHouse
+
+> VHouse is a gamified NFT service platform on Solana from The Zetsumetsu Corporation. A VCard is a playable NFT that can be customized and upgraded while keeping its mint address.
+
+## Public pages
+
+- [VHouse – Gamified NFT Service Platform on Solana](https://zetsucorp.github.io/VHouse/VHouseLanding.html): Create a playable NFT for $1. Customize and upgrade your VCard, earn rewards on Journeys and Raids, and track its Solana history in VHouse Ledger.
+- [VHouse Ledger – Solana NFT and Transaction Explorer](https://zetsucorp.github.io/VHouse/VHouseLedger.html): Search VCards by name or mint address, follow NFT activity and explore VHouse and VBoy transactions on Solana.
+- [AirDrop Inn – DeFi Airdrops and Guides | VHouse](https://zetsucorp.github.io/VHouse/AirDropInn-Cards.html): Browse DeFi airdrops, review participation steps and dates, and follow source links to each project's guide.
+- [VCard Creation Guide – Mint, Load and Customize | VHouse](https://zetsucorp.github.io/VHouse/VHouse_VCard_Creation_Unit_Overview.html): Learn how the VCard Creation Unit turns artwork into a playable Solana NFT and how loading, customization and upgrades work.
+- [Shop Items and Mission Boosts | VHouse](https://zetsucorp.github.io/VHouse/ShopItemList.html): Look up VHouse shop items, what each mission boost does and how Journey services work.
+- [Egg Breeder – Solana NFT Eggs | VHouse](https://zetsucorp.github.io/VHouse/EggBreeder.html): Mint or load a VHouse egg, warm and feed it, and explore nest upgrades and skill paths on Solana.
+- [Battle Road Map | VHouse](https://zetsucorp.github.io/VHouse/BattleRoadMinimap.html): Follow the Battle Road route, choose a battle and prepare your VCard deck in Player Mirror.
+- [Enter VHouse – A Journey of Creation](https://zetsucorp.github.io/VHouse/startup.html): Start VHouse, sign in and enter a world of playable Solana NFTs from The Zetsumetsu Corporation.
+- [Terms of Service | VHouse](https://zetsucorp.github.io/VHouse/terms.html): Review the terms for VHouse accounts, NFT services, wallet transactions, gameplay and rewards.
+- [Privacy Policy | VHouse](https://zetsucorp.github.io/VHouse/privacy.html): Learn how The Zetsumetsu Corporation handles account, wallet and gameplay information for VHouse.
