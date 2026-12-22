@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>VHouse · Phantom</title>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#140a26;color:#fff8ec;font:17px/1.5 system-ui;text-align:center}
+main{max-width:19rem;padding:2rem}strong{color:#ffdb84;letter-spacing:.15em}
+</style>
+</head>
+<body>
+<main><strong>VHOUSE · PHANTOM</strong><p role="status">Returning to VHouse…</p></main>
+<script>
+(() => {
+  const status = document.querySelector("p");
+  try {
+    const params = new URLSearchParams(location.search);
+    history.replaceState(null, "", location.pathname);
+    const id = params.get("request");
+    if (!/^[1-9A-HJ-NP-Za-km-z]{24,33}$/.test(id || "")) throw Error();
+    const key = "vh.phantom.request." + id;
+    const expires = Number(localStorage.getItem(key));
+    if (!(expires > Date.now())) throw Error();
+    // Only relay to a waiting tab. Session keys never leave that tab.
+    const response = {};
+    for (const name of ["errorCode","nonce","data","phantom_encryption_public_key"]) {
+      if (params.has(name)) response[name] = params.get(name);
+    }
+    const packet = JSON.stringify(response);
+    if (packet.length > 24000) throw Error();
+    localStorage.setItem(key, packet);
+    status.textContent = "Return to the original VHouse tab to finish.";
+    window.addEventListener("storage", event => {
+      if (event.key === key && event.newValue === null) window.close();
+    });
+    setTimeout(() => {
+      if (localStorage.getItem(key) === packet) localStorage.removeItem(key);
+    }, expires - Date.now());
+  } catch {
+    status.textContent = "No matching request in this browser. Return to the original VHouse tab and check its status.";
+  }
+})();
+</script>
+</body>
+</html>
