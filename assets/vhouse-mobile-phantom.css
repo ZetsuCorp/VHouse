@@ -1,0 +1,55 @@
+/* Only the mobile controller loads this file. The dialog lives outside the game. */
+body:has(#vh-phantom-holder[open]) .rotate-screen { display: none !important; }
+
+#vh-phantom-holder {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(88vw, 19rem);
+  height: min(26rem, 92dvh);
+  max-height: 92vh;
+  padding: clamp(12px, 4dvh, 28px) 20px;
+  overflow: auto;
+  border: 2px solid #f8cb69;
+  border-radius: 20px;
+  color: #fff8ec;
+  background: radial-gradient(ellipse at top, #582694, #21103d 64%, #100b22);
+  box-shadow: inset 0 0 0 4px #281341, 0 0 26px #922dda77;
+  text-align: center;
+  font: 600 16px/1.4 system-ui, sans-serif;
+}
+#vh-phantom-holder::backdrop { background: rgba(8, 4, 18, .94); }
+#vh-phantom-holder[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(6px, 2dvh, 18px);
+}
+#vh-phantom-holder strong {
+  font-size: 13px;
+  letter-spacing: .18em;
+  color: #ffdb84;
+}
+#vh-phantom-holder svg { flex: none; height: clamp(36px, 16dvh, 84px); color: #ffdb84; }
+#vh-phantom-holder p { margin: 0; color: inherit; font: inherit; }
+#vh-phantom-holder button {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  border: 1px solid #ffdb84;
+  background: #6834ab;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+#vh-phantom-holder button[data-cancel] { border-color: transparent; background: transparent; }
+#vh-phantom-holder [hidden],
+#vh-phantom-holder [data-portrait],
+#vh-phantom-holder[data-waiting] [data-landscape] { display: none !important; }
+@media (orientation: portrait) {
+  #vh-phantom-holder [data-landscape] { display: none !important; }
+  #vh-phantom-holder:not([data-waiting]) [data-portrait] { display: block !important; }
+}
