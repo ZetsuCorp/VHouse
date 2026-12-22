@@ -8,6 +8,51 @@
   let pending = false;
   let libraries;
 
+  const style = document.createElement("link");
+  style.rel = "stylesheet";
+  style.href = new URL("assets/vhouse-mobile-phantom.css", root).href;
+  document.head.append(style);
+
+  // Keep the game in place. The open dialog alone controls the rotation prompt.
+  function presentPhantom(openWallet) {
+    const dialog = document.createElement("dialog");
+    dialog.id = "vh-phantom-holder";
+    dialog.setAttribute("aria-label", "VHouse Phantom wallet");
+    dialog.innerHTML = `
+      <strong>VHOUSE · PHANTOM</strong>
+      <svg aria-hidden="true" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+        <rect x="23" y="6" width="34" height="68" rx="7"/>
+        <path d="M36 13h8M37 66h6M5 47a35 35 0 0 1 9-32m-10 1 11-2-1 11M75 33a35 35 0 0 1-9 32m10-1-11 2 1-11"/>
+      </svg>
+      <p data-landscape>Rotate your phone vertically to continue with Phantom.</p>
+      <p data-portrait>Continue in Phantom to review your request.</p>
+      <button type="button" data-portrait>Open Phantom</button>
+      <button type="button" data-cancel>Cancel</button>
+      <p role="status" hidden>Waiting for Phantom…</p>`;
+    const cancel = dialog.querySelector("[data-cancel]");
+    const status = dialog.querySelector('[role="status"]');
+    document.body.append(dialog);
+    return new Promise((resolve, reject) => {
+      function dismiss(event) {
+        event.preventDefault();
+        if (dialog.hasAttribute("data-waiting")) return;
+        reject(Object.assign(new Error("Phantom request cancelled."), {code:4001}));
+      }
+      dialog.addEventListener("cancel", dismiss);
+      cancel.addEventListener("click", dismiss);
+      dialog.querySelector("button[data-portrait]").addEventListener("click", () => {
+        dialog.setAttribute("data-waiting", "");
+        cancel.hidden = true;
+        status.hidden = false;
+        try { resolve(openWallet()); } catch (error) { reject(error); }
+      }, {once:true});
+      dialog.showModal();
+    }).finally(() => {
+      dialog.close();
+      dialog.remove();
+    });
+  }
+
   function emit(event, value) {
     for (const fn of events.get(event) || []) {
       try { fn(value); } catch (error) { console.error(error); }
@@ -17,7 +62,6 @@
   async function request(method, transaction) {
     if (pending) throw new Error("A Phantom request is already pending.");
     const transport = window.VHousePhantomReturn;
-    if (!transport?.open) throw new Error("Mobile Phantom return handling is not ready.");
     pending = true;
     try {
       libraries ??= Promise.all([
@@ -47,7 +91,10 @@
         link.searchParams.set("nonce", base58.encode(nonce));
         link.searchParams.set("payload", base58.encode(encrypted));
       }
-      return await transport.open({id, method, url:link.href, keys, session, transaction});
+      return await presentPhantom(() => {
+        if (!transport?.open) throw new Error("Mobile Phantom return handling is not ready.");
+        return transport.open({id, method, url:link.href, keys, session, transaction});
+      });
     } finally {
       pending = false;
     }
