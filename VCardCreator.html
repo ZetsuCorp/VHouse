@@ -696,7 +696,7 @@ button:disabled{opacity:.5;cursor:default}
     </div>
     <div class="mint-intro-copy">
       <h2>BRING YOUR CHARACTER TO LIFE IN VHOUSE</h2>
-      <p><strong>Create your own VCard and take it into the game!</strong></p>
+      <p id="mintCostIntro" aria-live="polite">$1.00 to create your VCard, plus Solana account deposits and a network fee.</p>
       <p>MINT turns the character you create into a new Token-2022 VCard NFT connected to your wallet and VHouse. Your VCard becomes a playable character you can manage in your Closet and use in Journeys and other VHouse activities, with opportunities to earn rewards.</p>
       <h3>HOW IT WORKS</h3>
       <ol>
@@ -983,8 +983,7 @@ button:disabled{opacity:.5;cursor:default}
         </div>
       </div>
       <div class="status" id="status">
-        Mint creation fee: <span class="tag-fee">— SOL</span> paid to VHouse.
-        Solana network fees and rent are separate.
+        $1.00 to create your VCard, plus Solana account deposits and a network fee.
       </div>
     </section>
   </div>
@@ -1402,7 +1401,7 @@ function resetForMint() {
   cardFlip.setAttribute("aria-pressed","false");
   cardFlip.setAttribute("aria-label","Flip VCard to view receipt");
   $("flipHint").hidden = true;
-  message("Mint creation fee: "+mintSolText(mintFeePreview)+" paid to VHouse. Solana network fees and rent are separate.");
+  message($("mintCostIntro").textContent);
   void refreshMintPrice().catch(error=>console.warn("Mint price:",error));
   lock(false);
   refresh();
@@ -1416,6 +1415,8 @@ $("chooseMintButton").onclick = () => {
     return;
   }
   showScreen("mint-intro");
+  void previewMintAccounts().then(text=>paintMoney($("mintCostIntro"),text))
+    .catch(error=>console.warn("Mint estimate:",error));
 };
 $("mintIntroBackButton").onclick = () => showScreen("menu");
 $("mintIntroContinueButton").onclick = () => {
@@ -1488,12 +1489,43 @@ async function quoteMintFee(){
   renderCreatorPriceDisplay(price);
   return Math.ceil(NFT_PRICE_USD/price*1e9);
 }
+function mintAmount(amount,rate=creatorDisplayRate){
+  const sol=mintSolText(amount);
+  if(!rate)return sol;
+  const usd=amount/1e9*rate;
+  return sol+" ("+(usd<0.01?"under $0.01":"≈ $"+usd.toFixed(2))+")";
+}
+
+function tokenAccountDeposit(chain){
+  return chain.getMinimumBalanceForRentExemption(
+    getAccountLen([ExtensionType.NonTransferableAccount,ExtensionType.ImmutableOwner]),"confirmed");
+}
+
+// The name and IPFS address are provisional until the player finishes the card.
+async function previewMintAccounts(){
+  const chain=await getRpc();
+  const space=getMintLen([ExtensionType.MetadataPointer,ExtensionType.NonTransferable,ExtensionType.MintCloseAuthority])
+    + TYPE_SIZE + LENGTH_SIZE + pack({
+      updateAuthority:PublicKey.default,mint:PublicKey.default,name:nftMetadataName("Johnny J"),
+      symbol:"VCARD",uri:"https://gateway.pinata.cloud/ipfs/"+"x".repeat(59),
+      additionalMetadata:onchainVCardAttributes({team:"R",level:1,atk:100,def:100})
+    }).length;
+  const [mint,token]=await Promise.all([
+    chain.getMinimumBalanceForRentExemption(space,"confirmed"),tokenAccountDeposit(chain),
+    loadCreatorPriceDisplay()
+  ]);
+  return "$1.00 for your VCard + about "+mintAmount(mint+token)+
+    " for Solana account deposits. A network fee also applies.";
+}
+
 async function refreshMintPrice(){
   const lamports=await quoteMintFee();
   mintFeePreview=lamports;
   if(!job&&!busy&&!minted){
     paintMintPrice(lamports);
-    message("Mint creation fee: "+mintSolText(lamports)+" paid to VHouse. Solana network fees and rent are separate.");
+    const previous=$("status").textContent;
+    const estimate=await previewMintAccounts();
+    if(!job&&!busy&&!minted&&!$("workspace").hidden&&$("status").textContent===previous)message(estimate);
   }
 }
 
@@ -2957,34 +2989,35 @@ async function verifySubmitted(owner) {
   return "pending";
 }
 
-/* Phantom handles the transaction preview/simulation and approval.
-   If it rejects the transaction, check the actual SOL balance AFTER the
-   wallet response so an unfunded wallet gets the right VHouse error. */
-async function phantomMintFailure(error,owner,tx,mintRent) {
-  const reason = shortError(error);
-  if (/user rejected|request rejected|code.?4001/i.test(reason)) return reason;
-  try {
-    const chain = await getRpc();
-    const balance = await chain.getBalance(owner,"confirmed");
-    const ataRent = await chain.getMinimumBalanceForRentExemption(
-      getAccountLen([ExtensionType.NonTransferableAccount,ExtensionType.ImmutableOwner]),
-      "confirmed"
-    );
-    const estimatedFee = await chain.getFeeForMessage(tx.compileMessage(),"confirmed");
-    if (estimatedFee.value !== null) {
-      const required = job.data.mintFeeLamports + mintRent + ataRent + estimatedFee.value;
-      if (balance < required) {
-        return "Insufficient SOL. Wallet has " + (balance/1e9).toFixed(6) +
-          " SOL; mint requires approximately " + (required/1e9).toFixed(6) +
-          " SOL including the VHouse fee, mint/token-account rent and network fee.";
-      }
-    } else if (balance < job.data.mintFeeLamports + mintRent + ataRent) {
-      return "Insufficient SOL for VCard mint, account rent and network fees.";
-    }
-  } catch (diagnosticError) {
-    console.warn("Mint balance diagnostic unavailable:",diagnosticError);
-  }
-  return reason;
+async function mintCostDetails(chain,owner,tx,mintRent,creation){
+  const [token,fee,balance]=await Promise.all([
+    tokenAccountDeposit(chain),
+    chain.getFeeForMessage(tx.compileMessage(),"confirmed").catch(error=>{
+      console.warn("Network fee estimate:",error);
+      return {value:null};
+    }),
+    chain.getBalance(owner,"confirmed").catch(error=>{
+      console.warn("Wallet balance:",error);
+      return null;
+    })
+  ]);
+  const deposits=mintRent+token;
+  const total=creation+deposits+(fee.value??0);
+  const amount=value=>mintAmount(value,creatorDisplayRate||NFT_PRICE_USD*1e9/creation);
+  const shortfall=balance===null?0:Math.max(0,total-balance);
+  const breakdown="$1.00 VCard + "+amount(deposits)+" for Solana account deposits"+
+    (fee.value===null?". Network fee not included.":" + "+amount(fee.value)+" network fee.");
+  const summary=(fee.value===null?"Minimum balance":"Total needed")+" is "+amount(total)+". "+breakdown;
+  return {shortfall,summary,low:shortfall?
+    "Add "+(fee.value===null?"at least ":"")+amount(shortfall)+" to your wallet. "+summary:null};
+}
+
+function mintFundsError(cost,logs){
+  const match=logs.match(/insufficient lamports\s+(\d+),\s*need\s+(\d+)/i);
+  const gap=match?Number(match[2])-Number(match[1]):0;
+  const advice=cost?.low || (gap>0?"Add at least "+mintAmount(gap)+" to your wallet. ":
+    "Add SOL to your wallet. ")+(cost?.summary||"The $1.00 VCard price excludes Solana account deposits and network fees.");
+  return "Insufficient SOL. "+advice+" No SOL was sent.";
 }
 
 /* Phantom transaction submission */
@@ -3011,14 +3044,25 @@ async function mintInPhantom(phantom,owner) {
 
   const {tx,latest,mintRent} = await buildMintTransaction(owner);
 
-  // Simulate the exact legacy message without broadcasting or requiring wallet signatures.
-  const simulation = await chain.simulateTransaction(
+  const cost=await mintCostDetails(chain,owner,tx,mintRent,job.data.mintFeeLamports)
+    .catch(error=>{console.warn("Mint cost estimate:",error);return null;});
+  if(cost?.shortfall)throw Error(mintFundsError(cost,""));
+  if(cost)message(cost.summary);
+
+  const simulation=await chain.simulateTransaction(
     new VersionedTransaction(tx.compileMessage()),
     {commitment:"confirmed",sigVerify:false,replaceRecentBlockhash:false}
-  );
-  if (simulation.value.err) {
-    const logs = (simulation.value.logs || []).filter(line => /failed|error|insufficient/i.test(line)).slice(-4).join(" | ");
-    throw Error("Mint simulation failed: " + JSON.stringify(simulation.value.err) + (logs ? " — " + logs : "") + ". No SOL was sent.");
+  ).catch(error=>{
+    console.error("Mint simulation:",error);
+    const detail=[shortError(error),...(error.logs||[])].join(" ");
+    if(/insufficient (lamports|funds)|InsufficientFundsFor/i.test(detail))throw Error(mintFundsError(cost,detail));
+    throw Error("Could not check the mint. Try again. No SOL was sent.");
+  });
+  if(simulation.value.err){
+    console.error("Mint simulation:",simulation.value.err,simulation.value.logs);
+    const detail=JSON.stringify(simulation.value.err)+" "+(simulation.value.logs||[]).join(" ");
+    if(/insufficient (lamports|funds)|InsufficientFundsFor/i.test(detail))throw Error(mintFundsError(cost,detail));
+    throw Error("Solana could not approve this mint. No SOL was sent.");
   }
   // Phantom signs first; the mint keypair signs the returned transaction.
   // Keep payment and mint atomic and submit with RPC preflight enabled.
@@ -3041,7 +3085,15 @@ async function mintInPhantom(phantom,owner) {
       preflightCommitment:"confirmed"
     });
   } catch (error) {
-    throw Error(await phantomMintFailure(error,owner,tx,mintRent));
+    console.error("Mint wallet response:",error);
+    const detail=[shortError(error),...(error?.logs||[])].join(" ");
+    if(/insufficient (lamports|funds)|InsufficientFundsFor/i.test(detail)){
+      const updated=await mintCostDetails(chain,owner,tx,mintRent,job.data.mintFeeLamports).catch(()=>cost);
+      throw Error(mintFundsError(updated,detail));
+    }
+    if(/InstructionError|custom program error|simulation failed/i.test(detail))
+      throw Error("The mint could not be completed. Check your wallet before trying again.");
+    throw error;
   }
 
   if (!signature) {
@@ -3365,10 +3417,8 @@ $("mintButton").onclick = async () => {
     if(job?.signature)paintMoney($("mintButton"),"CHECK MINT",true);
     else paintMintPrice(job?.data?.mintFeeLamports??mintFeePreview);
 
-    message(
-      "Mint error: " + shortError(error),
-      txURL()
-    );
+    const reason=shortError(error);
+    message(reason.startsWith("Insufficient SOL.")?reason:"Mint error: "+reason,txURL());
 
   } finally {
     lock(false);
